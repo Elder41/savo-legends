@@ -1,334 +1,131 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#171129"><title>SAVO LEGENDS — Phase 6B Klever SDK</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#171129">
+<title>SAVO LEGENDS V2 — Test Build</title>
 <style>
-:root{--bg:#100d20;--panel:#211a39;--panel2:#30254d;--gold:#f3c96b;--purple:#9167e8;--text:#fbf8ff;--muted:#c0b6d3;--green:#68d9a2;--red:#ff8290}
-*{box-sizing:border-box}button,a,select{touch-action:manipulation;-webkit-tap-highlight-color:transparent}button{pointer-events:auto;position:relative;z-index:2}body{margin:0;background:radial-gradient(ellipse at 50% -10%,#49316b 0,#171129 48%,#0e0b19 100%);color:var(--text);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh}
-header{text-align:center;padding:25px 14px 12px}h1{margin:0;color:var(--gold);font-size:clamp(27px,7vw,42px);letter-spacing:3px;text-shadow:0 3px 18px #8a58e8}header p{margin:5px 0;color:var(--muted);font-size:13px}
-.wrap{max-width:960px;margin:auto;padding:10px 13px 40px}.top{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 13px}.metric{background:#1c1730;border:1px solid #51406f;border-radius:13px;padding:10px;text-align:center;font-size:12px;color:var(--muted)}.metric strong{display:block;color:var(--gold);font-size:17px}
-.toolbar{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}.tabs{display:flex;gap:7px;overflow:auto;padding:4px 0 10px;flex:1}.tabs button,.btn{border:1px solid #594779;background:#292142;color:var(--text);border-radius:12px;padding:11px 13px;font-weight:700;cursor:pointer}.tabs button.active,.btn.primary{background:linear-gradient(135deg,#9167e8,#573b9e);border-color:#b99aff}.btn:disabled{opacity:.45;cursor:not-allowed}.lang{min-width:74px}
-.panel{background:linear-gradient(160deg,#251d40,#171329);border:1px solid #493963;border-radius:18px;padding:16px;margin:10px 0;box-shadow:0 12px 30px #0003}.title{color:var(--gold);font-size:19px;margin:0 0 9px}.muted{color:var(--muted);font-size:13px;line-height:1.5}.hero-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.hero{background:#2b2246;border:1px solid #51416d;border-radius:15px;padding:14px 9px;text-align:center;cursor:pointer;min-width:0}.hero.selected{outline:2px solid var(--gold);background:#3a2c5c}.emoji{font-size:38px}.rarity{display:inline-block;margin:5px 0 2px;padding:3px 8px;border:1px solid #8b7448;border-radius:999px;color:var(--gold);font-size:10px;font-weight:800;letter-spacing:.5px;text-transform:uppercase}.rarity.common{color:#c5c0d0;border-color:#777181}.rarity.rare{color:#70c8ff;border-color:#397ca8}.rarity.epic{color:#c49aff;border-color:#8256b5}.rarity.legendary{color:#ffd36e;border-color:#b58a36}.rarity.mythical{color:#ff9edb;border-color:#b34c91}.rarity-note{font-size:12px;color:var(--muted);line-height:1.5;margin:10px 0 14px}.hero b{display:block;font-size:17px;margin:4px 0}.stats{display:flex;justify-content:center;gap:5px;flex-wrap:wrap;margin-top:8px}.stat{background:#171329;border-radius:8px;padding:5px 7px;font-size:11px;color:#eee}.row{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}.fighter-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.fighter{background:#30264a;border-radius:14px;padding:12px;text-align:center}.hp{height:11px;background:#514460;border-radius:10px;overflow:hidden;margin:8px 0}.hp span{display:block;height:100%;width:100%;background:linear-gradient(90deg,#52d59a,#a0efb8);transition:width .25s}.enemy .hp span{background:linear-gradient(90deg,#ec647c,#ffad83)}.moves{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:12px}.log{background:#100d20;border-radius:11px;padding:12px;min-height:55px;color:#e1d5f4;font-size:13px;margin-top:12px;line-height:1.5}.mission{display:flex;justify-content:space-between;gap:10px;align-items:center;border-bottom:1px solid #403454;padding:12px 0}.mission:last-child{border:0}.tag{font-size:12px;color:var(--green);font-weight:800}.inventory{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.collection-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.rarity-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.rarity{border:1px solid #51416d;border-radius:12px;padding:12px;background:#2b2246;display:flex;justify-content:space-between;gap:8px;align-items:center}.rarity b{font-size:20px;color:var(--gold)}.rarity span{font-size:12px}.rarity.mythical{grid-column:1/-1}.market-feature{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid #403454}.market-feature:last-of-type{border:0}.market-feature>span{font-size:25px}.market-feature p{margin:4px 0 0}.item{background:#30264a;border-radius:13px;padding:15px 7px;text-align:center}.item .emoji{font-size:29px}.item b{display:block;color:var(--gold);font-size:18px}.hidden{display:none!important}.notice{font-size:11px;color:#a99dbd;line-height:1.5}.footer{text-align:center;color:#9388a7;font-size:11px;padding:18px}.badge{display:inline-block;border:1px solid #5d4b7a;border-radius:999px;padding:4px 9px;color:var(--gold);font-size:11px}.toast{color:var(--green);font-size:13px;min-height:18px;margin-top:8px}
-@media(min-width:650px){.hero-grid{grid-template-columns:repeat(3,1fr)}.wrap{padding-left:20px;padding-right:20px}.panel{padding:20px}}
+:root{--bg:#100d20;--panel:#211a39;--panel2:#30254d;--gold:#f3c96b;--purple:#9167e8;--text:#fbf8ff;--muted:#c0b6d3;--green:#68d9a2;--line:#51416d}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -10%,#49316b 0,#171129 48%,#0e0b19 100%);color:var(--text);font-family:system-ui,-apple-system,sans-serif;min-height:100vh}
+header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);font-size:clamp(27px,7vw,40px);letter-spacing:2px;text-shadow:0 3px 18px #8a58e8}header p{margin:5px;color:var(--muted);font-size:12px}
+.wrap{max-width:960px;margin:auto;padding:10px 13px 40px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.metric,.panel,.card{background:linear-gradient(160deg,#251d40,#171329);border:1px solid var(--line);border-radius:15px;padding:13px}.metric{text-align:center;color:var(--muted);font-size:11px}.metric strong{display:block;color:var(--gold);font-size:17px;margin-top:4px}.wallet{border-color:#8b6ad1}.row{display:flex;justify-content:space-between;align-items:center;gap:9px;flex-wrap:wrap}.title{color:var(--gold);font-size:18px;margin:0 0 9px}.muted,.notice{color:var(--muted);font-size:12px;line-height:1.5}.notice{font-size:11px;color:#a99dbd}.tabs{display:flex;gap:7px;overflow:auto;padding:10px 0}.tabs button,.btn{border:1px solid #594779;background:#292142;color:var(--text);border-radius:11px;padding:10px 12px;font-weight:700;white-space:nowrap}.tabs button.active,.btn.primary{background:linear-gradient(135deg,#9167e8,#573b9e);border-color:#b99aff}.btn:disabled{opacity:.45}.hidden{display:none!important}.hero{text-align:center;background:#2b2246;border:1px solid var(--line);border-radius:13px;padding:12px}.emoji{font-size:32px}.hero b,.item b{display:block;color:var(--gold);margin:4px}.tag{font-size:10px;border:1px solid #8b7448;border-radius:99px;padding:3px 7px;color:var(--gold)}.item{text-align:center;background:#30264a;border-radius:12px;padding:13px 5px}.log{background:#100d20;border-radius:10px;padding:10px;min-height:42px;margin-top:10px;font-size:12px;color:#e1d5f4}.rarity{font-size:11px;font-weight:800;padding:3px 7px;border-radius:99px;display:inline-block}.common{color:#d2cedb;border:1px solid #777181}.rare{color:#70c8ff;border:1px solid #397ca8}.epic{color:#c49aff;border:1px solid #8256b5}.legendary{color:#ffd36e;border:1px solid #b58a36}.toast{color:var(--green);font-size:12px;min-height:18px;margin-top:8px}.footer{text-align:center;color:#9388a7;font-size:10px;padding:18px}
+@media(min-width:650px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.wrap{padding:16px 20px 45px}}
 </style>
 </head>
 <body>
-<header><h1>SAVO LEGENDS</h1><p id="subtitle">The legend begins · Playable web prototype</p></header>
+<header><h1>SAVO LEGENDS</h1><p>V2 · Game economy and collection test build</p></header>
 <div class="wrap">
- <div class="top">
-  <div class="metric">⚔️ <span data-i18n="level">Level</span><strong id="level">1</strong></div>
-  <div class="metric">✨ XP<strong><span id="xp">0</span> / <span id="nextXp">100</span></strong></div>
-  <div class="metric">🏆 <span data-i18n="wins">Wins</span><strong id="wins">0</strong></div>
- </div>
- <div class="wallet-panel panel" style="margin:10px 0;border-color:#8b6ad1">
-  <div class="row">
-   <div><h2 class="title" style="margin-bottom:4px">Klever Wallet</h2><p class="muted" id="walletStatus" aria-live="polite">Not connected · Klever Testnet preview</p></div>
-   <button class="btn primary" id="connectWalletBtn" type="button">Connect Wallet</button>
+  <div class="stats">
+    <div class="metric">⚔️ LEVEL<strong id="level">1</strong></div>
+    <div class="metric">✨ XP<strong id="xp">0 / 100</strong></div>
+    <div class="metric">🏆 WINS<strong id="wins">0</strong></div>
   </div>
-  <p class="notice" id="walletHelp">Testnet wallet-connection preview only. This build uses Klever BrowserWallet (extension flow). Mobile Safari support has not been verified. No KLV transfers or NFT actions are enabled. Never enter your recovery phrase or private key here.</p>
-  <div class="row" style="margin-top:8px;display:none" id="walletConnectedRow">
-   <span class="muted" id="walletAddress"></span>
-   <button class="btn" id="disconnectWalletBtn" type="button">Disconnect</button>
-  </div>
- <p class="notice">SDK reference: <a href="https://docs.klever.org/javascript-sdk/web-app" target="_blank" rel="noopener noreferrer" style="color:#c6a8ff">Official Klever Web App documentation</a>.</p>
- </div>
- <div class="toolbar">
-  <nav class="tabs">
-   <button class="active" data-tab="heroes" data-i18n="heroes">Heroes</button>
-   <button data-tab="battle" data-i18n="battle">Battle</button>
-   <button data-tab="missions" data-i18n="missions">Missions</button>
-   <button data-tab="inventory" data-i18n="inventory">Inventory</button>
-   <button data-tab="collection">NFT Collection</button>
-   <button data-tab="rarity-system">Rarity & Benefits</button>
-   <button data-tab="marketplace">Marketplace</button>
-  </nav>
-  <span class="badge">ENGLISH VERSION</span>
- </div>
- <section id="heroes" class="panel">
-  <div class="row"><h2 class="title" data-i18n="chooseHero">Choose your hero</h2><span class="badge" data-i18n="allFree">6 heroes available</span></div>
-  <p class="muted" data-i18n="heroHelp">Choose a hero. All six are available to play, and none require an NFT.</p>
-  <div class="rarity-note">NFT rarity preview: Common · Rare · Epic · Legendary · Mythical. Rarity labels are design examples; NFT minting and ownership are not active.</div><div class="hero-grid" id="heroGrid"></div>
-  <p class="muted" id="heroInfo" aria-live="polite"></p><p class="notice">Each hero has a unique special ability. Special abilities can be used once per practice battle.</p>
-  <button class="btn primary" id="goBattle" data-i18n="fight">Fight with this hero →</button>
- </section>
- <section id="battle" class="panel hidden">
-  <h2 class="title" data-i18n="arena">Battle Arena</h2>
-  <div class="fighter-grid">
-   <div class="fighter"><div class="emoji" id="playerEmoji">🔥</div><b id="playerName">Zarion</b><div class="muted" data-i18n="yourHero">Your hero</div><div class="hp"><span id="playerHpBar"></span></div><small id="playerHp">1000 / 1000 HP</small></div>
-   <div class="fighter enemy"><div class="emoji">👹</div><b data-i18n="shadowGuardian">Shadow Guardian</b><div class="muted" data-i18n="practiceEnemy">Practice opponent</div><div class="hp"><span id="enemyHpBar"></span></div><small id="enemyHp">850 / 850 HP</small></div>
-  </div>
-  <div class="moves">
-   <button class="btn primary" data-move="attack" data-i18n="attack">⚔️ Attack</button>
-   <button class="btn" data-move="defend" data-i18n="defend">🛡️ Defend</button>
-   <button class="btn" data-move="skill" data-i18n="special">✨ Special Skill</button>
-   <button class="btn" data-move="reset" data-i18n="restart">↻ Restart Battle</button>
-  </div>
-  <div class="log" id="battleLog" aria-live="polite">The arena is ready! Choose your move.</div>
-  <p class="notice" data-i18n="battleNote">Practice battle: no real tokens, NFTs, or prizes are awarded.</p>
- </section>
- <section id="missions" class="panel hidden">
-  <h2 class="title" data-i18n="dailyMissions">Daily missions</h2>
-  <p class="muted" data-i18n="missionHelp">Complete objectives to earn practice rewards.</p>
-  <div id="missionList"></div><div class="toast" id="missionToast"></div>
- </section>
- <section id="inventory" class="panel hidden">
-  <h2 class="title" data-i18n="yourInventory">Your Inventory</h2>
-  <div class="inventory">
-   <div class="item"><div class="emoji">💎</div><b id="crystals">0</b><span class="muted" data-i18n="crystals">Crystals</span></div>
-   <div class="item"><div class="emoji">📦</div><b id="chests">0</b><span class="muted" data-i18n="chests">Chests</span></div>
-   <div class="item"><div class="emoji">🧪</div><b id="potions">0</b><span class="muted" data-i18n="potions">Potions</span></div>
-  </div>
-  <div style="margin-top:14px"><button class="btn" id="openChest" data-i18n="openChest">Open common chest</button><p class="muted" id="chestResult"></p></div>
- </section>
- <section id="collection" class="panel hidden">
-  <div class="row"><h2 class="title">NFT Collection</h2><span class="badge">100 planned NFTs</span></div>
-  <p class="muted">Collect unique heroes and cards. NFT ownership, minting, and blockchain verification are not active in this prototype.</p>
-  <div class="collection-grid">
-   <div class="item"><div class="emoji">🦸</div><b>50</b><span class="muted">Hero NFTs</span></div>
-   <div class="item"><div class="emoji">🃏</div><b>50</b><span class="muted">Ability Cards</span></div>
-  </div>
-  <h3 class="title" style="margin-top:18px">Rarity Distribution</h3>
-  <div class="rarity-grid">
-   <div class="rarity common"><b>40</b><span>Common</span></div>
-   <div class="rarity rare"><b>25</b><span>Rare</span></div>
-   <div class="rarity epic"><b>18</b><span>Epic</span></div>
-   <div class="rarity legendary"><b>12</b><span>Legendary</span></div>
-   <div class="rarity mythical"><b>5</b><span>Mythical</span></div>
-  </div>
-  <p class="notice">Collection plan: 100 NFTs total — 50 characters and 50 cards. Rarity counts are shared across the full collection.</p>
- </section>
 
- <section id="rarity-system" class="panel hidden">
-  <h2 class="title">NFT Rarity & Balanced Benefits</h2>
-  <p class="muted">Rarity makes a hero more collectible and visually distinctive. It does not increase battle damage, health, defense, or win probability.</p>
-  <div class="rarity-grid">
-   <div class="rarity common"><div><b>Common</b><p class="muted">Standard hero artwork and base ability.</p></div><span>Basic profile badge</span></div>
-   <div class="rarity rare"><div><b>Rare</b><p class="muted">Alternate visual detail and a themed title.</p></div><span>Rare title</span></div>
-   <div class="rarity epic"><div><b>Epic</b><p class="muted">Enhanced visual effects and an exclusive emote.</p></div><span>Epic emote</span></div>
-   <div class="rarity legendary"><div><b>Legendary</b><p class="muted">Animated hero frame and a special entrance effect.</p></div><span>Animated frame</span></div>
-   <div class="rarity mythical"><div><b>Mythical</b><p class="muted">Signature visual aura, unique lore, and an exclusive profile showcase.</p></div><span>Signature aura</span></div>
-  </div>
-  <h3 class="title" style="margin-top:18px">Fair Play Rules</h3>
-  <ul class="muted"><li>All rarity levels use the same battle-stat limits.</li><li>Every hero's special ability has a strategic strength and trade-off.</li><li>Free players can use all six starter heroes.</li><li>Rarity affects collectibility and cosmetics, not guaranteed victories.</li></ul>
-  <p class="notice">Design proposal only. NFT minting, ownership checks, rarity metadata, and cosmetic unlocks are not connected yet.</p>
- </section>
- <section id="marketplace" class="panel hidden">
-  <div class="row"><h2 class="title">SAVO Marketplace</h2><span class="badge">Interactive demo</span></div>
-  <p class="muted">Browse sample hero listings and preview how player-to-player trading could work. Prices below are fictional examples, not live offers.</p>
-  <div class="top" style="grid-template-columns:repeat(2,1fr)">
-   <div class="metric">💱 Trading currency<strong>KLV</strong></div>
-   <div class="metric">🛡️ Planned marketplace fee<strong>5%</strong></div>
-  </div>
-  <div class="row"><h3 class="title">Hero Listings</h3><select id="marketFilter" class="btn" aria-label="Filter listings"><option value="All">All rarities</option><option>Common</option><option>Rare</option><option>Epic</option><option>Legendary</option><option>Mythical</option></select></div>
-  <div id="marketListings" class="hero-grid"></div>
-  <div class="panel" style="margin-top:16px;background:#19142c">
-   <h3 class="title">Create a Demo Listing</h3>
-   <p class="muted">Preview the seller flow. In the real marketplace, only verified NFTs in your wallet will be eligible.</p>
-   <div class="row">
-    <label class="muted" for="sellHero">Hero</label>
-    <select id="sellHero" class="btn"><option>Zarion</option><option>Aquaria</option><option>Terrak</option><option>Zephir</option><option>Solarius</option><option>Noctaris</option></select>
-   </div>
-   <div class="row" style="margin-top:9px">
-    <label class="muted" for="sellPrice">Asking price (KLV)</label>
-    <input id="sellPrice" type="number" min="1" step="1" value="500" class="btn" style="width:130px">
-   </div>
-   <button class="btn primary" id="createListing" style="margin-top:12px">Preview Listing</button>
-   <div class="toast" id="marketToast" aria-live="polite"></div>
-  </div>
-  <p class="notice">Important: this is a local interface demo only. “Buy” and “Preview Listing” do not transfer NFTs or KLV. Wallet connection, NFT ownership verification, escrow, transaction security, and the actual marketplace smart contract must be built and audited before launch.</p>
- </section>
- <div class="footer">SAVO LEGENDS · <span data-i18n="demoFooter">Test prototype. Progress is saved on this device. No wallet, blockchain, or payments are connected. No real prizes are awarded.</span></div>
+  <section class="panel wallet">
+    <div class="row"><div><h2 class="title">Klever Wallet</h2><div id="walletStatus" class="muted">Not connected · wallet balance unavailable</div></div><span class="tag">Wallet-only balances</span></div>
+    <div class="grid" style="margin-top:10px">
+      <div class="metric">💜 SAVO BALANCE<strong id="savoBalance">Not loaded</strong></div>
+      <div class="metric">🟢 KLV BALANCE<strong id="klvBalance">Not loaded</strong></div>
+    </div>
+    <p class="notice">This V2 test page does not connect a wallet or read blockchain balances yet. It never asks for a seed phrase or private key. Balances must be added through a verified Klever-supported mobile connection and official balance API.</p>
+  </section>
+
+  <nav class="tabs" aria-label="Game sections">
+    <button class="active" data-tab="heroes">Heroes</button><button data-tab="battle">Battle</button><button data-tab="chests">Chests</button><button data-tab="rewards">Rewards</button><button data-tab="inventory">Inventory</button><button data-tab="nfts">NFT Collection</button><button data-tab="market">Marketplace</button>
+  </nav>
+
+  <section id="heroes" class="panel">
+    <h2 class="title">Choose your hero</h2><p class="muted">Six practice heroes are available. NFT ownership is not required.</p>
+    <div class="grid" id="heroGrid"></div><p class="muted" id="heroInfo"></p><button class="btn primary" id="toBattle">Fight with selected hero</button>
+  </section>
+
+  <section id="battle" class="panel hidden">
+    <h2 class="title">Practice Battle Arena</h2>
+    <div class="grid">
+      <div class="card" style="text-align:center"><div class="emoji" id="playerEmoji">🔥</div><b id="playerName">Zarion</b><div class="muted">Your hero</div><div id="playerHp">1000 HP</div></div>
+      <div class="card" style="text-align:center"><div class="emoji">👹</div><b>Shadow Guardian</b><div class="muted">Practice opponent</div><div id="enemyHp">850 HP</div></div>
+    </div>
+    <div class="row" style="margin-top:12px"><button class="btn primary" data-move="attack">⚔️ Attack</button><button class="btn" data-move="defend">🛡️ Defend</button><button class="btn" data-move="skill">✨ Special Skill</button><button class="btn" data-move="reset">↻ Restart</button></div>
+    <div class="log" id="battleLog">Choose a move to begin.</div>
+    <p class="notice">Practice only. Battles do not transfer tokens or issue blockchain rewards.</p>
+  </section>
+
+  <section id="chests" class="panel hidden">
+    <h2 class="title">Treasure Chests</h2><p class="muted">Earn practice chests through play. Rewards in this test build are local game items only, not SAVO tokens.</p>
+    <div class="grid" id="chestGrid">
+      <div class="hero"><div class="emoji">🪵</div><b>Common Chest</b><span class="rarity common">COMMON</span><p class="muted">Basic crystals and materials</p><button class="btn" data-chest="common">Open · <span id="commonCount">1</span></button></div>
+      <div class="hero"><div class="emoji">🩶</div><b>Rare Chest</b><span class="rarity rare">RARE</span><p class="muted">More materials and potions</p><button class="btn" data-chest="rare">Open · <span id="rareCount">0</span></button></div>
+      <div class="hero"><div class="emoji">🔮</div><b>Epic Chest</b><span class="rarity epic">EPIC</span><p class="muted">Special materials and shards</p><button class="btn" data-chest="epic">Open · <span id="epicCount">0</span></button></div>
+      <div class="hero"><div class="emoji">👑</div><b>Legendary Chest</b><span class="rarity legendary">LEGENDARY</span><p class="muted">Rare cosmetic collectible preview</p><button class="btn" data-chest="legendary">Open · <span id="legendaryCount">0</span></button></div>
+    </div>
+    <div class="log" id="chestResult">Your chest rewards will appear here.</div>
+  </section>
+
+  <section id="rewards" class="panel hidden">
+    <h2 class="title">Rewards Center</h2>
+    <div class="grid">
+      <div class="item"><div class="emoji">💜</div><b>SAVO</b><span class="muted">Planned regular game reward</span></div>
+      <div class="item"><div class="emoji">🟢</div><b>KLV</b><span class="muted">Planned tournament and event prize</span></div>
+    </div>
+    <p class="muted">Reward rules: SAVO is intended for daily missions, battles, chests, achievements and regular gameplay. KLV is reserved for tournaments, competitions, special events and rankings.</p>
+    <p class="notice">No token rewards are paid by this prototype. Real rewards require server-side eligibility checks, duplicate-claim protection, a secure payout service and confirmed blockchain transactions.</p>
+    <div class="log" id="rewardLog">No real token payouts have been made.</div>
+  </section>
+
+  <section id="inventory" class="panel hidden">
+    <h2 class="title">Player Inventory</h2>
+    <div class="grid">
+      <div class="item"><div class="emoji">💎</div><b id="crystals">0</b><span class="muted">Crystals</span></div>
+      <div class="item"><div class="emoji">🧪</div><b id="potions">0</b><span class="muted">Potions</span></div>
+      <div class="item"><div class="emoji">🪨</div><b id="materials">0</b><span class="muted">Materials</span></div>
+    </div>
+    <p class="muted">Items shown here are local test inventory, not blockchain assets.</p>
+  </section>
+
+  <section id="nfts" class="panel hidden">
+    <h2 class="title">NFT Collection Preview</h2><p class="muted">These are collection concepts only. No NFT is minted, owned, or verified on-chain by this page.</p>
+    <div class="grid">
+      <div class="hero"><div class="emoji">🦸</div><b>Hero NFTs</b><span class="rarity legendary">LEGENDARY</span><p class="muted">Unique character editions</p></div>
+      <div class="hero"><div class="emoji">⚔️</div><b>Weapon NFTs</b><span class="rarity epic">EPIC</span><p class="muted">Collectible equipment</p></div>
+      <div class="hero"><div class="emoji">🐉</div><b>Pet NFTs</b><span class="rarity rare">RARE</span><p class="muted">Companion collectibles</p></div>
+      <div class="hero"><div class="emoji">🛡️</div><b>Item NFTs</b><span class="rarity common">COMMON</span><p class="muted">Cosmetic and utility concepts</p></div>
+    </div>
+    <p class="notice">Planned rarities: Common, Rare, Epic and Legendary. Real ownership requires minting, metadata and on-chain verification.</p>
+  </section>
+
+  <section id="market" class="panel hidden">
+    <h2 class="title">SAVO Marketplace — Planned</h2>
+    <p class="muted">Future player-to-player trading for verified materials and NFTs, with SAVO or KLV as supported payment options where implemented.</p>
+    <div class="grid"><div class="item"><div class="emoji">🧱</div><b>Materials</b><span class="muted">Player trading planned</span></div><div class="item"><div class="emoji">🎴</div><b>NFTs</b><span class="muted">Verified listings planned</span></div></div>
+    <p class="notice">Buying, selling, escrow, fees and token transfers are not active. Do not send funds based on this preview.</p>
+  </section>
+  <div class="footer">SAVO LEGENDS V2 · Test build · Local progress only · No real token payouts or NFT ownership</div>
 </div>
 <script>
-const H=[
-{name:"Zarion",rarity:"Legendary",el:{es:"Fuego",en:"Fire"},emoji:"🔥",atk:35,def:20,mag:25,spd:20,skill:{es:"Golpe del Rey",en:"King's Strike"},ability:{en:"Heavy burst: deals 230 damage.",es:"Golpe potente: causa 230 de daño."},desc:{es:"Especialista en ataque.",en:"Attack specialist."}},
-{name:"Aquaria",rarity:"Rare",el:{es:"Agua",en:"Water"},emoji:"🌊",atk:20,def:20,mag:35,spd:25,skill:{es:"Ola de Vida",en:"Wave of Life"},ability:{en:"Healing tide: deals 150 damage and restores 180 HP.",es:"Marea curativa: causa 150 de daño y recupera 180 HP."},desc:{es:"Magia y recuperación.",en:"Magic and healing."}},
-{name:"Terrak",rarity:"Epic",el:{es:"Tierra",en:"Earth"},emoji:"🪨",atk:20,def:40,mag:20,spd:20,skill:{es:"Fortaleza de Piedra",en:"Stone Fortress"},ability:{en:"Stone wall: deals 120 damage and greatly reduces the next hit.",es:"Muro de piedra: causa 120 de daño y reduce mucho el próximo golpe."},desc:{es:"Defensa poderosa.",en:"Powerful defense."}},
-{name:"Zephir",rarity:"Common",el:{es:"Aire",en:"Air"},emoji:"🌪️",atk:25,def:15,mag:20,spd:40,skill:{es:"Tormenta Celestial",en:"Celestial Storm"},ability:{en:"Rapid combo: strikes twice for 105 damage each.",es:"Combo rápido: golpea dos veces con 105 de daño cada uno."},desc:{es:"Velocidad y agilidad.",en:"Speed and agility."}},
-{name:"Solarius",rarity:"Mythical",el:{es:"Luz",en:"Light"},emoji:"☀️",atk:20,def:25,mag:35,spd:20,skill:{es:"Juicio Divino",en:"Divine Judgment"},ability:{en:"Radiant blessing: deals 160 damage and restores 140 HP.",es:"Bendición radiante: causa 160 de daño y recupera 140 HP."},desc:{es:"Protección y magia.",en:"Protection and magic."}},
-{name:"Noctaris",rarity:"Rare",el:{es:"Oscuridad",en:"Darkness"},emoji:"🌑",atk:30,def:15,mag:40,spd:15,skill:{es:"Sombra Mortal",en:"Deadly Shadow"},ability:{en:"Soul drain: deals 185 damage and restores 90 HP.",es:"Drenaje de alma: causa 185 de daño y recupera 90 HP."},desc:{es:"Poder mágico oscuro.",en:"Dark magic power."}}
+const heroes=[
+{name:"Zarion",emoji:"🔥",element:"Fire",rarity:"Legendary",attack:35,skill:"King's Strike"},
+{name:"Aquaria",emoji:"🌊",element:"Water",rarity:"Rare",attack:20,skill:"Wave of Life"},
+{name:"Terrak",emoji:"🪨",element:"Earth",rarity:"Epic",attack:20,skill:"Stone Fortress"},
+{name:"Zephir",emoji:"🌪️",element:"Air",rarity:"Common",attack:25,skill:"Celestial Storm"},
+{name:"Solarius",emoji:"☀️",element:"Light",rarity:"Legendary",attack:20,skill:"Divine Judgment"},
+{name:"Noctaris",emoji:"🌑",element:"Darkness",rarity:"Rare",attack:30,skill:"Deadly Shadow"}
 ];
-const T={
-es:{subtitle:"The legend begins · Playable web prototype",level:"Nivel",wins:"Victorias",heroes:"Héroes",battle:"Batalla",missions:"Misiones",inventory:"Inventario",chooseHero:"Choose your hero",allFree:"6 heroes available",heroHelp:"Choose a hero. All six are available to play, and none require an NFT.",fight:"Fight with this hero →",arena:"Battle Arena",yourHero:"Your hero",shadowGuardian:"Shadow Guardian",practiceEnemy:"Practice opponent",attack:"⚔️ Attack",defend:"🛡️ Defend",special:"✨ Special Skill",restart:"↻ Restart Battle",battleNote:"Practice battle: no real tokens, NFTs, or prizes are awarded.",dailyMissions:"Daily missions",missionHelp:"Complete objectives to earn practice rewards.",yourInventory:"Your Inventory",crystals:"Crystals",chests:"Chests",potions:"Potions",openChest:"Open common chest",demoFooter:"Test prototype. Progress is saved on this device. No wallet, blockchain, or payments are connected. No real prizes are awarded.",atk:"ATQ",def:"DEF",mag:"MAG",spd:"VEL",hp:"Vida inicial",ready:"The arena is ready! Choose your move.",win:"¡Victoria! Ganaste 30 XP y 5 cristales de práctica.",lose:"Your hero cayó. Reinicia la batalla para intentarlo otra vez.",attackLog:"ataca y causa",defendLog:"se prepara para defender.",enemyHit:"El Guardián responde y causa",skillLog:"usa",heal:"y recupera 100 HP.",specialUsed:"Habilidad especial utilizada",defended:"Defensa utilizada",battleWon:"Batalla completada",claim:"Reclamar",claimed:"Reclamada",missionBattle:"Completa una batalla",missionDefend:"Usa Defender una vez",missionSkill:"Usa una habilidad especial",missionChest:"Abre un cofre",chestEmpty:"No tienes cofres. Gana una batalla para conseguir uno.",chestWin:"¡Cofre abierto! Encontraste",crystalWord:"cristales",potionWord:"una poción",heroDetails:"Habilidad especial",select:"Seleccionado",reward:"Recompensa",needWin:"Gana una batalla para completar esta misión.",missionClaimed:"Recompensa reclamada.",skillCooldown:"La habilidad especial estará disponible en la próxima batalla.",enemyDefeated:"¡Rival derrotado!",levelUp:"¡Subiste de nivel!",defenseTip:"El próximo golpe enemigo será reducido."},
-en:{subtitle:"The legend begins · Playable web prototype",level:"Level",wins:"Wins",heroes:"Heroes",battle:"Battle",missions:"Missions",inventory:"Inventory",chooseHero:"Choose your hero",allFree:"6 heroes available",heroHelp:"Choose a hero. All are available and none require an NFT.",fight:"Fight with this hero →",arena:"Battle Arena",yourHero:"Your hero",shadowGuardian:"Shadow Guardian",practiceEnemy:"Practice opponent",attack:"⚔️ Attack",defend:"🛡️ Defend",special:"✨ Special skill",restart:"↻ Restart battle",battleNote:"Practice battle: no real tokens, NFTs, or prizes are awarded.",dailyMissions:"Daily missions",missionHelp:"Complete objectives to earn practice rewards.",yourInventory:"Your inventory",crystals:"Crystals",chests:"Chests",potions:"Potions",openChest:"Open common chest",demoFooter:"Test prototype. Progress is saved on this device. No wallet, blockchain, or payments connected. No real prizes.",atk:"ATK",def:"DEF",mag:"MAG",spd:"SPD",hp:"Starting HP",ready:"The arena is ready! Choose your move.",win:"Victory! You earned 30 practice XP and 5 crystals.",lose:"Your hero fell. Restart the battle to try again.",attackLog:"attacks for",defendLog:"gets ready to defend.",enemyHit:"The Guardian strikes back for",skillLog:"uses",heal:"and restores 100 HP.",specialUsed:"Special skill used",defended:"Defense used",battleWon:"Battle completed",claim:"Claim",claimed:"Claimed",missionBattle:"Complete a battle",missionDefend:"Use Defend once",missionSkill:"Use a special skill",missionChest:"Open a chest",chestEmpty:"You have no chests. Win a battle to earn one.",chestWin:"Chest opened! You found",crystalWord:"crystals",potionWord:"a potion",heroDetails:"Special skill",select:"Selected",reward:"Reward",needWin:"Win a battle to complete this mission.",missionClaimed:"Reward claimed.",skillCooldown:"Special skill is available again in the next battle.",enemyDefeated:"Opponent defeated!",levelUp:"Level up!",defenseTip:"The next enemy hit will be reduced."}
-};
-let lang="en",selected=0,state={xp:0,level:1,wins:0,crystals:0,chests:0,potions:0,missions:{battle:false,defend:false,skill:false,chest:false},claimed:{},daily:new Date().toISOString().slice(0,10)};
-let pHp=1000,eHp=850,defending=false,skillUsed=false,finished=false;
-try{let s=JSON.parse(localStorage.getItem("savoLegendsSave")||"null");if(s){state={...state,...s};if(state.daily!==new Date().toISOString().slice(0,10)){state.missions={battle:false,defend:false,skill:false,chest:false};state.claimed={};state.daily=new Date().toISOString().slice(0,10)}}}catch(e){}
-const $=id=>document.getElementById(id),tr=k=>T[lang][k];
-function save(){localStorage.setItem("savoLegendsSave",JSON.stringify(state))}
-function update(){ $("level").textContent=state.level;$("xp").textContent=state.xp;$("wins").textContent=state.wins;$("crystals").textContent=state.crystals;$("chests").textContent=state.chests;$("potions").textContent=state.potions}
-function gainXP(n){let old=state.level;state.xp+=n;while(state.xp>=100&&state.level<50){state.xp-=100;state.level++}update();if(state.level>old)return true;return false}
-
-const demoListings=[
- {name:"Zarion",emoji:"🔥",rarity:"Legendary",price:2400},
- {name:"Aquaria",emoji:"🌊",rarity:"Rare",price:650},
- {name:"Terrak",emoji:"🪨",rarity:"Epic",price:1250},
- {name:"Zephir",emoji:"🌪️",rarity:"Common",price:180},
- {name:"Solarius",emoji:"☀️",rarity:"Mythical",price:5200},
- {name:"Noctaris",emoji:"🌑",rarity:"Rare",price:720}
-];
-function renderMarket(){
- const filter=$("marketFilter").value;
- const items=demoListings.filter(x=>filter==="All"||x.rarity===filter);
- $("marketListings").innerHTML=items.map((x,i)=>`<div class="hero"><div class="emoji">${x.emoji}</div><b>${x.name}</b><div class="rarity ${x.rarity.toLowerCase()}">${x.rarity}</div><div class="stats"><span class="stat">Sample NFT</span></div><p style="color:var(--gold);font-weight:800">${x.price.toLocaleString()} KLV</p><button class="btn" data-demo-buy="${x.name}">View Offer</button></div>`).join("");
- document.querySelectorAll("[data-demo-buy]").forEach(b=>b.onclick=()=>{$("marketToast").textContent=`${b.dataset.demoBuy}: sample offer only. No purchase or KLV transfer was made.`});
-}
-$("marketFilter").onchange=renderMarket;
-$("createListing").onclick=()=>{
- const name=$("sellHero").value,price=Number($("sellPrice").value);
- if(!Number.isFinite(price)||price<1){$("marketToast").textContent="Enter a valid price greater than zero KLV.";return}
- $("marketToast").textContent=`Demo listing preview: ${name} at ${price.toLocaleString()} KLV. This is not published or connected to an NFT.`;
-};
-function rarityBenefit(r){return ({Common:"Standard look and basic profile badge.",Rare:"Alternate visual detail and a rare title.",Epic:"Enhanced visual effects and an exclusive emote.",Legendary:"Animated hero frame and special entrance effect.",Mythical:"Signature aura, unique lore, and profile showcase."})[r]}
-window.savoShowSelectedHero=function(){showHero()};
-function showHero(){let h=H[selected];$("heroInfo").textContent=`${h.rarity} NFT concept. ${rarityBenefit(h.rarity)} ${h.desc[lang]} ${tr("heroDetails")}: ${h.skill[lang]}. ${h.ability[lang]} ${tr("hp")}: 1,000. Battle stats are not boosted by rarity.`;$("playerEmoji").textContent=h.emoji;$("playerName").textContent=h.name}
-function renderHeroes(){$("heroGrid").innerHTML=H.map((h,i)=>`<button class="hero ${i===selected?"selected":""}" data-i="${i}" aria-pressed="${i===selected}"><div class="emoji">${h.emoji}</div><b>${h.name}</b><div class="rarity ${h.rarity.toLowerCase()}">${h.rarity}</div><div class="muted">${h.el[lang]}</div><div class="stats"><span class="stat">${tr("atk")} ${h.atk}</span><span class="stat">${tr("def")} ${h.def}</span><span class="stat">${tr("mag")} ${h.mag}</span><span class="stat">${tr("spd")} ${h.spd}</span></div></button>`).join("");document.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{selected=+b.dataset.i;renderHeroes();showHero()});showHero()}
-function bars(){$("playerHp").textContent=`${pHp} / 1000 HP`;$("enemyHp").textContent=`${eHp} / 850 HP`;$("playerHpBar").style.width=Math.max(0,pHp/10)+"%";$("enemyHpBar").style.width=Math.max(0,eHp/8.5)+"%"}
-function reset(){pHp=1000;eHp=850;defending=false;skillUsed=false;finished=false;bars();$("battleLog").textContent=tr("ready")}
-function addMission(k){state.missions[k]=true;save();renderMissions()}
-function winBattle(){if(finished)return;finished=true;eHp=0;state.wins++;state.crystals+=5;state.chests+=1;let up=gainXP(30);state.missions.battle=true;save();$("battleLog").textContent=tr("win")+(up?" "+tr("levelUp"):"");renderMissions();update()}
-function loseBattle(){finished=true;pHp=0;$("battleLog").textContent=tr("lose")}
-function enemyTurn(){if(finished)return;let damage=defending?(selected===2?12:30):75;let h=H[selected];damage=Math.max(10,damage-Math.floor(h.def*.7));pHp=Math.max(0,pHp-damage);defending=false;$("battleLog").textContent+=" "+tr("enemyHit")+" "+damage+" damage.";if(pHp<=0)loseBattle();bars()}
-function renderMissions(){let items=[["battle","missionBattle","30 XP"],["defend","missionDefend","10 crystals"],["skill","missionSkill","20 XP"],["chest","missionChest","1 potion"]];$("missionList").innerHTML=items.map(([id,label,reward])=>{let done=!!state.missions[id],claimed=!!state.claimed[id];return `<div class="mission"><div><b>${tr(label)}</b><div class="muted">${tr("reward")}: ${reward}</div></div><button class="btn ${done&&!claimed?"primary":""}" data-claim="${id}" ${!done||claimed?"disabled":""}>${claimed?tr("claimed"):tr("claim")}</button></div>`}).join("");document.querySelectorAll("[data-claim]").forEach(b=>b.onclick=()=>claim(b.dataset.claim))}
-function claim(id){if(!state.missions[id]||state.claimed[id])return;state.claimed[id]=true;if(id==="battle")gainXP(30);if(id==="defend")state.crystals+=10;if(id==="skill")gainXP(20);if(id==="chest")state.potions+=1;save();update();renderMissions();$("missionToast").textContent=tr("missionClaimed")}
-function translate(){document.documentElement.lang="en";document.querySelectorAll("[data-i18n]").forEach(el=>{let k=el.dataset.i18n;if(T[lang][k])el.textContent=T[lang][k]});$("subtitle").textContent=tr("subtitle");renderHeroes();renderMissions();if(!finished)$("battleLog").textContent=tr("ready")}
-document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll("section").forEach(s=>s.classList.toggle("hidden",s.id!==b.dataset.tab))});
-
-$("goBattle").onclick=()=>{document.querySelector('[data-tab="battle"]').click();showHero()};
-$("openChest").onclick=()=>{if(state.chests<=0){$("chestResult").textContent=tr("chestEmpty");return}state.chests--;let found=Math.random()<.75?"crystals":"potion";if(found==="crystals"){let n=5+Math.floor(Math.random()*11);state.crystals+=n;$("chestResult").textContent=`${tr("chestWin")} ${n} ${tr("crystalWord")}.`}else{state.potions++;$("chestResult").textContent=tr("chestWin")+" "+tr("potionWord")+"."}state.missions.chest=true;save();update();renderMissions()};
-document.querySelectorAll("[data-move]").forEach(b=>b.onclick=()=>{let move=b.dataset.move;if(move==="reset"){reset();return}if(finished)return;let h=H[selected],msg="";if(move==="attack"){let dmg=95+Math.round(h.atk*2);eHp=Math.max(0,eHp-dmg);msg=`${h.name} ${tr("attackLog")} ${dmg} damage.`}if(move==="defend"){defending=true;state.missions.defend=true;msg=`${h.name} ${tr("defendLog")} ${tr("defenseTip")}`;save();renderMissions()}if(move==="skill"){if(skillUsed){$("battleLog").textContent=tr("skillCooldown");return}skillUsed=true;state.missions.skill=true;let dmg=0;let extra="";if(selected===0){dmg=230;extra=" Zarion unleashes a powerful flame burst."}if(selected===1){dmg=150;pHp=Math.min(1000,pHp+180);extra=" Aquaria restores 180 HP."}if(selected===2){dmg=120;defending=true;extra=" Terrak's stone wall will reduce the next enemy hit."}if(selected===3){dmg=210;extra=" Zephir lands a rapid two-hit combo."}if(selected===4){dmg=160;pHp=Math.min(1000,pHp+140);extra=" Solarius restores 140 HP."}if(selected===5){dmg=185;pHp=Math.min(1000,pHp+90);extra=" Noctaris drains life and restores 90 HP."}eHp=Math.max(0,eHp-dmg);msg=`${h.skill[lang]}: ${dmg} damage.${extra}`;save();renderMissions()}$("battleLog").textContent=msg;if(eHp<=0){winBattle();bars();return}bars();enemyTurn()});
-renderHeroes();renderMissions();renderMarket();translate();update();bars();
+const defaultState={level:1,xp:0,wins:0,crystals:0,potions:0,materials:0,chests:{common:1,rare:0,epic:0,legendary:0}};
+let state={...defaultState};try{state={...state,...JSON.parse(localStorage.getItem("savoLegendsV2")||"{}")};state.chests={...defaultState.chests,...(state.chests||{})}}catch(e){}
+let selected=0,pHp=1000,eHp=850,finished=false,defending=false,skillUsed=false;
+const $=id=>document.getElementById(id);
+function save(){try{localStorage.setItem("savoLegendsV2",JSON.stringify(state))}catch(e){}}
+function update(){ $("level").textContent=state.level;$("xp").textContent=state.xp+" / 100";$("wins").textContent=state.wins;$("crystals").textContent=state.crystals;$("potions").textContent=state.potions;$("materials").textContent=state.materials;for(const k of Object.keys(state.chests))$(k+"Count").textContent=state.chests[k];}
+function addXP(n){state.xp+=n;while(state.xp>=100){state.xp-=100;state.level++}}
+function renderHeroes(){$("heroGrid").innerHTML=heroes.map((h,i)=>`<button class="hero" data-hero="${i}"><div class="emoji">${h.emoji}</div><b>${h.name}</b><span class="rarity ${h.rarity.toLowerCase()}">${h.rarity}</span><p class="muted">${h.element} · ATK ${h.attack}</p></button>`).join("");document.querySelectorAll("[data-hero]").forEach(b=>b.onclick=()=>{selected=Number(b.dataset.hero);showHero();document.querySelectorAll("[data-hero]").forEach((x,i)=>x.style.outline=i===selected?"2px solid var(--gold)":"none")});showHero()}
+function showHero(){const h=heroes[selected];$("playerEmoji").textContent=h.emoji;$("playerName").textContent=h.name;$("heroInfo").textContent=h.rarity+" · "+h.element+" · Special skill: "+h.skill+"."}
+function tab(id){document.querySelectorAll("section[id]").forEach(s=>s.classList.toggle("hidden",s.id!==id));document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===id));}
+document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>tab(b.dataset.tab));$("toBattle").onclick=()=>{tab("battle");showHero()};
+function reset(){pHp=1000;eHp=850;finished=false;defending=false;skillUsed=false;$("playerHp").textContent=pHp+" HP";$("enemyHp").textContent=eHp+" HP";$("battleLog").textContent="Battle restarted."}
+function win(){if(finished)return;finished=true;state.wins++;addXP(30);state.crystals+=5;state.chests.common++;save();update();$("battleLog").textContent="Victory! +30 practice XP, +5 crystals and +1 common chest. No tokens paid."}
+document.querySelectorAll("[data-move]").forEach(b=>b.onclick=()=>{const m=b.dataset.move;if(m==="reset"){reset();return}if(finished)return;let msg="";if(m==="attack"){eHp=Math.max(0,eHp-(90+heroes[selected].attack*2));msg="Your hero attacks."}if(m==="defend"){defending=true;msg="Your hero prepares to defend."}if(m==="skill"){if(skillUsed){$("battleLog").textContent="Special skill already used this battle.";return}skillUsed=true;eHp=Math.max(0,eHp-180);if(selected===1||selected===4||selected===5)pHp=Math.min(1000,pHp+100);msg=heroes[selected].skill+" activated."}if(eHp<=0){$("enemyHp").textContent="0 HP";$("playerHp").textContent=pHp+" HP";win();return}let hit=defending?25:65;pHp=Math.max(0,pHp-hit);defending=false;$("playerHp").textContent=pHp+" HP";$("enemyHp").textContent=eHp+" HP";$("battleLog").textContent=msg+" Enemy counterattack: "+hit+" damage.";if(pHp<=0){finished=true;$("battleLog").textContent+=" Defeat. Restart to try again."}});
+document.querySelectorAll("[data-chest]").forEach(b=>b.onclick=()=>{const type=b.dataset.chest;if(state.chests[type]<=0){$("chestResult").textContent="You do not have this chest. Win practice battles to earn common chests.";return}state.chests[type]--;let reward="";if(type==="common"){state.crystals+=5;state.potions+=1;reward="5 crystals and 1 potion"}if(type==="rare"){state.crystals+=12;state.materials+=2;reward="12 crystals and 2 materials"}if(type==="epic"){state.crystals+=25;state.materials+=5;reward="25 crystals and 5 materials"}if(type==="legendary"){state.crystals+=40;state.materials+=10;reward="40 crystals and 10 materials"}$("chestResult").textContent="Chest opened: "+reward+". Practice items only — no SAVO or KLV was transferred.";save();update()});
+renderHeroes();reset();update();save();
 </script>
-
-<script>
-/* SAVO LEGENDS — direct mobile navigation fix */
-(function () {
-  function showSavoTab(tabName) {
-    var sections = document.querySelectorAll('.wrap > section');
-    var buttons = document.querySelectorAll('.tabs button[data-tab]');
-    var target = document.getElementById(tabName);
-    if (!target) return;
-
-    sections.forEach(function (section) {
-      if (section.id) {
-        section.classList.toggle('hidden', section.id !== tabName);
-      }
-    });
-
-    buttons.forEach(function (button) {
-      button.classList.toggle('active', button.getAttribute('data-tab') === tabName);
-      button.setAttribute('aria-selected',
-        button.getAttribute('data-tab') === tabName ? 'true' : 'false');
-    });
-
-    target.classList.remove('hidden');
-    window.setTimeout(function () {
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 30);
-  }
-
-  document.querySelectorAll('.tabs button[data-tab]').forEach(function (button) {
-    button.type = 'button';
-    button.addEventListener('click', function (event) {
-      event.preventDefault();
-      showSavoTab(button.getAttribute('data-tab'));
-    });
-  });
-
-  var fightButton = document.getElementById('goBattle');
-  if (fightButton) {
-    fightButton.type = 'button';
-    fightButton.addEventListener('click', function (event) {
-      event.preventDefault();
-      showSavoTab('battle');
-      if (typeof window.savoShowSelectedHero === 'function') {
-        window.savoShowSelectedHero();
-      }
-    });
-  }
-
-  window.savoOpenTab = showSavoTab;
-})();
-</script>
-
-<script type="module">
-// SAVO LEGENDS Phase 6B — official Klever JavaScript SDK BrowserWallet flow (Testnet).
-// No private keys, seed phrases, transfers, NFT minting, or marketplace actions are handled here.
-const statusEl = document.getElementById('walletStatus');
-const helpEl = document.getElementById('walletHelp');
-const connectBtn = document.getElementById('connectWalletBtn');
-const disconnectBtn = document.getElementById('disconnectWalletBtn');
-const connectedRow = document.getElementById('walletConnectedRow');
-const addressEl = document.getElementById('walletAddress');
-let wallet = null;
-let provider = null;
-let sdkReady = false;
-
-function shortAddress(address) {
-  return address ? `${address.slice(0, 9)}…${address.slice(-7)}` : '';
-}
-function setConnected(address) {
-  statusEl.textContent = 'Connected to Klever Wallet · Testnet';
-  addressEl.textContent = shortAddress(address);
-  connectedRow.style.display = 'flex';
-  connectBtn.textContent = 'Wallet Connected';
-  connectBtn.disabled = true;
-  helpEl.textContent = 'Wallet connected for testing only. No funds have moved and no NFTs have been accessed.';
-}
-function setDisconnected(message = 'Not connected · Klever Testnet preview') {
-  statusEl.textContent = message;
-  addressEl.textContent = '';
-  connectedRow.style.display = 'none';
-  connectBtn.textContent = 'Connect Wallet';
-  connectBtn.disabled = false;
-}
-
-try {
-  const [{ BrowserWallet }, { KleverProvider }] = await Promise.all([
-    import('https://esm.sh/@klever/connect-wallet'),
-    import('https://esm.sh/@klever/connect-provider')
-  ]);
-  provider = new KleverProvider({ network: 'testnet' });
-  wallet = new BrowserWallet(provider);
-  sdkReady = true;
-  wallet.on('accountChanged', ({ address }) => {
-    if (address) setConnected(address);
-    else setDisconnected('Wallet account changed · Please reconnect');
-  });
-  wallet.on('disconnect', () => setDisconnected());
-} catch (error) {
-  console.error('Klever SDK load error:', error);
-  statusEl.textContent = 'Wallet connector could not load';
-  helpEl.textContent = 'Check your internet connection and reload. This page does not request or store wallet secrets.';
-  connectBtn.disabled = true;
-}
-
-connectBtn.addEventListener('click', async () => {
-  if (!sdkReady || !wallet) return;
-  connectBtn.disabled = true;
-  connectBtn.textContent = 'Connecting…';
-  statusEl.textContent = 'Waiting for Klever Wallet approval…';
-  try {
-    await wallet.connect();
-    if (wallet.address) setConnected(wallet.address);
-    else setDisconnected('Connection was not completed · Try again');
-  } catch (error) {
-    console.error('Klever wallet connection error:', error);
-    const mobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-    setDisconnected(mobile
-      ? 'Mobile Safari is not verified for this extension-based connector'
-      : 'Connection cancelled or Klever Extension not detected');
-    helpEl.textContent = mobile
-      ? 'The official Klever Web App guide documents BrowserWallet connecting through the Klever browser extension. Mobile Safari / in-app wallet handoff is not established by this build. Use a supported desktop browser with the official Klever Extension for this test.'
-      : 'Install or unlock the official Klever browser extension in a supported desktop browser, then try again. Never share your recovery phrase or private key.';
-  }
-});
-
-disconnectBtn.addEventListener('click', async () => {
-  try { if (wallet) await wallet.disconnect(); } catch (error) { console.error(error); }
-  setDisconnected();
-});
-</script><script src="script.js"></script>
 </body></html>
