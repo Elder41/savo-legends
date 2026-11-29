@@ -75,3 +75,38 @@ function SAVO_specialSkill(enemy) {
 }
 
 console.log("SAVO LEGENDS Game Logic Loaded!");
+// SAVO LEGENDS - Potion System
+
+SAVO_GAME.inventory = SAVO_GAME.inventory || {
+    potions: 3,
+    crystals: 0,
+    materials: 0
+};
+
+function SAVO_usePotion() {
+    if (SAVO_GAME.inventory.potions <= 0) {
+        return "No potions available!";
+    }
+
+    if (SAVO_GAME.player.hp >= SAVO_GAME.player.maxHp) {
+        return "Your HP is already full!";
+    }
+
+    SAVO_GAME.inventory.potions--;
+
+    SAVO_GAME.player.hp = Math.min(
+        SAVO_GAME.player.maxHp,
+        SAVO_GAME.player.hp + 250
+    );
+
+    return "Potion used! HP restored.";
+}
+
+function SAVO_openChest() {
+    SAVO_GAME.inventory.crystals += 5;
+    SAVO_GAME.inventory.potions += 1;
+
+    return "Chest opened! You received 5 crystals and 1 potion.";
+}
+
+console.log("SAVO LEGENDS Inventory System Loaded!");
