@@ -77,12 +77,17 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
 
   <section id="inventory" class="panel hidden">
     <h2 class="title">Player Inventory</h2>
+    <p class="muted">Your collected game items are saved on this device in this test build.</p>
     <div class="grid">
       <div class="item"><div class="emoji">💎</div><b id="crystals">0</b><span class="muted">Crystals</span></div>
       <div class="item"><div class="emoji">🧪</div><b id="potions">0</b><span class="muted">Potions</span></div>
       <div class="item"><div class="emoji">🪨</div><b id="materials">0</b><span class="muted">Materials</span></div>
+      <div class="item"><div class="emoji">🔹</div><b id="shards">0</b><span class="muted">Hero Shards</span></div>
+      <div class="item"><div class="emoji">🏺</div><b id="relics">0</b><span class="muted">Relics</span></div>
+      <div class="item"><div class="emoji">🎁</div><b id="totalChests">0</b><span class="muted">Stored Chests</span></div>
     </div>
-    <p class="muted">Items shown here are local test inventory, not blockchain assets.</p>
+    <div class="log" id="inventorySummary">Open chests to collect items. Your latest drops will appear here.</div>
+    <p class="notice">Test inventory is stored locally in this browser. It is not linked to a player account, transferable, or an on-chain asset yet.</p>
   </section>
 
   <section id="nfts" class="panel hidden">
@@ -113,12 +118,19 @@ const heroes=[
 {name:"Solarius",emoji:"☀️",element:"Light",rarity:"Legendary",attack:20,skill:"Divine Judgment"},
 {name:"Noctaris",emoji:"🌑",element:"Darkness",rarity:"Rare",attack:30,skill:"Deadly Shadow"}
 ];
-const defaultState={level:1,xp:0,wins:0,crystals:0,potions:0,materials:0,chests:{common:1,rare:0,epic:0,legendary:0}};
-let state={...defaultState};try{state={...state,...JSON.parse(localStorage.getItem("savoLegendsV2")||"{}")};state.chests={...defaultState.chests,...(state.chests||{})}}catch(e){}
+const defaultState={level:1,xp:0,wins:0,crystals:0,potions:0,materials:0,shards:0,relics:0,chests:{common:1,rare:0,epic:0,legendary:0},lastDrops:"No chest opened yet."};
+let state={...defaultState};try{state={...state,...JSON.parse(localStorage.getItem("savoLegendsV2")||"{}")};state.chests={...defaultState.chests,...(state.chests||{})};for(const key of ["crystals","potions","materials","shards","relics"])state[key]=Math.max(0,Number(state[key]||0));}catch(e){state={...defaultState,chests:{...defaultState.chests}}}
 let selected=0,pHp=1000,eHp=850,finished=false,defending=false,skillUsed=false;
 const $=id=>document.getElementById(id);
-function save(){try{localStorage.setItem("savoLegendsV2",JSON.stringify(state))}catch(e){}}
-function update(){ $("level").textContent=state.level;$("xp").textContent=state.xp+" / 100";$("wins").textContent=state.wins;$("crystals").textContent=state.crystals;$("potions").textContent=state.potions;$("materials").textContent=state.materials;for(const k of Object.keys(state.chests))$(k+"Count").textContent=state.chests[k];}
+function save(){try{localStorage.setItem("savoLegendsV2",JSON.stringify(state))}catch(e){console.warn("Could not save local game progress",e)}}
+function update(){
+  $("level").textContent=state.level;$("xp").textContent=state.xp+" / 100";$("wins").textContent=state.wins;
+  for(const key of ["crystals","potions","materials","shards","relics"])$(key).textContent=state[key]||0;
+  for(const key of Object.keys(state.chests)){$(key+"Count").textContent=state.chests[key];document.querySelector('[data-chest="'+key+'"]').disabled=state.chests[key]<=0;}
+  $("totalChests").textContent=Object.values(state.chests).reduce((sum,count)=>sum+Number(count||0),0);
+  $("inventorySummary").textContent=state.lastDrops||"Open chests to collect items.";
+}
+
 function addXP(n){state.xp+=n;while(state.xp>=100){state.xp-=100;state.level++}}
 function renderHeroes(){$("heroGrid").innerHTML=heroes.map((h,i)=>`<button class="hero" data-hero="${i}"><div class="emoji">${h.emoji}</div><b>${h.name}</b><span class="rarity ${h.rarity.toLowerCase()}">${h.rarity}</span><p class="muted">${h.element} · ATK ${h.attack}</p></button>`).join("");document.querySelectorAll("[data-hero]").forEach(b=>b.onclick=()=>{selected=Number(b.dataset.hero);showHero();document.querySelectorAll("[data-hero]").forEach((x,i)=>x.style.outline=i===selected?"2px solid var(--gold)":"none")});showHero()}
 function showHero(){const h=heroes[selected];$("playerEmoji").textContent=h.emoji;$("playerName").textContent=h.name;$("heroInfo").textContent=h.rarity+" · "+h.element+" · Special skill: "+h.skill+"."}
@@ -127,7 +139,40 @@ document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>tab(b.dataset.t
 function reset(){pHp=1000;eHp=850;finished=false;defending=false;skillUsed=false;$("playerHp").textContent=pHp+" HP";$("enemyHp").textContent=eHp+" HP";$("battleLog").textContent="Battle restarted."}
 function win(){if(finished)return;finished=true;state.wins++;addXP(30);state.crystals+=5;state.chests.common++;save();update();$("battleLog").textContent="Victory! +30 practice XP, +5 crystals and +1 common chest. No tokens paid."}
 document.querySelectorAll("[data-move]").forEach(b=>b.onclick=()=>{const m=b.dataset.move;if(m==="reset"){reset();return}if(finished)return;let msg="";if(m==="attack"){eHp=Math.max(0,eHp-(90+heroes[selected].attack*2));msg="Your hero attacks."}if(m==="defend"){defending=true;msg="Your hero prepares to defend."}if(m==="skill"){if(skillUsed){$("battleLog").textContent="Special skill already used this battle.";return}skillUsed=true;eHp=Math.max(0,eHp-180);if(selected===1||selected===4||selected===5)pHp=Math.min(1000,pHp+100);msg=heroes[selected].skill+" activated."}if(eHp<=0){$("enemyHp").textContent="0 HP";$("playerHp").textContent=pHp+" HP";win();return}let hit=defending?25:65;pHp=Math.max(0,pHp-hit);defending=false;$("playerHp").textContent=pHp+" HP";$("enemyHp").textContent=eHp+" HP";$("battleLog").textContent=msg+" Enemy counterattack: "+hit+" damage.";if(pHp<=0){finished=true;$("battleLog").textContent+=" Defeat. Restart to try again."}});
-document.querySelectorAll("[data-chest]").forEach(b=>b.onclick=()=>{const type=b.dataset.chest;if(state.chests[type]<=0){$("chestResult").textContent="You do not have this chest. Win practice battles to earn common chests.";return}state.chests[type]--;let reward="";if(type==="common"){state.crystals+=5;state.potions+=1;reward="5 crystals and 1 potion"}if(type==="rare"){state.crystals+=12;state.materials+=2;reward="12 crystals and 2 materials"}if(type==="epic"){state.crystals+=25;state.materials+=5;reward="25 crystals and 5 materials"}if(type==="legendary"){state.crystals+=40;state.materials+=10;reward="40 crystals and 10 materials"}$("chestResult").textContent="Chest opened: "+reward+". Practice items only — no SAVO or KLV was transferred.";save();update()});
+const randomInt=(min,max)=>Math.floor(Math.random()*(max-min+1))+min;
+function openChest(type){
+  if(!state.chests[type]||state.chests[type]<=0){$("chestResult").textContent="You do not have this chest. Win practice battles to earn common chests.";return}
+  state.chests[type]--;
+  const drops=[];
+  const grant=(key,amount,label)=>{state[key]+=amount;if(amount>0)drops.push("+"+amount+" "+label)};
+  if(type==="common"){
+    grant("crystals",randomInt(4,8),"crystals");
+    grant("materials",randomInt(1,2),"materials");
+    if(Math.random()<0.4)grant("potions",1,"potion");
+  }else if(type==="rare"){
+    grant("crystals",randomInt(10,18),"crystals");
+    grant("materials",randomInt(2,4),"materials");
+    grant("potions",randomInt(1,2),"potions");
+    if(Math.random()<0.55)grant("shards",1,"hero shard");
+  }else if(type==="epic"){
+    grant("crystals",randomInt(20,35),"crystals");
+    grant("materials",randomInt(4,7),"materials");
+    grant("potions",randomInt(2,3),"potions");
+    grant("shards",randomInt(1,2),"hero shards");
+    if(Math.random()<0.35)grant("relics",1,"relic");
+  }else if(type==="legendary"){
+    grant("crystals",randomInt(40,60),"crystals");
+    grant("materials",randomInt(8,12),"materials");
+    grant("potions",randomInt(3,5),"potions");
+    grant("shards",randomInt(3,5),"hero shards");
+    grant("relics",1,"legendary relic");
+  }
+  const title=type.charAt(0).toUpperCase()+type.slice(1);
+  state.lastDrops=title+" Chest: "+drops.join(", ")+".";
+  $("chestResult").textContent="🎉 "+state.lastDrops+" Test items only — no SAVO or KLV was transferred.";
+  save();update();
+}
+document.querySelectorAll("[data-chest]").forEach(button=>button.onclick=()=>openChest(button.dataset.chest));
 renderHeroes();reset();update();save();
 </script><script type="module">
 import { web } from "https://sdk.kleverscan.org/kleverchain-sdk-web-esm-1-0-x.js";
