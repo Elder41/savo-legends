@@ -409,7 +409,7 @@ const pickaxes=[{name:"Wooden",stone:0,copper:0,iron:0,crystal:0,mult:1},{name:"
 function saveMiner(){state.miners=minerState;save();update();}
 function updateMiner(){
   for(const k of ["stone","copper","iron","crystal"])$("ore"+k[0].toUpperCase()+k.slice(1)).textContent=minerState[k];
-  const p=pickaxes[Math.min(minerState.pickaxe,pickaxes.length-1)];
+  const p=pickaxes[Math.min(minerState.pickaxe-1,pickaxes.length-1)];
   $("pickaxeLevel").textContent=p.name+" Pickaxe · Lv. "+(minerState.pickaxe);
   const next=pickaxes[minerState.pickaxe];
   $("forgeRecipe").textContent=next?("Upgrade to "+next.name+" Pickaxe: "+next.stone+" stone + "+next.copper+" copper"+(next.iron?" + "+next.iron+" iron":"")+(next.crystal?" + "+next.crystal+" crystals":"")+"."):"You have the strongest pickaxe available in this prototype.";
