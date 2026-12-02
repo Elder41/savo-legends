@@ -1,7 +1,7 @@
 const ALLOWED_ORIGIN = "https://elder41.github.io";
 const CORS_BASE = {
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
+  "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
   "Access-Control-Max-Age": "86400",
   "Vary": "Origin"
 };
@@ -77,6 +77,123 @@ async function checkChatRateLimit(db, request) {
   return { allowed: true };
 }
 
+
+const ALLOWED_HEROES = new Set(["Zarion", "Aquaria", "Terrak", "Zephir", "Solarius", "Noctaris"]);
+const SESSION_ISSUER = "savo-legends";
+const SESSION_AUDIENCE = "savo-legends-player";
+
+function decodeBase64Url(value) {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
+  return Uint8Array.from(atob(padded), char => char.charCodeAt(0));
+}
+
+async function verifyPlayerSession(request, env) {
+  // Fail closed until a secure wallet-signature login flow issues these sessions.
+  if (!env.PLAYER_SESSION_SECRET) return null;
+  const header = request.headers.get("Authorization") || "";
+  const match = header.match(/^Bearer ([A-Za-z0-9._-]+)$/);
+  if (!match) return null;
+
+  const parts = match[1].split(".");
+  if (parts.length !== 3) return null;
+  const [encodedHeader, encodedPayload, encodedSignature] = parts;
+
+  try {
+    const jwtHeader = JSON.parse(new TextDecoder().decode(decodeBase64Url(encodedHeader)));
+    const claims = JSON.parse(new TextDecoder().decode(decodeBase64Url(encodedPayload)));
+    if (jwtHeader.alg !== "HS256" || jwtHeader.typ !== "JWT") return null;
+
+    const key = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(env.PLAYER_SESSION_SECRET),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["verify"]
+    );
+    const valid = await crypto.subtle.verify(
+      "HMAC",
+      key,
+      decodeBase64Url(encodedSignature),
+      new TextEncoder().encode(encodedHeader + "." + encodedPayload)
+    );
+    const now = Math.floor(Date.now() / 1000);
+    if (!valid || claims.iss !== SESSION_ISSUER || claims.aud !== SESSION_AUDIENCE ||
+        !Number.isInteger(claims.exp) || claims.exp <= now ||
+        typeof claims.sub !== "string" || claims.sub.length < 20 || claims.sub.length > 128) {
+      return null;
+    }
+    return { walletAddress: claims.sub };
+  } catch {
+    return null;
+  }
+}
+
+async function handlePlayerProfile(request, env) {
+  if (!env.PLAYER_SESSION_SECRET) {
+    return json(request, { ok: false, error: "Player sign-in is not enabled yet." }, 503);
+  }
+  const session = await verifyPlayerSession(request, env);
+  if (!session) return json(request, { ok: false, error: "A verified player session is required." }, 401);
+
+  const wallet = session.walletAddress;
+  await env.DB.prepare(
+    "INSERT INTO players (wallet_address) VALUES (?) ON CONFLICT(wallet_address) DO NOTHING"
+  ).bind(wallet).run();
+  await env.DB.prepare(
+    "INSERT INTO player_inventory (wallet_address) VALUES (?) ON CONFLICT(wallet_address) DO NOTHING"
+  ).bind(wallet).run();
+
+  if (request.method === "GET") {
+    const profile = await env.DB.prepare(
+      "SELECT display_name, selected_hero, level, xp, wins, created_at, updated_at FROM players WHERE wallet_address = ?"
+    ).bind(wallet).first();
+    const inventory = await env.DB.prepare(
+      "SELECT crystals, potions, materials, hero_shards, relics, common_chests, rare_chests, epic_chests, legendary_chests FROM player_inventory WHERE wallet_address = ?"
+    ).bind(wallet).first();
+    return json(request, { ok: true, profile, inventory });
+  }
+
+  if (request.method === "PATCH") {
+    const length = Number(request.headers.get("Content-Length") || 0);
+    if (length > 2048) return json(request, { ok: false, error: "Request too large." }, 413);
+    let body;
+    try { body = await request.json(); }
+    catch { return json(request, { ok: false, error: "Invalid JSON body." }, 400); }
+
+    const keys = Object.keys(body || {});
+    if (!keys.length || keys.some(key => !["displayName", "selectedHero"].includes(key))) {
+      return json(request, { ok: false, error: "Only displayName and selectedHero can be updated." }, 400);
+    }
+
+    if (Object.prototype.hasOwnProperty.call(body, "displayName")) {
+      const displayName = String(body.displayName).trim().replace(/[<>]/g, "");
+      if (displayName.length < 2 || displayName.length > 24) {
+        return json(request, { ok: false, error: "Player name must be 2–24 characters." }, 400);
+      }
+      await env.DB.prepare(
+        "UPDATE players SET display_name = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE wallet_address = ?"
+      ).bind(displayName, wallet).run();
+    }
+
+    if (Object.prototype.hasOwnProperty.call(body, "selectedHero")) {
+      if (!ALLOWED_HEROES.has(body.selectedHero)) {
+        return json(request, { ok: false, error: "Unknown hero." }, 400);
+      }
+      await env.DB.prepare(
+        "UPDATE players SET selected_hero = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE wallet_address = ?"
+      ).bind(body.selectedHero, wallet).run();
+    }
+
+    const profile = await env.DB.prepare(
+      "SELECT display_name, selected_hero, level, xp, wins, created_at, updated_at FROM players WHERE wallet_address = ?"
+    ).bind(wallet).first();
+    return json(request, { ok: true, profile });
+  }
+
+  return json(request, { ok: false, error: "Method not allowed." }, 405);
+}
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin");
@@ -111,6 +228,10 @@ export default {
 
     try {
       await ensureSchema(env.DB);
+
+      if (url.pathname === "/api/player/profile" && (request.method === "GET" || request.method === "PATCH")) {
+        return await handlePlayerProfile(request, env);
+      }
 
       if (url.pathname === "/api/messages" && request.method === "GET") {
         const after = Math.max(0, Number(url.searchParams.get("after") || 0));
