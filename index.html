@@ -181,10 +181,26 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
   </section>
 
   <section id="market" class="panel hidden">
-    <h2 class="title">SAVO Marketplace — Planned</h2>
-    <p class="muted">Future player-to-player trading for verified materials and NFTs, with SAVO or KLV as supported payment options where implemented.</p>
-    <div class="grid"><div class="item"><div class="emoji">🧱</div><b>Materials</b><span class="muted">Player trading planned</span></div><div class="item"><div class="emoji">🎴</div><b>NFTs</b><span class="muted">Verified listings planned</span></div></div>
-    <p class="notice">Buying, selling, escrow, fees and token transfers are not active. Do not send funds based on this preview.</p>
+    <h2 class="title">🏪 Trade Hall — Materials Market</h2>
+    <p class="muted">Create local test listings using materials from your shared mining inventory. Listings are saved only in this browser.</p>
+    <div class="card">
+      <h3 class="title">Create a material offer</h3>
+      <label class="muted" for="marketMaterial">Material</label>
+      <select id="marketMaterial" style="width:100%;margin:6px 0 10px;padding:12px;border-radius:10px;border:1px solid var(--line);background:#100d20;color:var(--text)">
+        <option value="stone">Stone</option><option value="copper">Copper</option><option value="iron">Iron</option><option value="crystal">Crystals</option>
+      </select>
+      <label class="muted" for="marketQuantity">Quantity</label>
+      <input id="marketQuantity" type="number" min="1" step="1" value="1" inputmode="numeric" style="width:100%;margin:6px 0 10px;padding:12px;border-radius:10px;border:1px solid var(--line);background:#100d20;color:var(--text)">
+      <label class="muted" for="marketPrice">Requested price (SAVO) — display only</label>
+      <input id="marketPrice" type="number" min="1" step="1" value="10" inputmode="numeric" style="width:100%;margin:6px 0 10px;padding:12px;border-radius:10px;border:1px solid var(--line);background:#100d20;color:var(--text)">
+      <button class="btn primary" id="createMarketOffer" type="button">＋ Create local offer</button>
+      <div class="log" id="marketStatus" role="status">Choose materials and create a test offer.</div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h3 class="title">My offers</h3>
+      <div id="marketOffers" class="grid"><p class="muted">No offers yet.</p></div>
+    </div>
+    <p class="notice">Prototype only: creating an offer reserves materials in this browser; cancelling returns them. Other players cannot see or buy these offers. SAVO prices are labels only: no SAVO/KLV is charged or transferred. No escrow, fees or blockchain trades are active.</p>
   </section>
   <div class="footer">SAVO LEGENDS V2 · Test build · Local progress only · No real token payouts or NFT ownership</div>
 </div>
@@ -197,8 +213,8 @@ const heroes=[
 {name:"Solarius",emoji:"☀️",element:"Light",rarity:"Legendary",attack:20,skill:"Divine Judgment"},
 {name:"Noctaris",emoji:"🌑",element:"Darkness",rarity:"Rare",attack:30,skill:"Deadly Shadow"}
 ];
-const defaultState={level:1,xp:0,wins:0,crystals:0,potions:0,materials:0,shards:0,relics:0,chests:{common:1,rare:0,epic:0,legendary:0},miners:{stone:0,copper:0,iron:0,crystal:0,pickaxe:1},heroLevels:{Zarion:1,Aquaria:1,Terrak:1,Zephir:1,Solarius:1,Noctaris:1},miningStats:{actions:0,total:0},lastDrops:"No chest opened yet."};
-let state={...defaultState};try{state={...state,...JSON.parse(localStorage.getItem("savoLegendsV2")||"{}")};state.chests={...defaultState.chests,...(state.chests||{})};state.miners={...defaultState.miners,...(state.miners||{})};state.heroLevels={...defaultState.heroLevels,...(state.heroLevels||{})};for(const name of ["Zarion","Aquaria","Terrak","Zephir","Solarius","Noctaris"])state.heroLevels[name]=Math.max(1,Math.min(10,Number(state.heroLevels[name]||1)));state.miningStats={...defaultState.miningStats,...(state.miningStats||{})};state.miningStats.actions=Math.max(0,Number(state.miningStats.actions||0));state.miningStats.total=Math.max(0,Number(state.miningStats.total||0));for(const key of ["crystals","potions","materials","shards","relics"])state[key]=Math.max(0,Number(state[key]||0));for(const key of ["stone","copper","iron","crystal"])state.miners[key]=Math.max(0,Number(state.miners[key]||0));state.miners.pickaxe=Math.max(1,Math.min(4,Number(state.miners.pickaxe||1)));}catch(e){state={...defaultState,chests:{...defaultState.chests}}}
+const defaultState={level:1,xp:0,wins:0,crystals:0,potions:0,materials:0,shards:0,relics:0,chests:{common:1,rare:0,epic:0,legendary:0},miners:{stone:0,copper:0,iron:0,crystal:0,pickaxe:1},heroLevels:{Zarion:1,Aquaria:1,Terrak:1,Zephir:1,Solarius:1,Noctaris:1},marketOffers:[],miningStats:{actions:0,total:0},lastDrops:"No chest opened yet."};
+let state={...defaultState};try{state={...state,...JSON.parse(localStorage.getItem("savoLegendsV2")||"{}")};state.chests={...defaultState.chests,...(state.chests||{})};state.miners={...defaultState.miners,...(state.miners||{})};state.heroLevels={...defaultState.heroLevels,...(state.heroLevels||{})};state.marketOffers=Array.isArray(state.marketOffers)?state.marketOffers.filter(o=>o&&["stone","copper","iron","crystal"].includes(o.material)&&Number.isFinite(Number(o.quantity))&&Number(o.quantity)>0):[];for(const name of ["Zarion","Aquaria","Terrak","Zephir","Solarius","Noctaris"])state.heroLevels[name]=Math.max(1,Math.min(10,Number(state.heroLevels[name]||1)));state.miningStats={...defaultState.miningStats,...(state.miningStats||{})};state.miningStats.actions=Math.max(0,Number(state.miningStats.actions||0));state.miningStats.total=Math.max(0,Number(state.miningStats.total||0));for(const key of ["crystals","potions","materials","shards","relics"])state[key]=Math.max(0,Number(state[key]||0));for(const key of ["stone","copper","iron","crystal"])state.miners[key]=Math.max(0,Number(state.miners[key]||0));state.miners.pickaxe=Math.max(1,Math.min(4,Number(state.miners.pickaxe||1)));}catch(e){state={...defaultState,chests:{...defaultState.chests}}}
 let selected=0,pHp=1000,eHp=850,finished=false,defending=false,skillUsed=false;
 const $=id=>document.getElementById(id);
 function save(){try{localStorage.setItem("savoLegendsV2",JSON.stringify(state))}catch(e){console.warn("Could not save local game progress",e)}}
@@ -211,8 +227,31 @@ function update(){
   for(const key of ["stone","copper","iron","crystal"])$("inv"+(key==="crystal"?"MineCrystal":key[0].toUpperCase()+key.slice(1))).textContent=state.miners[key]||0;
   $("invPickaxe").textContent=["Wooden","Copper","Iron","Crystal"][state.miners.pickaxe-1]+" Lv."+state.miners.pickaxe;
   if(typeof showHero==="function")showHero();
+  if(typeof renderMarketplace==="function")renderMarketplace();
 }
 
+function renderMarketplace(){
+  const root=$("marketOffers");if(!root)return;
+  root.textContent="";
+  if(!state.marketOffers.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No local offers yet.";root.appendChild(empty);return;}
+  state.marketOffers.forEach(offer=>{
+    const card=document.createElement("div");card.className="item";
+    const title=document.createElement("b");title.textContent=offer.quantity+" "+({stone:"Stone",copper:"Copper",iron:"Iron",crystal:"Crystals"}[offer.material]);
+    const price=document.createElement("span");price.className="muted";price.textContent="Requested: "+offer.price+" SAVO (display only)";
+    const note=document.createElement("span");note.className="notice";note.textContent="Reserved locally";
+    const cancel=document.createElement("button");cancel.type="button";cancel.className="btn";cancel.textContent="Cancel offer";
+    cancel.onclick=()=>{state.miners[offer.material]=(state.miners[offer.material]||0)+offer.quantity;state.marketOffers=state.marketOffers.filter(x=>x.id!==offer.id);save();update();updateMiner();$("marketStatus").textContent="Offer cancelled. Materials returned to your inventory.";};
+    card.append(title,price,note,cancel);root.appendChild(card);
+  });
+}
+$("createMarketOffer").onclick=()=>{
+  const material=$("marketMaterial").value,quantity=Number($("marketQuantity").value),price=Number($("marketPrice").value);
+  if(!Number.isInteger(quantity)||quantity<1||!Number.isInteger(price)||price<1){$("marketStatus").textContent="Enter a whole-number quantity and price greater than zero.";return;}
+  if((state.miners[material]||0)<quantity){$("marketStatus").textContent="Not enough "+material+". Check your mining inventory.";return;}
+  state.miners[material]-=quantity;
+  state.marketOffers.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),material,quantity,price});
+  save();update();updateMiner();$("marketStatus").textContent="Local offer created. Materials are reserved in this browser.";
+};
 function addXP(n){state.xp+=n;while(state.xp>=100){state.xp-=100;state.level++}}
 function renderHeroes(){$("heroGrid").innerHTML=heroes.map((h,i)=>`<button class="hero" data-hero="${i}"><div class="emoji">${h.emoji}</div><b>${h.name}</b><span class="rarity ${h.rarity.toLowerCase()}">${h.rarity}</span><p class="muted">${h.element} · ATK ${h.attack}</p></button>`).join("");document.querySelectorAll("[data-hero]").forEach(b=>b.onclick=()=>{selected=Number(b.dataset.hero);showHero();document.querySelectorAll("[data-hero]").forEach((x,i)=>x.style.outline=i===selected?"2px solid var(--gold)":"none")});showHero()}
 function heroTrainingCost(level){
