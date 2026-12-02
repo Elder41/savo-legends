@@ -90,6 +90,10 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
     <p class="muted">Reward rules: SAVO is intended for daily missions, battles, chests, achievements and regular gameplay. KLV is reserved for tournaments, competitions, special events and rankings.</p>
     <p class="notice">No token rewards are paid by this prototype. Real rewards require server-side eligibility checks, duplicate-claim protection, a secure payout service and confirmed blockchain transactions.</p>
     <div class="log" id="rewardLog">No real token payouts have been made.</div>
+    <h3 class="title" style="margin-top:18px">🏆 Tournaments</h3>
+    <p class="muted">Official tournaments and KLV prize information from the SAVO LEGENDS server.</p>
+    <div class="log" id="tournamentStatus" role="status">Loading tournaments...</div>
+    <div id="tournamentList" class="grid" aria-live="polite"></div>
   </section>
 
   <section id="inventory" class="panel hidden">
@@ -192,6 +196,72 @@ function openChest(type){
 document.querySelectorAll("[data-chest]").forEach(button=>button.onclick=()=>openChest(button.dataset.chest));
 
 const CHAT_API = "https://savo-legends-chat.elderdoni.workers.dev";
+
+const TOURNAMENT_API = CHAT_API + "/api/tournaments";
+
+async function loadTournaments() {
+  const status = document.getElementById("tournamentStatus");
+  const list = document.getElementById("tournamentList");
+  if (!status || !list) return;
+
+  status.textContent = "Loading tournaments...";
+  list.replaceChildren();
+
+  try {
+    const response = await fetch(TOURNAMENT_API, {
+      headers: { "Accept": "application/json" },
+      cache: "no-store"
+    });
+    const data = await response.json();
+    if (!response.ok || !data.ok || !Array.isArray(data.tournaments)) {
+      throw new Error(data.error || "Tournament service is unavailable.");
+    }
+
+    if (data.tournaments.length === 0) {
+      status.textContent = "No tournaments are available right now. Check back soon!";
+      return;
+    }
+
+    status.textContent = data.tournaments.length + " tournament(s) found.";
+    for (const tournament of data.tournaments) {
+      const card = document.createElement("div");
+      card.className = "item";
+
+      const name = document.createElement("b");
+      name.textContent = String(tournament.name || "SAVO LEGENDS Tournament");
+      card.appendChild(name);
+
+      if (tournament.description) {
+        const description = document.createElement("span");
+        description.className = "muted";
+        description.textContent = String(tournament.description);
+        card.appendChild(description);
+      }
+
+      const prize = document.createElement("span");
+      prize.className = "muted";
+      prize.textContent = "KLV prize: " + String(tournament.prize_klv ?? "To be announced");
+      card.appendChild(prize);
+
+      const state = document.createElement("span");
+      state.className = "tag";
+      state.textContent = "Status: " + String(tournament.status || "Unspecified");
+      card.appendChild(state);
+
+      const dates = document.createElement("span");
+      dates.className = "muted";
+      dates.textContent = "Start: " + String(tournament.start_at || "TBA") +
+        " · End: " + String(tournament.end_at || "TBA");
+      card.appendChild(dates);
+
+      list.appendChild(card);
+    }
+  } catch (error) {
+    status.textContent = "Could not load tournaments. Please try again later.";
+  }
+}
+
+loadTournaments();
 let lastChatId = 0;
 let chatPolling = false;
 const chatMessagesEl = $("chatMessages");
