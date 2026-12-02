@@ -1,12 +1,11 @@
-name = "savo-legends-api"
-main = "worker/src/index.js"
+name = "savo-legends-chat"
+main = "worker.js"
 compatibility_date = "2026-12-01"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "savo-legends-db"
 database_id = "1d91c338-80f4-45fe-93f7-43299b06db44"
-migrations_dir = "worker/migrations"
 
 [vars]
 APP_ORIGIN = "https://elder41.github.io"
