@@ -101,7 +101,15 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
 
   <section id="heroes" class="panel">
     <h2 class="title">Choose your hero</h2><p class="muted">Six practice heroes are available. NFT ownership is not required.</p>
-    <div class="grid" id="heroGrid"></div><p class="muted" id="heroInfo"></p><button class="btn primary" id="toBattle">Fight with selected hero</button>
+    <div class="grid" id="heroGrid"></div><p class="muted" id="heroInfo"></p>
+    <div class="card" style="margin:12px 0">
+      <h3 class="title">Hero Training Grounds</h3>
+      <p class="muted" id="heroTrainingStats">Choose a hero to view its level and strength.</p>
+      <p class="muted" id="heroTrainingCost">Training materials will appear here.</p>
+      <button class="btn primary" id="upgradeHero" type="button">⭐ Train selected hero</button>
+      <div class="log" id="heroTrainingLog" role="status">Train heroes with materials collected in SAVO MINERS.</div>
+    </div>
+    <button class="btn primary" id="toBattle">Fight with selected hero</button>
   </section>
 
   <section id="battle" class="panel hidden">
@@ -189,8 +197,8 @@ const heroes=[
 {name:"Solarius",emoji:"☀️",element:"Light",rarity:"Legendary",attack:20,skill:"Divine Judgment"},
 {name:"Noctaris",emoji:"🌑",element:"Darkness",rarity:"Rare",attack:30,skill:"Deadly Shadow"}
 ];
-const defaultState={level:1,xp:0,wins:0,crystals:0,potions:0,materials:0,shards:0,relics:0,chests:{common:1,rare:0,epic:0,legendary:0},miners:{stone:0,copper:0,iron:0,crystal:0,pickaxe:1},miningStats:{actions:0,total:0},lastDrops:"No chest opened yet."};
-let state={...defaultState};try{state={...state,...JSON.parse(localStorage.getItem("savoLegendsV2")||"{}")};state.chests={...defaultState.chests,...(state.chests||{})};state.miners={...defaultState.miners,...(state.miners||{})};state.miningStats={...defaultState.miningStats,...(state.miningStats||{})};state.miningStats.actions=Math.max(0,Number(state.miningStats.actions||0));state.miningStats.total=Math.max(0,Number(state.miningStats.total||0));for(const key of ["crystals","potions","materials","shards","relics"])state[key]=Math.max(0,Number(state[key]||0));for(const key of ["stone","copper","iron","crystal"])state.miners[key]=Math.max(0,Number(state.miners[key]||0));state.miners.pickaxe=Math.max(1,Math.min(4,Number(state.miners.pickaxe||1)));}catch(e){state={...defaultState,chests:{...defaultState.chests}}}
+const defaultState={level:1,xp:0,wins:0,crystals:0,potions:0,materials:0,shards:0,relics:0,chests:{common:1,rare:0,epic:0,legendary:0},miners:{stone:0,copper:0,iron:0,crystal:0,pickaxe:1},heroLevels:{Zarion:1,Aquaria:1,Terrak:1,Zephir:1,Solarius:1,Noctaris:1},miningStats:{actions:0,total:0},lastDrops:"No chest opened yet."};
+let state={...defaultState};try{state={...state,...JSON.parse(localStorage.getItem("savoLegendsV2")||"{}")};state.chests={...defaultState.chests,...(state.chests||{})};state.miners={...defaultState.miners,...(state.miners||{})};state.heroLevels={...defaultState.heroLevels,...(state.heroLevels||{})};for(const name of ["Zarion","Aquaria","Terrak","Zephir","Solarius","Noctaris"])state.heroLevels[name]=Math.max(1,Math.min(10,Number(state.heroLevels[name]||1)));state.miningStats={...defaultState.miningStats,...(state.miningStats||{})};state.miningStats.actions=Math.max(0,Number(state.miningStats.actions||0));state.miningStats.total=Math.max(0,Number(state.miningStats.total||0));for(const key of ["crystals","potions","materials","shards","relics"])state[key]=Math.max(0,Number(state[key]||0));for(const key of ["stone","copper","iron","crystal"])state.miners[key]=Math.max(0,Number(state.miners[key]||0));state.miners.pickaxe=Math.max(1,Math.min(4,Number(state.miners.pickaxe||1)));}catch(e){state={...defaultState,chests:{...defaultState.chests}}}
 let selected=0,pHp=1000,eHp=850,finished=false,defending=false,skillUsed=false;
 const $=id=>document.getElementById(id);
 function save(){try{localStorage.setItem("savoLegendsV2",JSON.stringify(state))}catch(e){console.warn("Could not save local game progress",e)}}
@@ -202,18 +210,43 @@ function update(){
   $("inventorySummary").textContent=state.lastDrops||"Open chests to collect items.";
   for(const key of ["stone","copper","iron","crystal"])$("inv"+(key==="crystal"?"MineCrystal":key[0].toUpperCase()+key.slice(1))).textContent=state.miners[key]||0;
   $("invPickaxe").textContent=["Wooden","Copper","Iron","Crystal"][state.miners.pickaxe-1]+" Lv."+state.miners.pickaxe;
+  if(typeof showHero==="function")showHero();
 }
 
 function addXP(n){state.xp+=n;while(state.xp>=100){state.xp-=100;state.level++}}
 function renderHeroes(){$("heroGrid").innerHTML=heroes.map((h,i)=>`<button class="hero" data-hero="${i}"><div class="emoji">${h.emoji}</div><b>${h.name}</b><span class="rarity ${h.rarity.toLowerCase()}">${h.rarity}</span><p class="muted">${h.element} · ATK ${h.attack}</p></button>`).join("");document.querySelectorAll("[data-hero]").forEach(b=>b.onclick=()=>{selected=Number(b.dataset.hero);showHero();document.querySelectorAll("[data-hero]").forEach((x,i)=>x.style.outline=i===selected?"2px solid var(--gold)":"none")});showHero()}
-function showHero(){const h=heroes[selected];$("playerEmoji").textContent=h.emoji;$("playerName").textContent=h.name;$("heroInfo").textContent=h.rarity+" · "+h.element+" · Special skill: "+h.skill+"."}
+function heroTrainingCost(level){
+  const next=level+1;
+  return {stone:20*next,copper:10*next,iron:next>=3?5*(next-2):0,crystal:next>=5?next-4:0};
+}
+function showHero(){
+  const h=heroes[selected],level=state.heroLevels[h.name]||1,cost=heroTrainingCost(level);
+  $("playerEmoji").textContent=h.emoji;$("playerName").textContent=h.name;
+  $("heroInfo").textContent=h.rarity+" · "+h.element+" · Special skill: "+h.skill+".";
+  $("heroTrainingStats").textContent=h.name+" · Hero Lv. "+level+"/10 · ATK "+(h.attack+(level-1)*5);
+  if(level>=10){$("heroTrainingCost").textContent="Maximum hero level reached."; $("upgradeHero").disabled=true;return;}
+  $("heroTrainingCost").textContent="Next level cost: "+cost.stone+" Stone · "+cost.copper+" Copper"+(cost.iron?" · "+cost.iron+" Iron":"")+(cost.crystal?" · "+cost.crystal+" Crystals":"");
+  const enough=Object.keys(cost).every(k=>(state.miners[k]||0)>=cost[k]);
+  $("upgradeHero").disabled=!enough;
+  if(!enough)$("heroTrainingLog").textContent="Collect more materials in SAVO MINERS to train this hero.";
+}
+$("upgradeHero").onclick=()=>{
+  const h=heroes[selected],level=state.heroLevels[h.name]||1;
+  if(level>=10)return;
+  const cost=heroTrainingCost(level);
+  if(!Object.keys(cost).every(k=>(state.miners[k]||0)>=cost[k])){$("heroTrainingLog").textContent="Not enough materials. Keep mining and try again.";return;}
+  for(const k of Object.keys(cost))state.miners[k]-=cost[k];
+  state.heroLevels[h.name]=level+1;
+  $("heroTrainingLog").textContent=h.name+" reached Hero Level "+(level+1)+"! Attack increased by 5.";
+  save();update();updateMiner();
+}
 function tab(id){document.querySelectorAll("section[id]").forEach(s=>s.classList.toggle("hidden",s.id!==id));document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===id));}
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>tab(b.dataset.go));
 $("toBattle").onclick=()=>{tab("battle");showHero()};
-function reset(){pHp=1000;eHp=850;finished=false;defending=false;skillUsed=false;$("playerHp").textContent=pHp+" HP";$("enemyHp").textContent=eHp+" HP";$("battleLog").textContent="Battle restarted."}
+function reset(){pHp=1000+((state.heroLevels[heroes[selected].name]||1)-1)*100;eHp=850;finished=false;defending=false;skillUsed=false;$("playerHp").textContent=pHp+" HP";$("enemyHp").textContent=eHp+" HP";$("battleLog").textContent="Battle restarted."}
 function win(){if(finished)return;finished=true;state.wins++;addXP(30);state.crystals+=5;state.chests.common++;save();update();$("battleLog").textContent="Victory! +30 practice XP, +5 crystals and +1 common chest. No tokens paid."}
-document.querySelectorAll("[data-move]").forEach(b=>b.onclick=()=>{const m=b.dataset.move;if(m==="reset"){reset();return}if(finished)return;let msg="";if(m==="attack"){eHp=Math.max(0,eHp-(90+heroes[selected].attack*2));msg="Your hero attacks."}if(m==="defend"){defending=true;msg="Your hero prepares to defend."}if(m==="skill"){if(skillUsed){$("battleLog").textContent="Special skill already used this battle.";return}skillUsed=true;eHp=Math.max(0,eHp-180);if(selected===1||selected===4||selected===5)pHp=Math.min(1000,pHp+100);msg=heroes[selected].skill+" activated."}if(eHp<=0){$("enemyHp").textContent="0 HP";$("playerHp").textContent=pHp+" HP";win();return}let hit=defending?25:65;pHp=Math.max(0,pHp-hit);defending=false;$("playerHp").textContent=pHp+" HP";$("enemyHp").textContent=eHp+" HP";$("battleLog").textContent=msg+" Enemy counterattack: "+hit+" damage.";if(pHp<=0){finished=true;$("battleLog").textContent+=" Defeat. Restart to try again."}});
+document.querySelectorAll("[data-move]").forEach(b=>b.onclick=()=>{const m=b.dataset.move;if(m==="reset"){reset();return}if(finished)return;let msg="";if(m==="attack"){eHp=Math.max(0,eHp-(90+(heroes[selected].attack+(state.heroLevels[heroes[selected].name]-1)*5)*2));msg="Your hero attacks."}if(m==="defend"){defending=true;msg="Your hero prepares to defend."}if(m==="skill"){if(skillUsed){$("battleLog").textContent="Special skill already used this battle.";return}skillUsed=true;eHp=Math.max(0,eHp-180);if(selected===1||selected===4||selected===5)pHp=Math.min(1000,pHp+100);msg=heroes[selected].skill+" activated."}if(eHp<=0){$("enemyHp").textContent="0 HP";$("playerHp").textContent=pHp+" HP";win();return}let hit=defending?25:65;pHp=Math.max(0,pHp-hit);defending=false;$("playerHp").textContent=pHp+" HP";$("enemyHp").textContent=eHp+" HP";$("battleLog").textContent=msg+" Enemy counterattack: "+hit+" damage.";if(pHp<=0){finished=true;$("battleLog").textContent+=" Defeat. Restart to try again."}});
 const randomInt=(min,max)=>Math.floor(Math.random()*(max-min+1))+min;
 function openChest(type){
   if(!state.chests[type]||state.chests[type]<=0){$("chestResult").textContent="You do not have this chest. Win practice battles to earn common chests.";return}
