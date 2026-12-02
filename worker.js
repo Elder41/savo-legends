@@ -229,6 +229,31 @@ export default {
     try {
       await ensureSchema(env.DB);
 
+      const tournamentParticipantsMatch = url.pathname.match(/^\/api\/tournaments\/(\d+)\/participants$/);
+      if (tournamentParticipantsMatch && request.method === "GET") {
+        const tournamentId = Number(tournamentParticipantsMatch[1]);
+        if (!Number.isSafeInteger(tournamentId) || tournamentId < 1) {
+          return json(request, { ok: false, error: "Invalid tournament ID." }, 400);
+        }
+
+        const tournament = await env.DB.prepare(
+          "SELECT id, name, status FROM tournaments WHERE id = ?"
+        ).bind(tournamentId).first();
+        if (!tournament) {
+          return json(request, { ok: false, error: "Tournament not found." }, 404);
+        }
+
+        const result = await env.DB.prepare(
+          "SELECT player_id, score, placement, status, joined_at FROM tournament_participants WHERE tournament_id = ? ORDER BY CASE WHEN placement IS NULL THEN 1 ELSE 0 END, placement ASC, score DESC, joined_at ASC LIMIT 200"
+        ).bind(tournamentId).all();
+
+        return json(request, {
+          ok: true,
+          tournament,
+          participants: result.results || []
+        });
+      }
+
       if (url.pathname === "/api/tournaments" && request.method === "GET") {
         const result = await env.DB.prepare(
           "SELECT id, name, description, prize_klv, status, start_at, end_at FROM tournaments ORDER BY start_at ASC LIMIT 100"
