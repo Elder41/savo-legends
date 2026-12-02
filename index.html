@@ -144,6 +144,11 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
       <div class="item"><div class="emoji">🔹</div><b id="shards">0</b><span class="muted">Hero Shards</span></div>
       <div class="item"><div class="emoji">🏺</div><b id="relics">0</b><span class="muted">Relics</span></div>
       <div class="item"><div class="emoji">🎁</div><b id="totalChests">0</b><span class="muted">Stored Chests</span></div>
+      <div class="item"><div class="emoji">🪨</div><b id="invStone">0</b><span class="muted">Mine Stone</span></div>
+      <div class="item"><div class="emoji">🟠</div><b id="invCopper">0</b><span class="muted">Mine Copper</span></div>
+      <div class="item"><div class="emoji">⛓️</div><b id="invIron">0</b><span class="muted">Mine Iron</span></div>
+      <div class="item"><div class="emoji">💠</div><b id="invMineCrystal">0</b><span class="muted">Mine Crystals</span></div>
+      <div class="item"><div class="emoji">⛏️</div><b id="invPickaxe">Wooden</b><span class="muted">Mining Tool</span></div>
     </div>
     <div class="log" id="inventorySummary">Open chests to collect items. Your latest drops will appear here.</div>
     <p class="notice">Test inventory is stored locally in this browser. It is not linked to a player account, transferable, or an on-chain asset yet.</p>
@@ -177,8 +182,8 @@ const heroes=[
 {name:"Solarius",emoji:"☀️",element:"Light",rarity:"Legendary",attack:20,skill:"Divine Judgment"},
 {name:"Noctaris",emoji:"🌑",element:"Darkness",rarity:"Rare",attack:30,skill:"Deadly Shadow"}
 ];
-const defaultState={level:1,xp:0,wins:0,crystals:0,potions:0,materials:0,shards:0,relics:0,chests:{common:1,rare:0,epic:0,legendary:0},lastDrops:"No chest opened yet."};
-let state={...defaultState};try{state={...state,...JSON.parse(localStorage.getItem("savoLegendsV2")||"{}")};state.chests={...defaultState.chests,...(state.chests||{})};for(const key of ["crystals","potions","materials","shards","relics"])state[key]=Math.max(0,Number(state[key]||0));}catch(e){state={...defaultState,chests:{...defaultState.chests}}}
+const defaultState={level:1,xp:0,wins:0,crystals:0,potions:0,materials:0,shards:0,relics:0,chests:{common:1,rare:0,epic:0,legendary:0},miners:{stone:0,copper:0,iron:0,crystal:0,pickaxe:1},lastDrops:"No chest opened yet."};
+let state={...defaultState};try{state={...state,...JSON.parse(localStorage.getItem("savoLegendsV2")||"{}")};state.chests={...defaultState.chests,...(state.chests||{})};state.miners={...defaultState.miners,...(state.miners||{})};for(const key of ["crystals","potions","materials","shards","relics"])state[key]=Math.max(0,Number(state[key]||0));for(const key of ["stone","copper","iron","crystal"])state.miners[key]=Math.max(0,Number(state.miners[key]||0));state.miners.pickaxe=Math.max(1,Math.min(4,Number(state.miners.pickaxe||1)));}catch(e){state={...defaultState,chests:{...defaultState.chests}}}
 let selected=0,pHp=1000,eHp=850,finished=false,defending=false,skillUsed=false;
 const $=id=>document.getElementById(id);
 function save(){try{localStorage.setItem("savoLegendsV2",JSON.stringify(state))}catch(e){console.warn("Could not save local game progress",e)}}
@@ -188,6 +193,8 @@ function update(){
   for(const key of Object.keys(state.chests)){$(key+"Count").textContent=state.chests[key];document.querySelector('[data-chest="'+key+'"]').disabled=state.chests[key]<=0;}
   $("totalChests").textContent=Object.values(state.chests).reduce((sum,count)=>sum+Number(count||0),0);
   $("inventorySummary").textContent=state.lastDrops||"Open chests to collect items.";
+  for(const key of ["stone","copper","iron","crystal"])$("inv"+(key==="crystal"?"MineCrystal":key[0].toUpperCase()+key.slice(1))).textContent=state.miners[key]||0;
+  $("invPickaxe").textContent=["Wooden","Copper","Iron","Crystal"][state.miners.pickaxe-1]+" Lv."+state.miners.pickaxe;
 }
 
 function addXP(n){state.xp+=n;while(state.xp>=100){state.xp-=100;state.level++}}
@@ -395,10 +402,11 @@ setInterval(loadCampfireMessages, 5000);
 renderHeroes();reset();update();save();
 
 const minerDefault={stone:0,copper:0,iron:0,crystal:0,pickaxe:1};
-let minerState={...minerDefault};
-try{minerState={...minerDefault,...JSON.parse(localStorage.getItem("savoMinersLocal")||"{}")};}catch(e){minerState={...minerDefault};}
+// Migrate earlier mining progress into the shared SAVO LEGENDS player inventory once.
+try{const legacyMiner=JSON.parse(localStorage.getItem("savoMinersLocal")||"null");if(legacyMiner){for(const k of ["stone","copper","iron","crystal"])state.miners[k]=Math.max(state.miners[k]||0,Number(legacyMiner[k]||0));state.miners.pickaxe=Math.max(state.miners.pickaxe||1,Number(legacyMiner.pickaxe||1));localStorage.removeItem("savoMinersLocal");save();}}catch(e){}
+let minerState=state.miners;
 const pickaxes=[{name:"Wooden",stone:0,copper:0,iron:0,crystal:0,mult:1},{name:"Copper",stone:12,copper:6,iron:0,crystal:0,mult:2},{name:"Iron",stone:20,copper:12,iron:8,crystal:0,mult:3},{name:"Crystal",stone:30,copper:20,iron:15,crystal:8,mult:5}];
-function saveMiner(){try{localStorage.setItem("savoMinersLocal",JSON.stringify(minerState));}catch(e){}}
+function saveMiner(){state.miners=minerState;save();update();}
 function updateMiner(){
   for(const k of ["stone","copper","iron","crystal"])$("ore"+k[0].toUpperCase()+k.slice(1)).textContent=minerState[k];
   const p=pickaxes[Math.min(minerState.pickaxe,pickaxes.length-1)];
