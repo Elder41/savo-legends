@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171129">
-<title>SAVO LEGENDS V2 — Test Build</title>
+<title>SAVO LEGENDS — Kingdom & Miners</title>
 <style>
 :root{--bg:#100d20;--panel:#211a39;--panel2:#30254d;--gold:#f3c96b;--purple:#9167e8;--text:#fbf8ff;--muted:#c0b6d3;--green:#68d9a2;--line:#51416d}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -10%,#49316b 0,#171129 48%,#0e0b19 100%);color:var(--text);font-family:system-ui,-apple-system,sans-serif;min-height:100vh}
@@ -14,7 +14,7 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
 </style>
 </head>
 <body>
-<header><h1>SAVO LEGENDS</h1><p>V2 · Game economy and collection test build</p></header>
+<header><h1>SAVO LEGENDS</h1><p>One kingdom · Two adventures · Shared player world</p></header>
 <div class="wrap">
   <div class="stats">
     <div class="metric">⚔️ LEVEL<strong id="level">1</strong></div>
@@ -34,8 +34,46 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
   </section>
 
   <nav class="tabs" aria-label="Game sections">
-    <button class="active" data-tab="heroes">Heroes</button><button data-tab="campfire">🔥 Campfire Chat</button><button data-tab="battle">Battle</button><button data-tab="chests">Chests</button><button data-tab="rewards">Rewards</button><button data-tab="inventory">Inventory</button><button data-tab="nfts">NFT Collection</button><button data-tab="market">Marketplace</button>
+    <button class="active" data-tab="city">🏰 City</button><button data-tab="miners">⛏️ SAVO Miners</button><button data-tab="heroes">Heroes</button><button data-tab="campfire">🔥 Campfire Chat</button><button data-tab="battle">Battle</button><button data-tab="chests">Chests</button><button data-tab="rewards">Rewards</button><button data-tab="inventory">Inventory</button><button data-tab="nfts">NFT Collection</button><button data-tab="market">Marketplace</button>
   </nav>
+
+  <section id="city" class="panel">
+    <h2 class="title">🏰 The Kingdom of SAVO</h2>
+    <p class="muted">One city connects both adventures. Choose a building to enter its activity.</p>
+    <div class="grid">
+      <button class="hero" data-go="heroes"><div class="emoji">🛡️</div><b>Hero Citadel</b><span class="muted">Heroes, missions and adventure</span></button>
+      <button class="hero" data-go="miners"><div class="emoji">⛏️</div><b>Crystal Mine</b><span class="muted">Mine ores and gather materials</span></button>
+      <button class="hero" data-go="miners"><div class="emoji">⚒️</div><b>Royal Forge</b><span class="muted">Craft and improve mining tools</span></button>
+      <button class="hero" data-go="market"><div class="emoji">🏪</div><b>Trade Hall</b><span class="muted">Marketplace preview</span></button>
+      <button class="hero" data-go="rewards"><div class="emoji">🏦</div><b>Kingdom Treasury</b><span class="muted">SAVO and KLV reward information</span></button>
+      <button class="hero" data-go="battle"><div class="emoji">⚔️</div><b>Champions’ Arena</b><span class="muted">Practice battles and tournaments</span></button>
+    </div>
+    <div class="log">Two adventures · One kingdom · Shared planned economy. Mining and crafting in this build are local gameplay only; no token payouts.</div>
+  </section>
+
+  <section id="miners" class="panel hidden">
+    <div class="row"><h2 class="title">⛏️ SAVO MINERS</h2><span class="tag">PLAYABLE LOCAL PROTOTYPE</span></div>
+    <p class="muted">Explore the crystal mine, collect ores and craft stronger pickaxes. Your mining progress is saved in this browser.</p>
+    <div class="grid">
+      <div class="item"><div class="emoji">🪨</div><b id="oreStone">0</b><span class="muted">Stone</span></div>
+      <div class="item"><div class="emoji">🟠</div><b id="oreCopper">0</b><span class="muted">Copper</span></div>
+      <div class="item"><div class="emoji">⚙️</div><b id="oreIron">0</b><span class="muted">Iron</span></div>
+      <div class="item"><div class="emoji">💎</div><b id="oreCrystal">0</b><span class="muted">Crystals</span></div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <div class="row"><h3 class="title">Crystal Mine</h3><span class="tag" id="pickaxeLevel">Wooden Pickaxe · Lv. 1</span></div>
+      <p class="muted">Each mining action uses your pickaxe and gathers a random amount of ore.</p>
+      <button class="btn primary" id="mineButton" type="button">⛏️ Mine for materials</button>
+      <div class="log" id="mineLog" role="status">Your mine is ready. Start mining!</div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h3 class="title">Royal Forge</h3>
+      <p class="muted" id="forgeRecipe">Upgrade to Copper Pickaxe: 12 stone + 6 copper.</p>
+      <button class="btn" id="forgeButton" type="button">⚒️ Craft / Upgrade Pickaxe</button>
+      <div class="log" id="forgeLog" role="status">Better pickaxes increase the amount of ore you collect.</div>
+    </div>
+    <p class="notice">Prototype only: ores and upgrades are saved locally on this device. They are not blockchain assets, cannot be traded, and do not pay SAVO or KLV. Server-backed accounts and verified rewards are not connected.</p>
+  </section>
 
   <section id="campfire" class="panel hidden">
     <div class="row"><h2 class="title">🔥 Campfire Chat</h2><span class="tag">LIVE CHAT</span></div>
@@ -156,7 +194,9 @@ function addXP(n){state.xp+=n;while(state.xp>=100){state.xp-=100;state.level++}}
 function renderHeroes(){$("heroGrid").innerHTML=heroes.map((h,i)=>`<button class="hero" data-hero="${i}"><div class="emoji">${h.emoji}</div><b>${h.name}</b><span class="rarity ${h.rarity.toLowerCase()}">${h.rarity}</span><p class="muted">${h.element} · ATK ${h.attack}</p></button>`).join("");document.querySelectorAll("[data-hero]").forEach(b=>b.onclick=()=>{selected=Number(b.dataset.hero);showHero();document.querySelectorAll("[data-hero]").forEach((x,i)=>x.style.outline=i===selected?"2px solid var(--gold)":"none")});showHero()}
 function showHero(){const h=heroes[selected];$("playerEmoji").textContent=h.emoji;$("playerName").textContent=h.name;$("heroInfo").textContent=h.rarity+" · "+h.element+" · Special skill: "+h.skill+"."}
 function tab(id){document.querySelectorAll("section[id]").forEach(s=>s.classList.toggle("hidden",s.id!==id));document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===id));}
-document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>tab(b.dataset.tab));$("toBattle").onclick=()=>{tab("battle");showHero()};
+document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>tab(b.dataset.go));
+$("toBattle").onclick=()=>{tab("battle");showHero()};
 function reset(){pHp=1000;eHp=850;finished=false;defending=false;skillUsed=false;$("playerHp").textContent=pHp+" HP";$("enemyHp").textContent=eHp+" HP";$("battleLog").textContent="Battle restarted."}
 function win(){if(finished)return;finished=true;state.wins++;addXP(30);state.crystals+=5;state.chests.common++;save();update();$("battleLog").textContent="Victory! +30 practice XP, +5 crystals and +1 common chest. No tokens paid."}
 document.querySelectorAll("[data-move]").forEach(b=>b.onclick=()=>{const m=b.dataset.move;if(m==="reset"){reset();return}if(finished)return;let msg="";if(m==="attack"){eHp=Math.max(0,eHp-(90+heroes[selected].attack*2));msg="Your hero attacks."}if(m==="defend"){defending=true;msg="Your hero prepares to defend."}if(m==="skill"){if(skillUsed){$("battleLog").textContent="Special skill already used this battle.";return}skillUsed=true;eHp=Math.max(0,eHp-180);if(selected===1||selected===4||selected===5)pHp=Math.min(1000,pHp+100);msg=heroes[selected].skill+" activated."}if(eHp<=0){$("enemyHp").textContent="0 HP";$("playerHp").textContent=pHp+" HP";win();return}let hit=defending?25:65;pHp=Math.max(0,pHp-hit);defending=false;$("playerHp").textContent=pHp+" HP";$("enemyHp").textContent=eHp+" HP";$("battleLog").textContent=msg+" Enemy counterattack: "+hit+" damage.";if(pHp<=0){finished=true;$("battleLog").textContent+=" Defeat. Restart to try again."}});
@@ -353,6 +393,42 @@ loadCampfireMessages();
 setInterval(loadCampfireMessages, 5000);
 
 renderHeroes();reset();update();save();
+
+const minerDefault={stone:0,copper:0,iron:0,crystal:0,pickaxe:1};
+let minerState={...minerDefault};
+try{minerState={...minerDefault,...JSON.parse(localStorage.getItem("savoMinersLocal")||"{}")};}catch(e){minerState={...minerDefault};}
+const pickaxes=[{name:"Wooden",stone:0,copper:0,iron:0,crystal:0,mult:1},{name:"Copper",stone:12,copper:6,iron:0,crystal:0,mult:2},{name:"Iron",stone:20,copper:12,iron:8,crystal:0,mult:3},{name:"Crystal",stone:30,copper:20,iron:15,crystal:8,mult:5}];
+function saveMiner(){try{localStorage.setItem("savoMinersLocal",JSON.stringify(minerState));}catch(e){}}
+function updateMiner(){
+  for(const k of ["stone","copper","iron","crystal"])$("ore"+k[0].toUpperCase()+k.slice(1)).textContent=minerState[k];
+  const p=pickaxes[Math.min(minerState.pickaxe,pickaxes.length-1)];
+  $("pickaxeLevel").textContent=p.name+" Pickaxe · Lv. "+(minerState.pickaxe);
+  const next=pickaxes[minerState.pickaxe];
+  $("forgeRecipe").textContent=next?("Upgrade to "+next.name+" Pickaxe: "+next.stone+" stone + "+next.copper+" copper"+(next.iron?" + "+next.iron+" iron":"")+(next.crystal?" + "+next.crystal+" crystals":"")+"."):"You have the strongest pickaxe available in this prototype.";
+  $("forgeButton").disabled=!next;
+}
+$("mineButton").addEventListener("click",()=>{
+  const p=pickaxes[Math.min(minerState.pickaxe-1,pickaxes.length-1)];
+  const stone=1+Math.floor(Math.random()*3)*p.mult;
+  const copper=Math.random()<.72?Math.max(1,Math.floor(Math.random()*2)*p.mult):0;
+  const iron=minerState.pickaxe>=2&&Math.random()<.4?Math.max(1,p.mult):0;
+  const crystal=minerState.pickaxe>=3&&Math.random()<.22?1:0;
+  minerState.stone+=stone;minerState.copper+=copper;minerState.iron+=iron;minerState.crystal+=crystal;
+  $("mineLog").textContent="You mined: +"+stone+" stone, +"+copper+" copper, +"+iron+" iron, +"+crystal+" crystals.";
+  saveMiner();updateMiner();
+});
+$("forgeButton").addEventListener("click",()=>{
+  const next=pickaxes[minerState.pickaxe];
+  if(!next){$("forgeLog").textContent="Your pickaxe is already at maximum level.";return;}
+  const keys=["stone","copper","iron","crystal"];
+  for(const k of keys){if(minerState[k]<next[k]){$("forgeLog").textContent="Not enough "+k+". Keep mining and try again.";return;}}
+  for(const k of keys)minerState[k]-=next[k];
+  minerState.pickaxe++;
+  $("forgeLog").textContent="Success! You crafted the "+next.name+" Pickaxe. Mining power increased.";
+  saveMiner();updateMiner();
+});
+
+updateMiner();
 </script><script type="module">
 import { web } from "https://sdk.kleverscan.org/kleverchain-sdk-web-esm-1-0-x.js";
 
