@@ -229,6 +229,14 @@ export default {
     try {
       await ensureSchema(env.DB);
 
+      if (url.pathname === "/api/tournaments" && request.method === "GET") {
+        const result = await env.DB.prepare(
+          "SELECT id, name, description, prize_klv, status, start_at, end_at FROM tournaments ORDER BY start_at ASC LIMIT 100"
+        ).all();
+
+        return json(request, { ok: true, tournaments: result.results || [] });
+      }
+
       if (url.pathname === "/api/player/profile" && (request.method === "GET" || request.method === "PATCH")) {
         return await handlePlayerProfile(request, env);
       }
