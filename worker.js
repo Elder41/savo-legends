@@ -5,18 +5,23 @@ const CORS = {
   "Access-Control-Max-Age": "86400"
 };
 
-const SCHEMA = `
-CREATE TABLE IF NOT EXISTS savo_chat_messages (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  room_key TEXT NOT NULL DEFAULT 'campfire-main',
-  display_name TEXT NOT NULL,
-  wallet_address TEXT,
-  message TEXT NOT NULL,
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-);
-CREATE INDEX IF NOT EXISTS idx_savo_chat_room_id
-  ON savo_chat_messages(room_key, id);
-`;
+async function ensureSchema(db) {
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS savo_chat_messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      room_key TEXT NOT NULL DEFAULT 'campfire-main',
+      display_name TEXT NOT NULL,
+      wallet_address TEXT,
+      message TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    )
+  `).run();
+
+  await db.prepare(`
+    CREATE INDEX IF NOT EXISTS idx_savo_chat_room_id
+    ON savo_chat_messages(room_key, id)
+  `).run();
+}
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -50,7 +55,7 @@ export default {
     }
 
     try {
-      await env.DB.exec(SCHEMA);
+      await ensureSchema(env.DB);
 
       if (url.pathname === "/api/messages" && request.method === "GET") {
         const room = "campfire-main";
