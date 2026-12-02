@@ -55,6 +55,8 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
     <div class="row"><h2 class="title">⛏️ SAVO MINERS</h2><span class="tag">PLAYABLE LOCAL PROTOTYPE</span></div>
     <p class="muted">Explore the crystal mine, collect ores and craft stronger pickaxes. Your mining progress is saved in this browser.</p>
     <div class="grid">
+      <div class="item"><div class="emoji">📊</div><b id="miningActions">0</b><span class="muted">Mining actions</span></div>
+      <div class="item"><div class="emoji">📦</div><b id="miningTotal">0</b><span class="muted">Total materials mined</span></div>
       <div class="item"><div class="emoji">🪨</div><b id="oreStone">0</b><span class="muted">Stone</span></div>
       <div class="item"><div class="emoji">🟠</div><b id="oreCopper">0</b><span class="muted">Copper</span></div>
       <div class="item"><div class="emoji">⚙️</div><b id="oreIron">0</b><span class="muted">Iron</span></div>
@@ -65,6 +67,11 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
       <p class="muted">Each mining action uses your pickaxe and gathers a random amount of ore.</p>
       <button class="btn primary" id="mineButton" type="button">⛏️ Mine for materials</button>
       <div class="log" id="mineLog" role="status">Your mine is ready. Start mining!</div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h3 class="title">Mining Journal & Achievements</h3>
+      <p class="muted" id="miningMilestone">Your first milestone: mine 10 total materials.</p>
+      <div class="log" id="miningAchievement">No mining milestone unlocked yet. Keep exploring!</div>
     </div>
     <div class="card" style="margin-top:12px">
       <h3 class="title">Royal Forge</h3>
@@ -182,8 +189,8 @@ const heroes=[
 {name:"Solarius",emoji:"☀️",element:"Light",rarity:"Legendary",attack:20,skill:"Divine Judgment"},
 {name:"Noctaris",emoji:"🌑",element:"Darkness",rarity:"Rare",attack:30,skill:"Deadly Shadow"}
 ];
-const defaultState={level:1,xp:0,wins:0,crystals:0,potions:0,materials:0,shards:0,relics:0,chests:{common:1,rare:0,epic:0,legendary:0},miners:{stone:0,copper:0,iron:0,crystal:0,pickaxe:1},lastDrops:"No chest opened yet."};
-let state={...defaultState};try{state={...state,...JSON.parse(localStorage.getItem("savoLegendsV2")||"{}")};state.chests={...defaultState.chests,...(state.chests||{})};state.miners={...defaultState.miners,...(state.miners||{})};for(const key of ["crystals","potions","materials","shards","relics"])state[key]=Math.max(0,Number(state[key]||0));for(const key of ["stone","copper","iron","crystal"])state.miners[key]=Math.max(0,Number(state.miners[key]||0));state.miners.pickaxe=Math.max(1,Math.min(4,Number(state.miners.pickaxe||1)));}catch(e){state={...defaultState,chests:{...defaultState.chests}}}
+const defaultState={level:1,xp:0,wins:0,crystals:0,potions:0,materials:0,shards:0,relics:0,chests:{common:1,rare:0,epic:0,legendary:0},miners:{stone:0,copper:0,iron:0,crystal:0,pickaxe:1},miningStats:{actions:0,total:0},lastDrops:"No chest opened yet."};
+let state={...defaultState};try{state={...state,...JSON.parse(localStorage.getItem("savoLegendsV2")||"{}")};state.chests={...defaultState.chests,...(state.chests||{})};state.miners={...defaultState.miners,...(state.miners||{})};state.miningStats={...defaultState.miningStats,...(state.miningStats||{})};state.miningStats.actions=Math.max(0,Number(state.miningStats.actions||0));state.miningStats.total=Math.max(0,Number(state.miningStats.total||0));for(const key of ["crystals","potions","materials","shards","relics"])state[key]=Math.max(0,Number(state[key]||0));for(const key of ["stone","copper","iron","crystal"])state.miners[key]=Math.max(0,Number(state.miners[key]||0));state.miners.pickaxe=Math.max(1,Math.min(4,Number(state.miners.pickaxe||1)));}catch(e){state={...defaultState,chests:{...defaultState.chests}}}
 let selected=0,pHp=1000,eHp=850,finished=false,defending=false,skillUsed=false;
 const $=id=>document.getElementById(id);
 function save(){try{localStorage.setItem("savoLegendsV2",JSON.stringify(state))}catch(e){console.warn("Could not save local game progress",e)}}
@@ -407,7 +414,18 @@ try{const legacyMiner=JSON.parse(localStorage.getItem("savoMinersLocal")||"null"
 let minerState=state.miners;
 const pickaxes=[{name:"Wooden",stone:0,copper:0,iron:0,crystal:0,mult:1},{name:"Copper",stone:12,copper:6,iron:0,crystal:0,mult:2},{name:"Iron",stone:20,copper:12,iron:8,crystal:0,mult:3},{name:"Crystal",stone:30,copper:20,iron:15,crystal:8,mult:5}];
 function saveMiner(){state.miners=minerState;save();update();}
+function updateMiningJournal(){
+  const stats=state.miningStats||{actions:0,total:0};
+  $("miningActions").textContent=stats.actions;
+  $("miningTotal").textContent=stats.total;
+  const milestones=[{n:10,label:"Stone Gatherer"},{n:50,label:"Cave Explorer"},{n:150,label:"Ore Specialist"},{n:500,label:"Crystal Prospector"},{n:1000,label:"Master Miner"}];
+  const unlocked=milestones.filter(m=>stats.total>=m.n);
+  const next=milestones.find(m=>stats.total<m.n);
+  $("miningMilestone").textContent=next?("Next milestone: "+next.n+" materials — "+next.label+"."):("All mining milestones unlocked — Master Miner!");
+  $("miningAchievement").textContent=unlocked.length?("Unlocked: "+unlocked.map(m=>m.label).join(" · ")):"No mining milestone unlocked yet. Keep exploring!";
+}
 function updateMiner(){
+  updateMiningJournal();
   for(const k of ["stone","copper","iron","crystal"])$("ore"+k[0].toUpperCase()+k.slice(1)).textContent=minerState[k];
   const p=pickaxes[Math.min(minerState.pickaxe-1,pickaxes.length-1)];
   $("pickaxeLevel").textContent=p.name+" Pickaxe · Lv. "+(minerState.pickaxe);
@@ -422,6 +440,7 @@ $("mineButton").addEventListener("click",()=>{
   const iron=minerState.pickaxe>=2&&Math.random()<.4?Math.max(1,p.mult):0;
   const crystal=minerState.pickaxe>=3&&Math.random()<.22?1:0;
   minerState.stone+=stone;minerState.copper+=copper;minerState.iron+=iron;minerState.crystal+=crystal;
+  state.miningStats=state.miningStats||{actions:0,total:0};state.miningStats.actions++;state.miningStats.total+=stone+copper+iron+crystal;
   $("mineLog").textContent="You mined: +"+stone+" stone, +"+copper+" copper, +"+iron+" iron, +"+crystal+" crystals.";
   saveMiner();updateMiner();
 });
