@@ -1,6 +1,11 @@
  import { verifyKleverMessage } from "./worker/auth-crypto.js";
 
 const ALLOWED_ORIGIN = "https://elder41.github.io";
+const ALLOWED_ORIGINS = new Set([
+  ALLOWED_ORIGIN,
+  "https://feature-klever-signmessage-a.savo-legends.pages.dev",
+  "https://fix-cors-approved-preview-or.savo-legends.pages.dev"
+]);
 const KLEVER_CHAIN_ID = 38;
 const CORS_BASE = {
   "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
@@ -12,7 +17,7 @@ const CORS_BASE = {
 function corsHeaders(request) {
   const origin = request.headers.get("Origin");
   const headers = { ...CORS_BASE };
-  if (origin === ALLOWED_ORIGIN) headers["Access-Control-Allow-Origin"] = ALLOWED_ORIGIN;
+  if (origin && ALLOWED_ORIGINS.has(origin)) headers["Access-Control-Allow-Origin"] = origin;
   return headers;
 }
 
@@ -179,7 +184,7 @@ async function createPlayerSession(walletAddress, env) {
   return signingInput + "." + encodeBase64Url(new Uint8Array(signature));
 }
 
-function makeAuthMessage(walletAddress, nonce, issuedAt, expiresAt) {
+function makeAuthMessage(walletAddress, nonce, issuedAt, expiresAt, origin) {
   return [
     "SAVO LEGENDS wallet sign-in",
     "Wallet: " + walletAddress,
@@ -187,7 +192,7 @@ function makeAuthMessage(walletAddress, nonce, issuedAt, expiresAt) {
     "Issued At: " + issuedAt,
     "Expires At: " + expiresAt,
     "Chain ID: " + KLEVER_CHAIN_ID,
-    "Origin: " + ALLOWED_ORIGIN
+    "Origin: " + (origin || ALLOWED_ORIGIN)
   ].join("\n");
 }
 
@@ -205,7 +210,7 @@ async function handleAuthChallenge(request, env) {
   const expiresAt = issuedAt + 300;
   const nonceBytes = crypto.getRandomValues(new Uint8Array(32));
   const nonce = Array.from(nonceBytes, byte => byte.toString(16).padStart(2, "0")).join("");
-  const message = makeAuthMessage(walletAddress, nonce, issuedAt, expiresAt);
+  const message = makeAuthMessage(walletAddress, nonce, issuedAt, expiresAt, request.headers.get("Origin"));
   await env.DB.prepare(
     "INSERT INTO auth_challenges_v2 (nonce, wallet_address, message, issued_at, expires_at, chain_id) VALUES (?, ?, ?, ?, ?, ?)"
   ).bind(nonce, walletAddress, message, issuedAt, expiresAt, KLEVER_CHAIN_ID).run();
@@ -332,7 +337,7 @@ export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin");
     if (request.method === "OPTIONS") {
-      if (origin && origin !== ALLOWED_ORIGIN) {
+      if (origin && !ALLOWED_ORIGINS.has(origin)) {
         return new Response(null, { status: 403, headers: corsHeaders(request) });
       }
       return new Response(null, { status: 204, headers: corsHeaders(request) });
@@ -356,7 +361,7 @@ export default {
       return json(request, { ok: false, error: "D1 database binding is missing." }, 503);
     }
 
-    if (origin && origin !== ALLOWED_ORIGIN) {
+    if (origin && !ALLOWED_ORIGINS.has(origin)) {
       return json(request, { ok: false, error: "Origin not allowed." }, 403);
     }
 
