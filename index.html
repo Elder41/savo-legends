@@ -232,7 +232,6 @@ function update(){
   $("invPickaxe").textContent=["Wooden","Copper","Iron","Crystal"][state.miners.pickaxe-1]+" Lv."+state.miners.pickaxe;
   if(typeof showHero==="function")showHero();
   if(typeof renderMarketplace==="function")renderMarketplace();
-  if(typeof updateMiner==="function")updateMiner();
 }
 
 function addMarketHistory(action,offer){
@@ -304,7 +303,7 @@ document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>tab(b.dataset.t
 document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>tab(b.dataset.go));
 $("toBattle").onclick=()=>{tab("battle");showHero()};
 function reset(){pHp=1000+((state.heroLevels[heroes[selected].name]||1)-1)*100;eHp=850;finished=false;defending=false;skillUsed=false;$("playerHp").textContent=pHp+" HP";$("enemyHp").textContent=eHp+" HP";$("battleLog").textContent="Battle restarted."}
-function win(){if(finished)return;finished=true;state.wins++;addXP(30);addCrystals(5);state.chests.common++;save();update();$("battleLog").textContent="Victory! +30 practice XP, +5 crystals and +1 common chest. No tokens paid."}
+function win(){if(finished)return;finished=true;state.wins++;addXP(30);addCrystals(5);state.chests.common++;save();update();updateMiner();$("battleLog").textContent="Victory! +30 practice XP, +5 crystals and +1 common chest. No tokens paid."}
 document.querySelectorAll("[data-move]").forEach(b=>b.onclick=()=>{const m=b.dataset.move;if(m==="reset"){reset();return}if(finished)return;let msg="";if(m==="attack"){eHp=Math.max(0,eHp-(90+(heroes[selected].attack+(state.heroLevels[heroes[selected].name]-1)*5)*2));msg="Your hero attacks."}if(m==="defend"){defending=true;msg="Your hero prepares to defend."}if(m==="skill"){if(skillUsed){$("battleLog").textContent="Special skill already used this battle.";return}skillUsed=true;eHp=Math.max(0,eHp-180);if(selected===1||selected===4||selected===5)pHp=Math.min(1000,pHp+100);msg=heroes[selected].skill+" activated."}if(eHp<=0){$("enemyHp").textContent="0 HP";$("playerHp").textContent=pHp+" HP";win();return}let hit=defending?25:65;pHp=Math.max(0,pHp-hit);defending=false;$("playerHp").textContent=pHp+" HP";$("enemyHp").textContent=eHp+" HP";$("battleLog").textContent=msg+" Enemy counterattack: "+hit+" damage.";if(pHp<=0){finished=true;$("battleLog").textContent+=" Defeat. Restart to try again."}});
 const randomInt=(min,max)=>Math.floor(Math.random()*(max-min+1))+min;
 function openChest(type){
@@ -337,7 +336,7 @@ function openChest(type){
   const title=type.charAt(0).toUpperCase()+type.slice(1);
   state.lastDrops=title+" Chest: "+drops.join(", ")+".";
   $("chestResult").textContent="🎉 "+state.lastDrops+" Test items only — no SAVO or KLV was transferred.";
-  save();update();
+  save();update();updateMiner();
 }
 document.querySelectorAll("[data-chest]").forEach(button=>button.onclick=()=>openChest(button.dataset.chest));
 
