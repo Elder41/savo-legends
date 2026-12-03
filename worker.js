@@ -148,7 +148,7 @@ async function verifyPlayerSession(request, env) {
 function encodeBase64Url(bytes) {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 }
 
 async function createPlayerSession(walletAddress, env) {
@@ -186,7 +186,7 @@ function makeAuthMessage(walletAddress, nonce, issuedAt, expiresAt) {
     "Expires At: " + expiresAt,
     "Chain ID: " + KLEVER_CHAIN_ID,
     "Origin: " + ALLOWED_ORIGIN
-  ].join("\\n");
+  ].join("\n");
 }
 
 async function handleAuthChallenge(request, env) {
