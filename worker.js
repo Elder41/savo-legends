@@ -135,7 +135,9 @@ async function verifyPlayerSession(request, env) {
     );
     const now = Math.floor(Date.now() / 1000);
     if (!valid || claims.iss !== SESSION_ISSUER || claims.aud !== SESSION_AUDIENCE ||
-        !Number.isInteger(claims.exp) || claims.exp <= now ||
+        claims.chain_id !== KLEVER_CHAIN_ID ||
+        !Number.isInteger(claims.iat) || claims.iat > now + 30 ||
+        !Number.isInteger(claims.exp) || claims.exp <= now || claims.exp <= claims.iat ||
         typeof claims.sub !== "string" || claims.sub.length < 20 || claims.sub.length > 128) {
       return null;
     }
