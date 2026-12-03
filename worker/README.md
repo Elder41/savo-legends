@@ -11,17 +11,17 @@ The Worker provides the Campfire API and the draft Klever Wallet player-authenti
 
 ## Database setup
 
-The production D1 database is configured as `savo-legends-db`.
+The production D1 database is configured as `savo-legends-db`. Preview deployments use the isolated `savo-legends-test-db` database. Keep these bindings separate.
 
-Apply any pending migrations before testing authenticated player profiles:
+The existing migrations include the initial player/inventory/reward schema, chat tables, and player profile/progression fields. Apply migrations to the preview database first and verify the result before considering any production migration.
+
+For the preview database:
 
 ```sh
-npx wrangler d1 migrations apply savo-legends-db --remote
+npx wrangler d1 migrations apply savo-legends-test-db --remote --env preview
 ```
 
-Migration `0002_player_profile_fields.sql` adds the profile fields read and updated by `/api/player/profile`.
-
-**Preview safety:** Preview deployments must use a separate D1 database. Do not copy the production database ID into a `previews.d1_databases` binding. The preview D1 binding is intentionally omitted from this repository until a dedicated preview database has been created and its ID configured.
+Use the matching Wrangler environment and verify the configured D1 binding before running commands. Never apply preview migrations to `savo-legends-db`.
 
 ## Authentication setup
 
