@@ -15,13 +15,13 @@ The production D1 database is configured as `savo-legends-db`. Preview deploymen
 
 The existing migrations include the initial player/inventory/reward schema, chat tables, and player profile/progression fields. Apply migrations to the preview database first and verify the result before considering any production migration.
 
-For the preview database:
+For the preview database, target its exact name with Wrangler:
 
 ```sh
-npx wrangler d1 migrations apply savo-legends-test-db --remote --env preview
+npx wrangler d1 migrations apply savo-legends-test-db --remote
 ```
 
-Use the matching Wrangler environment and verify the configured D1 binding before running commands. Never apply preview migrations to `savo-legends-db`.
+Verify the target database name before confirming. Never apply preview migrations to `savo-legends-db`.
 
 ## Authentication setup
 
