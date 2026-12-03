@@ -1,4 +1,7 @@
-const ALLOWED_ORIGIN = "https://elder41.github.io";
+const ALLOWED_ORIGINS = new Set([
+  "https://elder41.github.io",
+  "https://feature-klever-signmessage-a.savo-legends.pages.dev"
+]);
 const CORS_BASE = {
   "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
@@ -9,7 +12,7 @@ const CORS_BASE = {
 function corsHeaders(request) {
   const origin = request.headers.get("Origin");
   const headers = { ...CORS_BASE };
-  if (origin === ALLOWED_ORIGIN) headers["Access-Control-Allow-Origin"] = ALLOWED_ORIGIN;
+  if (origin && ALLOWED_ORIGINS.has(origin)) headers["Access-Control-Allow-Origin"] = origin;
   return headers;
 }
 
