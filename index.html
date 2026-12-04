@@ -524,6 +524,7 @@ function updateMiner(){
   if(window.savoServerMiningEnabled && window.savoServerMiningState){
     const server=window.savoServerMiningState;
     minerState={stone:Number(server.inventory.stone||0),copper:Number(server.inventory.copper||0),iron:Number(server.inventory.iron||0),crystal:Number(server.inventory.crystal||0),pickaxe:Number(server.inventory.pickaxe||1)};
+    state.miners={...minerState};
     state.miningStats={actions:Number(server.stats.actions||0),total:Number(server.stats.total||0)};
   }
   updateMiningJournal();
