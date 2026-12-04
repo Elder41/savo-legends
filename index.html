@@ -521,6 +521,11 @@ function updateMiningJournal(){
   $("miningAchievement").textContent=unlocked.length?("Unlocked: "+unlocked.map(m=>m.label).join(" · ")):"No mining milestone unlocked yet. Keep exploring!";
 }
 function updateMiner(){
+  if(window.savoServerMiningEnabled && window.savoServerMiningState){
+    const server=window.savoServerMiningState;
+    minerState={stone:Number(server.inventory.stone||0),copper:Number(server.inventory.copper||0),iron:Number(server.inventory.iron||0),crystal:Number(server.inventory.crystal||0),pickaxe:Number(server.inventory.pickaxe||1)};
+    state.miningStats={actions:Number(server.stats.actions||0),total:Number(server.stats.total||0)};
+  }
   updateMiningJournal();
   for(const k of ["stone","copper","iron","crystal"])$("ore"+k[0].toUpperCase()+k.slice(1)).textContent=minerState[k];
   const p=pickaxes[Math.min(minerState.pickaxe-1,pickaxes.length-1)];
@@ -529,7 +534,8 @@ function updateMiner(){
   $("forgeRecipe").textContent=next?("Upgrade to "+next.name+" Pickaxe: "+next.stone+" stone + "+next.copper+" copper"+(next.iron?" + "+next.iron+" iron":"")+(next.crystal?" + "+next.crystal+" crystals":"")+"."):"You have the strongest pickaxe available in this prototype.";
   $("forgeButton").disabled=!next;
 }
-$("mineButton").addEventListener("click",()=>{
+$("mineButton").addEventListener("click",async()=>{
+  if(window.savoServerMiningEnabled){await window.savoMineOnServer();return;}
   const p=pickaxes[Math.min(minerState.pickaxe-1,pickaxes.length-1)];
   const stone=1+Math.floor(Math.random()*3)*p.mult;
   const copper=Math.random()<.72?Math.max(1,Math.floor(Math.random()*2)*p.mult):0;
@@ -540,7 +546,8 @@ $("mineButton").addEventListener("click",()=>{
   $("mineLog").textContent="You mined: +"+stone+" stone, +"+copper+" copper, +"+iron+" iron, +"+crystal+" crystals.";
   saveMiner();updateMiner();
 });
-$("forgeButton").addEventListener("click",()=>{
+$("forgeButton").addEventListener("click",async()=>{
+  if(window.savoServerMiningEnabled){await window.savoUpgradePickaxeOnServer();return;}
   const next=pickaxes[minerState.pickaxe];
   if(!next){$("forgeLog").textContent="Your pickaxe is already at maximum level.";return;}
   const keys=["stone","copper","iron","crystal"];
@@ -562,6 +569,74 @@ const btn = document.getElementById("connectWalletBtn");
 const signInBtn = document.getElementById("signInWalletBtn");
 const authStatusEl = document.getElementById("playerAuthStatus");
 let connectedWalletAddress = null;
+
+async function serverMiningRequest(path, method = "GET") {
+  const token = sessionStorage.getItem("savoPlayerSession");
+  if (!token) throw new Error("Sign in with Klever Wallet to save mining progress to your account.");
+  const response = await fetch(AUTH_API + path, {
+    method,
+    headers: { "Accept": "application/json", "Authorization": "Bearer " + token }
+  });
+  const result = await response.json();
+  if (!response.ok || !result.ok) throw new Error(result.error || "Server mining request failed.");
+  return result;
+}
+
+function applyServerMiningState(result) {
+  window.savoServerMiningState = { inventory: result.inventory, stats: result.stats };
+  window.savoServerMiningEnabled = true;
+  if (typeof updateMiner === "function") updateMiner();
+  if (typeof update === "function") update();
+}
+
+async function loadServerMiningState() {
+  try {
+    const result = await serverMiningRequest("/api/player/mining");
+    applyServerMiningState(result);
+    return true;
+  } catch (error) {
+    window.savoServerMiningEnabled = false;
+    authStatusEl.textContent = "Wallet signed in, but server mining is not ready: " + (error?.message || "Please try again.");
+    return false;
+  }
+}
+
+window.savoMineOnServer = async function() {
+  const button = document.getElementById("mineButton");
+  const log = document.getElementById("mineLog");
+  button.disabled = true;
+  log.textContent = "Mining securely on the server...";
+  try {
+    const result = await serverMiningRequest("/api/player/mining/mine", "POST");
+    applyServerMiningState(result);
+    const r = result.rewards;
+    log.textContent = "You mined: +" + r.stone + " stone, +" + r.copper + " copper, +" + r.iron + " iron, +" + r.crystal + " crystals. Saved to your player account.";
+  } catch (error) {
+    log.textContent = error?.message || "Server mining failed. Your inventory was not changed locally.";
+  } finally {
+    button.disabled = false;
+  }
+};
+
+window.savoUpgradePickaxeOnServer = async function() {
+  const button = document.getElementById("forgeButton");
+  const log = document.getElementById("forgeLog");
+  button.disabled = true;
+  log.textContent = "Checking your materials securely...";
+  try {
+    const result = await serverMiningRequest("/api/player/mining/upgrade", "POST");
+    applyServerMiningState(result);
+    log.textContent = "Success! Your server-verified pickaxe is now level " + result.upgradedTo + ".";
+  } catch (error) {
+    log.textContent = error?.message || "Upgrade failed. Your server inventory was not changed.";
+  } finally {
+    button.disabled = false;
+  }
+};
+
+if (sessionStorage.getItem("savoPlayerSession")) {
+  loadServerMiningState();
+}
 const statusEl = document.getElementById("walletStatus");
 const klvEl = document.getElementById("klvBalance");
 const savoEl = document.getElementById("savoBalance");
@@ -717,8 +792,9 @@ signInBtn.addEventListener("click", async () => {
     }
 
     sessionStorage.setItem("savoPlayerSession", result.token);
-    authStatusEl.textContent = "Player authenticated. Your wallet is verified for this session.";
+    authStatusEl.textContent = "Wallet verified. Loading your server-saved mining inventory...";
     signInBtn.textContent = "Klever Wallet Authenticated";
+    await loadServerMiningState();
   } catch (error) {
     authStatusEl.textContent = error?.message || "Sign-in failed. Please try again.";
     signInBtn.textContent = "Sign in with Klever Wallet";
