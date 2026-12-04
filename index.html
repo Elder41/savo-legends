@@ -166,6 +166,8 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
       <div class="item"><div class="emoji">⛏️</div><b id="invPickaxe">Wooden</b><span class="muted">Mining Tool</span></div>
     </div>
     <div class="log" id="inventorySummary">Open chests to collect items. Your latest drops will appear here.</div>
+    <button class="btn primary" id="exportProgressBackup" type="button">⬇️ Download progress backup</button>
+    <div class="notice" id="backupStatus" role="status">Save a copy of your game progress before updates or changing devices.</div>
     <p class="notice">Test inventory is stored locally in this browser. It is not linked to a player account, transferable, or an on-chain asset yet.</p>
   </section>
 
@@ -221,7 +223,19 @@ const defaultState={level:1,xp:0,wins:0,crystals:0,potions:0,materials:0,shards:
 let state={...defaultState};try{state={...state,...JSON.parse(localStorage.getItem("savoLegendsV2")||"{}")};state.chests={...defaultState.chests,...(state.chests||{})};state.miners={...defaultState.miners,...(state.miners||{})};state.heroLevels={...defaultState.heroLevels,...(state.heroLevels||{})};state.marketOffers=Array.isArray(state.marketOffers)?state.marketOffers.filter(o=>o&&["stone","copper","iron","crystal"].includes(o.material)&&Number.isFinite(Number(o.quantity))&&Number(o.quantity)>0):[];state.marketHistory=Array.isArray(state.marketHistory)?state.marketHistory.filter(h=>h&&["created","cancelled"].includes(h.action)):[];for(const name of ["Zarion","Aquaria","Terrak","Zephir","Solarius","Noctaris"])state.heroLevels[name]=Math.max(1,Math.min(10,Number(state.heroLevels[name]||1)));state.miningStats={...defaultState.miningStats,...(state.miningStats||{})};state.miningStats.actions=Math.max(0,Number(state.miningStats.actions||0));state.miningStats.total=Math.max(0,Number(state.miningStats.total||0));for(const key of ["crystals","potions","materials","shards","relics"])state[key]=Math.max(0,Number(state[key]||0));for(const key of ["stone","copper","iron","crystal"])state.miners[key]=Math.max(0,Number(state.miners[key]||0));state.miners.pickaxe=Math.max(1,Math.min(4,Number(state.miners.pickaxe||1)));}catch(e){state={...defaultState,chests:{...defaultState.chests}}}
 let selected=0,pHp=1000,eHp=850,finished=false,defending=false,skillUsed=false;
 const $=id=>document.getElementById(id);
-function save(){try{localStorage.setItem("savoLegendsV2",JSON.stringify(state))}catch(e){console.warn("Could not save local game progress",e)}}
+function save(){try{const previous=localStorage.getItem("savoLegendsV2");if(previous){try{JSON.parse(previous);localStorage.setItem("savoLegendsV2_backup",previous)}catch(e){}}localStorage.setItem("savoLegendsV2",JSON.stringify(state))}catch(e){console.warn("Could not save local game progress",e)}}
+function downloadProgressBackup(){
+  try{
+    const backup={format:"savo-legends-progress-backup-v1",createdAt:new Date().toISOString(),gameState:state,legacyMining:JSON.parse(localStorage.getItem("savoMinersLocal")||"null")};
+    const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"});
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement("a");
+    link.href=url;link.download="savo-legends-progress-backup-"+new Date().toISOString().slice(0,10)+".json";
+    document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+    const status=document.getElementById("backupStatus");if(status)status.textContent="Backup downloaded. Save the file in your iPhone Files app."; 
+  }catch(error){const status=document.getElementById("backupStatus");if(status)status.textContent="Backup could not be created. Keep this page open and try again." ;console.error("SAVO LEGENDS backup:",error)}
+}
+const backupButton=document.getElementById("exportProgressBackup");if(backupButton)backupButton.addEventListener("click",downloadProgressBackup);
 function update(){
   $("level").textContent=state.level;$("xp").textContent=state.xp+" / 100";$("wins").textContent=state.wins;
   for(const key of ["crystals","potions","materials","shards","relics"])$(key).textContent=state[key]||0;
