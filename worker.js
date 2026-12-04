@@ -1,4 +1,15 @@
+ import { verifyKleverMessage } from "./worker/auth-crypto.js";
+
 const ALLOWED_ORIGIN = "https://elder41.github.io";
+const ALLOWED_ORIGINS = new Set([
+  ALLOWED_ORIGIN,
+  "https://feature-klever-signmessage-a.savo-legends.pages.dev",
+  "https://fix-cors-approved-preview-or.savo-legends.pages.dev",
+  "https://f9ee3f40.savo-legends.pages.dev",
+  "https://077a61e7.savo-legends.pages.dev",
+  "https://feature-connect-server-minin.savo-legends.pages.dev"
+]);
+const KLEVER_CHAIN_ID = 38;
 const CORS_BASE = {
   "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
@@ -9,7 +20,7 @@ const CORS_BASE = {
 function corsHeaders(request) {
   const origin = request.headers.get("Origin");
   const headers = { ...CORS_BASE };
-  if (origin === ALLOWED_ORIGIN) headers["Access-Control-Allow-Origin"] = ALLOWED_ORIGIN;
+  if (origin && ALLOWED_ORIGINS.has(origin)) headers["Access-Control-Allow-Origin"] = origin;
   return headers;
 }
 
@@ -21,6 +32,19 @@ function json(request, data, status = 200) {
 }
 
 async function ensureSchema(db) {
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS auth_challenges_v2 (
+      nonce TEXT PRIMARY KEY,
+      wallet_address TEXT NOT NULL,
+      message TEXT NOT NULL,
+      issued_at INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL,
+      chain_id INTEGER NOT NULL,
+      consumed_at INTEGER,
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    )
+  `).run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS idx_auth_challenges_v2_expiry ON auth_challenges_v2(expires_at)").run();
   await db.prepare(`
     CREATE TABLE IF NOT EXISTS savo_chat_messages (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -119,7 +143,9 @@ async function verifyPlayerSession(request, env) {
     );
     const now = Math.floor(Date.now() / 1000);
     if (!valid || claims.iss !== SESSION_ISSUER || claims.aud !== SESSION_AUDIENCE ||
-        !Number.isInteger(claims.exp) || claims.exp <= now ||
+        claims.chain_id !== KLEVER_CHAIN_ID ||
+        !Number.isInteger(claims.iat) || claims.iat > now + 30 ||
+        !Number.isInteger(claims.exp) || claims.exp <= now || claims.exp <= claims.iat ||
         typeof claims.sub !== "string" || claims.sub.length < 20 || claims.sub.length > 128) {
       return null;
     }
@@ -127,6 +153,122 @@ async function verifyPlayerSession(request, env) {
   } catch {
     return null;
   }
+}
+
+function encodeBase64Url(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
+
+async function createPlayerSession(walletAddress, env) {
+  if (!env.PLAYER_SESSION_SECRET || env.PLAYER_SESSION_SECRET.length < 32) {
+    throw new Error("PLAYER_SESSION_SECRET must be configured with at least 32 characters.");
+  }
+  const now = Math.floor(Date.now() / 1000);
+  const header = encodeBase64Url(new TextEncoder().encode(JSON.stringify({ alg: "HS256", typ: "JWT" })));
+  const payload = encodeBase64Url(new TextEncoder().encode(JSON.stringify({
+    iss: SESSION_ISSUER,
+    aud: SESSION_AUDIENCE,
+    sub: walletAddress,
+    chain_id: KLEVER_CHAIN_ID,
+    iat: now,
+    exp: now + 3600
+  })));
+  const signingInput = header + "." + payload;
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(env.PLAYER_SESSION_SECRET),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(signingInput));
+  return signingInput + "." + encodeBase64Url(new Uint8Array(signature));
+}
+
+function makeAuthMessage(walletAddress, nonce, issuedAt, expiresAt, origin) {
+  return [
+    "SAVO LEGENDS wallet sign-in",
+    "Wallet: " + walletAddress,
+    "Nonce: " + nonce,
+    "Issued At: " + issuedAt,
+    "Expires At: " + expiresAt,
+    "Chain ID: " + KLEVER_CHAIN_ID,
+    "Origin: " + (origin || ALLOWED_ORIGIN)
+  ].join("\n");
+}
+
+async function handleAuthChallenge(request, env) {
+  if (request.method !== "POST") return json(request, { ok: false, error: "Method not allowed." }, 405);
+  const length = Number(request.headers.get("Content-Length") || 0);
+  if (length > 2048) return json(request, { ok: false, error: "Request too large." }, 413);
+  let body;
+  try { body = await request.json(); } catch { return json(request, { ok: false, error: "Invalid JSON body." }, 400); }
+  const walletAddress = typeof body?.walletAddress === "string" ? body.walletAddress : "";
+  if (!/^klv1[0-9a-z]{20,80}$/.test(walletAddress)) {
+    return json(request, { ok: false, error: "A valid Klever mainnet wallet address is required." }, 400);
+  }
+  const issuedAt = Math.floor(Date.now() / 1000);
+  const expiresAt = issuedAt + 300;
+  const nonceBytes = crypto.getRandomValues(new Uint8Array(32));
+  const nonce = Array.from(nonceBytes, byte => byte.toString(16).padStart(2, "0")).join("");
+  const message = makeAuthMessage(walletAddress, nonce, issuedAt, expiresAt, request.headers.get("Origin"));
+  await env.DB.prepare(
+    "INSERT INTO auth_challenges_v2 (nonce, wallet_address, message, issued_at, expires_at, chain_id) VALUES (?, ?, ?, ?, ?, ?)"
+  ).bind(nonce, walletAddress, message, issuedAt, expiresAt, KLEVER_CHAIN_ID).run();
+  await env.DB.prepare("DELETE FROM auth_challenges_v2 WHERE expires_at < ? OR consumed_at IS NOT NULL").bind(issuedAt - 3600).run();
+  return json(request, { ok: true, nonce, message, expiresAt, chainId: KLEVER_CHAIN_ID });
+}
+
+async function handleAuthVerify(request, env) {
+  if (request.method !== "POST") return json(request, { ok: false, error: "Method not allowed." }, 405);
+  if (!env.PLAYER_SESSION_SECRET || env.PLAYER_SESSION_SECRET.length < 32) {
+    return json(request, { ok: false, error: "Player sign-in is not enabled yet." }, 503);
+  }
+  const length = Number(request.headers.get("Content-Length") || 0);
+  if (length > 4096) return json(request, { ok: false, error: "Request too large." }, 413);
+  let body;
+  try { body = await request.json(); } catch { return json(request, { ok: false, error: "Invalid JSON body." }, 400); }
+  const walletAddress = typeof body?.walletAddress === "string" ? body.walletAddress : "";
+  const nonce = typeof body?.nonce === "string" ? body.nonce : "";
+  const signature = typeof body?.signature === "string" ? body.signature : "";
+  if (!/^klv1[0-9a-z]{20,80}$/.test(walletAddress) || !/^[0-9a-f]{64}$/.test(nonce) || !signature) {
+    return json(request, { ok: false, error: "Wallet address, nonce, and signature are required." }, 400);
+  }
+
+  const challenge = await env.DB.prepare(
+    "SELECT wallet_address, message, issued_at, expires_at, chain_id, consumed_at FROM auth_challenges_v2 WHERE nonce = ?"
+  ).bind(nonce).first();
+  const now = Math.floor(Date.now() / 1000);
+  if (!challenge || challenge.wallet_address !== walletAddress || challenge.consumed_at !== null ||
+      Number(challenge.expires_at) <= now || Number(challenge.issued_at) > now + 30 ||
+      Number(challenge.chain_id) !== KLEVER_CHAIN_ID) {
+    return json(request, { ok: false, error: "Authentication challenge is invalid or expired." }, 401);
+  }
+
+  let verified = false;
+  try { verified = await verifyKleverMessage(walletAddress, challenge.message, signature); }
+  catch (error) {
+    console.warn("Klever signature verification failed:", error?.message || "invalid signature");
+  }
+  if (!verified) return json(request, { ok: false, error: "Wallet signature could not be verified." }, 401);
+
+  const consumed = await env.DB.prepare(
+    "UPDATE auth_challenges_v2 SET consumed_at = ? WHERE nonce = ? AND consumed_at IS NULL AND expires_at > ?"
+  ).bind(now, nonce, now).run();
+  if (Number(consumed.meta?.changes || 0) !== 1) {
+    return json(request, { ok: false, error: "Authentication challenge has already been used." }, 409);
+  }
+
+  const token = await createPlayerSession(walletAddress, env);
+  await env.DB.prepare(
+    "INSERT INTO players (wallet_address) VALUES (?) ON CONFLICT(wallet_address) DO NOTHING"
+  ).bind(walletAddress).run();
+  await env.DB.prepare(
+    "INSERT INTO player_inventory (wallet_address) VALUES (?) ON CONFLICT(wallet_address) DO NOTHING"
+  ).bind(walletAddress).run();
+  return json(request, { ok: true, token, tokenType: "Bearer", expiresIn: 3600, walletAddress });
 }
 
 async function handlePlayerProfile(request, env) {
@@ -198,7 +340,7 @@ export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin");
     if (request.method === "OPTIONS") {
-      if (origin && origin !== ALLOWED_ORIGIN) {
+      if (origin && !ALLOWED_ORIGINS.has(origin)) {
         return new Response(null, { status: 403, headers: corsHeaders(request) });
       }
       return new Response(null, { status: 204, headers: corsHeaders(request) });
@@ -222,7 +364,7 @@ export default {
       return json(request, { ok: false, error: "D1 database binding is missing." }, 503);
     }
 
-    if (origin && origin !== ALLOWED_ORIGIN) {
+    if (origin && !ALLOWED_ORIGINS.has(origin)) {
       return json(request, { ok: false, error: "Origin not allowed." }, 403);
     }
 
@@ -260,6 +402,14 @@ export default {
         ).all();
 
         return json(request, { ok: true, tournaments: result.results || [] });
+      }
+
+      if (url.pathname === "/api/auth/challenge") {
+        return await handleAuthChallenge(request, env);
+      }
+
+      if (url.pathname === "/api/auth/verify") {
+        return await handleAuthVerify(request, env);
       }
 
       if (url.pathname === "/api/player/profile" && (request.method === "GET" || request.method === "PATCH")) {

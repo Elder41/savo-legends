@@ -1,38 +1,35 @@
-# SAVO LEGENDS Cloudflare API foundation
+# SAVO LEGENDS Cloudflare API
 
-This folder is the first backend scaffold for SAVO LEGENDS. It is deliberately **not connected to live rewards or token payouts**.
+The Worker provides the Campfire API and the draft Klever Wallet player-authentication endpoints. It is not connected to live token rewards or payouts.
 
 ## Components
 
-- Cloudflare Worker: `worker/src/index.js`
-- Cloudflare D1 schema: `worker/migrations/0001_initial.sql`
+- Cloudflare Worker: `worker.js`
+- D1 migrations: `worker/migrations/`
 - Wrangler configuration: `wrangler.toml`
+- Klever signature verification: `worker/auth-crypto.js`
 
-## Current API
+## Database setup
 
-- `GET /health` returns a basic service health response.
-- `/api/*` intentionally returns HTTP 501 until wallet authentication is implemented and tested.
+The production D1 database is configured as `savo-legends-db`. Preview deployments use the isolated `savo-legends-test-db` database. Keep these bindings separate.
 
-## Cloudflare setup (account owner action required)
+The existing migrations include the initial player/inventory/reward schema, chat tables, and player profile/progression fields. Apply migrations to the preview database first and verify the result before considering any production migration.
 
-1. Create a Cloudflare D1 database named `savo-legends-db`.
-2. Replace the placeholder `database_id` in `wrangler.toml` with the real D1 database ID.
-3. Apply the migration with Wrangler: `npx wrangler d1 migrations apply savo-legends-db --remote`.
-4. Deploy the Worker with `npx wrangler deploy`.
-5. Set the production `APP_ORIGIN` to the exact game origin.
+For the preview database, target its exact name with Wrangler:
 
-## Required security work before player data is enabled
+```sh
+npx wrangler d1 migrations apply savo-legends-test-db --remote
+```
 
-1. Implement one-time, short-lived wallet challenges.
-2. Verify Klever signed messages on the server against the claimed wallet address using the official Klever-compatible verification flow.
-3. Consume each nonce exactly once and issue short-lived authenticated sessions.
-4. Derive the player identity only from the verified signature, never from a client-supplied wallet address alone.
-5. Validate battle outcomes and chest/reward rules on the server; use idempotency keys to prevent duplicate claims.
-6. Add rate limits, input validation, audit logging, and abuse monitoring.
+Verify the target database name before confirming. Never apply preview migrations to `savo-legends-db`.
+
+## Authentication setup
+
+See [AUTHENTICATION.md](./AUTHENTICATION.md). The Worker requires a Cloudflare secret named `PLAYER_SESSION_SECRET` containing at least 32 cryptographically random characters. Configure it directly in Cloudflare; never commit it to GitHub or put it in client-side code.
 
 ## Safety
 
 - Never request or store seed phrases or private keys.
-- Do not put signing keys in the browser or this repository.
-- No KLV/SAVO transfers are implemented.
-- Do not enable token payouts until reward verification, treasury controls, and a full testnet audit are complete.
+- Wallet sign-in signs a one-time plain-text challenge; it does not submit a blockchain transaction.
+- No KLV/SAVO transfers, NFT minting, or token payouts are implemented.
+- Game rewards remain prototype/test data until server-side validation, idempotency, treasury controls, and a security review are complete.
