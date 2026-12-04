@@ -10,17 +10,19 @@ Mining rewards and pickaxe upgrades are calculated and stored by the Cloudflare 
 
 - Review and merge the Klever wallet sign-message authentication feature before production use.
 - Configure `PLAYER_SESSION_SECRET` as a Cloudflare Worker secret (at least 32 random characters). Never put it in GitHub, `wrangler.toml`, client-side code, or chat.
-- Apply migrations in order: `0001`, `0002`, `0003`, then `0004`.
+- Apply the five D1 migrations in numeric order: `0001_initial.sql`, `0002_chat.sql`, `0003_player_profiles_progress.sql`, `0004_mining_inventory.sql`, then `0005_player_mining_state.sql`.
+- The migration filenames were resequenced on this feature branch to remove the duplicate `0002` prefix. Do not apply these renamed files to any database that may already have the older migration names recorded; inspect `d1_migrations` first and reconcile its history before proceeding.
 - Back up the D1 database before applying migrations.
 - Use a separate D1 database for preview testing. Never point a preview Worker at the production database.
 
-Apply pending migrations from a trusted development environment:
+Apply pending migrations from a trusted development environment only after confirming the target database and migration history:
 
 ```sh
-npx wrangler d1 migrations apply savo-legends-db --remote
+npx wrangler d1 migrations list savo-legends-test-db --remote
+npx wrangler d1 migrations apply savo-legends-test-db --remote
 ```
 
-Do not run this against production until the migration history and backup are confirmed.
+Do not run this against production until the migration history, backup, authentication configuration, and preview tests are confirmed.
 
 ## Endpoints
 
@@ -47,7 +49,6 @@ The Worker checks and deducts the exact server-side material recipe and incremen
 ## Current limitations
 
 - The existing browser-only mining state is not automatically imported into D1. Do not trust a client-submitted balance as proof of earned materials.
-- The game's mining buttons are not yet connected to these endpoints.
 - Runtime testing requires a configured preview Worker, a separate preview D1 database, the migration sequence, and a successful Klever wallet signature login.
 - No SAVO/KLV transfer, token payout, NFT mint, or marketplace purchase is implemented by this feature.
 
@@ -62,7 +63,7 @@ The Worker checks and deducts the exact server-side material recipe and incremen
 
 ## Browser integration
 
-The SAVO MINERS **Mine** and **Craft / Upgrade Pickaxe** controls call the authenticated Worker endpoints after a successful Klever Wallet sign-in. The browser sends the Bearer session from session storage and renders the inventory returned by the server. A saved session is used to reload the server mining state when the page is reopened in the same browser session.
+The SAVO MINERS **Mine** and **Craft / Upgrade Pickaxe** controls are wired to call the authenticated Worker endpoints after a successful Klever Wallet sign-in. The browser sends the Bearer session from session storage and renders the inventory returned by the server. A saved session is used to reload the server mining state when the page is reopened in the same browser session.
 
 If no verified session exists, the prototype's original local-only controls remain available and are not authoritative. A failed server request must not be treated as a successful server reward. The browser does not submit ore amounts or pickaxe costs as trusted values.
 
