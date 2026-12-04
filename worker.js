@@ -5,7 +5,9 @@ const ALLOWED_ORIGINS = new Set([
   ALLOWED_ORIGIN,
   "https://feature-klever-signmessage-a.savo-legends.pages.dev",
   "https://fix-cors-approved-preview-or.savo-legends.pages.dev",
-  "https://f9ee3f40.savo-legends.pages.dev"
+  "https://f9ee3f40.savo-legends.pages.dev",
+  "https://077a61e7.savo-legends.pages.dev",
+  "https://feature-connect-server-minin.savo-legends.pages.dev"
 ]);
 const KLEVER_CHAIN_ID = 38;
 const CORS_BASE = {
