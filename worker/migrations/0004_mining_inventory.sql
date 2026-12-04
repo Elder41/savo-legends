@@ -1,7 +1,6 @@
--- SAVO LEGENDS migration 0003
+-- SAVO LEGENDS migration 0004
 -- Adds server-side mining inventory fields for authenticated player accounts.
--- PREPARATION ONLY: back up the D1 database and verify the applied migration
--- history before applying this migration remotely.
+-- Apply only after the profile/progression migration and after a D1 backup.
 -- This migration does not enable wallet authentication or token payouts.
 
 PRAGMA foreign_keys = ON;

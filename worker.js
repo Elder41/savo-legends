@@ -269,6 +269,123 @@ async function handleAuthVerify(request, env) {
   return json(request, { ok: true, token, tokenType: "Bearer", expiresIn: 3600, walletAddress });
 }
 
+
+function randomUnit() {
+  const value = new Uint32Array(1);
+  crypto.getRandomValues(value);
+  return value[0] / 0x100000000;
+}
+
+async function getAuthenticatedWallet(request, env) {
+  if (!env.PLAYER_SESSION_SECRET || env.PLAYER_SESSION_SECRET.length < 32) return null;
+  const session = await verifyPlayerSession(request, env);
+  return session?.walletAddress || null;
+}
+
+async function ensurePlayerRows(db, wallet) {
+  await db.prepare(
+    "INSERT INTO players (wallet_address) VALUES (?) ON CONFLICT(wallet_address) DO NOTHING"
+  ).bind(wallet).run();
+  await db.prepare(
+    "INSERT INTO player_inventory (wallet_address) VALUES (?) ON CONFLICT(wallet_address) DO NOTHING"
+  ).bind(wallet).run();
+  await db.prepare(
+    "INSERT INTO player_mining_state (wallet_address) VALUES (?) ON CONFLICT(wallet_address) DO NOTHING"
+  ).bind(wallet).run();
+}
+
+async function readMiningState(db, wallet) {
+  const inventory = await db.prepare(
+    "SELECT mine_stone AS stone, mine_copper AS copper, mine_iron AS iron, mine_crystals AS crystal, pickaxe_level AS pickaxe FROM player_inventory WHERE wallet_address = ?"
+  ).bind(wallet).first();
+  const stats = await db.prepare(
+    "SELECT actions, total FROM player_mining_state WHERE wallet_address = ?"
+  ).bind(wallet).first();
+  return {
+    inventory: inventory || { stone: 0, copper: 0, iron: 0, crystal: 0, pickaxe: 1 },
+    stats: stats || { actions: 0, total: 0 }
+  };
+}
+
+async function handlePlayerMining(request, env, action) {
+  const wallet = await getAuthenticatedWallet(request, env);
+  if (!wallet) {
+    return json(request, { ok: false, error: "A verified Klever Wallet session is required." }, 401);
+  }
+  await ensurePlayerRows(env.DB, wallet);
+
+  if (request.method === "GET" && action === "state") {
+    const state = await readMiningState(env.DB, wallet);
+    return json(request, { ok: true, ...state });
+  }
+  if (request.method !== "POST") {
+    return json(request, { ok: false, error: "Method not allowed." }, 405);
+  }
+
+  if (action === "mine") {
+    const now = Math.floor(Date.now() / 1000);
+    const cooldown = await env.DB.prepare(
+      "UPDATE player_mining_state SET last_mined_at = ? WHERE wallet_address = ? AND last_mined_at <= ?"
+    ).bind(now, wallet, now - 2).run();
+    if (Number(cooldown.meta?.changes || 0) !== 1) {
+      return json(request, { ok: false, error: "Mining is cooling down. Please wait two seconds." }, 429);
+    }
+
+    const current = await env.DB.prepare(
+      "SELECT pickaxe_level FROM player_inventory WHERE wallet_address = ?"
+    ).bind(wallet).first();
+    const level = Math.max(1, Math.min(4, Number(current?.pickaxe_level || 1)));
+    const multiplier = [1, 2, 3, 5][level - 1];
+    const rewards = {
+      stone: 1 + Math.floor(randomUnit() * 3) * multiplier,
+      copper: randomUnit() < 0.72 ? Math.max(1, Math.floor(randomUnit() * 2) * multiplier) : 0,
+      iron: level >= 2 && randomUnit() < 0.4 ? Math.max(1, multiplier) : 0,
+      crystal: level >= 3 && randomUnit() < 0.22 ? 1 : 0
+    };
+    const total = rewards.stone + rewards.copper + rewards.iron + rewards.crystal;
+    await env.DB.batch([
+      env.DB.prepare(
+        "UPDATE player_inventory SET mine_stone = mine_stone + ?, mine_copper = mine_copper + ?, mine_iron = mine_iron + ?, mine_crystals = mine_crystals + ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE wallet_address = ?"
+      ).bind(rewards.stone, rewards.copper, rewards.iron, rewards.crystal, wallet),
+      env.DB.prepare(
+        "UPDATE player_mining_state SET actions = actions + 1, total = total + ? WHERE wallet_address = ?"
+      ).bind(total, wallet)
+    ]);
+    const state = await readMiningState(env.DB, wallet);
+    return json(request, { ok: true, rewards, ...state });
+  }
+
+  if (action === "upgrade") {
+    const current = await env.DB.prepare(
+      "SELECT pickaxe_level FROM player_inventory WHERE wallet_address = ?"
+    ).bind(wallet).first();
+    const level = Math.max(1, Math.min(4, Number(current?.pickaxe_level || 1)));
+    const recipes = [
+      null,
+      { stone: 12, copper: 6, iron: 0, crystal: 0 },
+      { stone: 20, copper: 12, iron: 8, crystal: 0 },
+      { stone: 30, copper: 20, iron: 15, crystal: 8 }
+    ];
+    if (level >= 4) {
+      return json(request, { ok: false, error: "Your pickaxe is already at maximum level." }, 409);
+    }
+    const cost = recipes[level];
+    const upgraded = await env.DB.prepare(
+      "UPDATE player_inventory SET mine_stone = mine_stone - ?, mine_copper = mine_copper - ?, mine_iron = mine_iron - ?, mine_crystals = mine_crystals - ?, pickaxe_level = pickaxe_level + 1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE wallet_address = ? AND pickaxe_level = ? AND mine_stone >= ? AND mine_copper >= ? AND mine_iron >= ? AND mine_crystals >= ?"
+    ).bind(
+      cost.stone, cost.copper, cost.iron, cost.crystal, wallet, level,
+      cost.stone, cost.copper, cost.iron, cost.crystal
+    ).run();
+    if (Number(upgraded.meta?.changes || 0) !== 1) {
+      return json(request, { ok: false, error: "Not enough materials or the pickaxe changed. Refresh your mining inventory and try again." }, 409);
+    }
+    const state = await readMiningState(env.DB, wallet);
+    return json(request, { ok: true, upgradedTo: level + 1, cost, ...state });
+  }
+
+  return json(request, { ok: false, error: "Unknown mining action." }, 404);
+}
+
 async function handlePlayerProfile(request, env) {
   if (!env.PLAYER_SESSION_SECRET) {
     return json(request, { ok: false, error: "Player sign-in is not enabled yet." }, 503);
@@ -408,6 +525,18 @@ export default {
 
       if (url.pathname === "/api/auth/verify") {
         return await handleAuthVerify(request, env);
+      }
+
+      if (url.pathname === "/api/player/mining" && request.method === "GET") {
+        return await handlePlayerMining(request, env, "state");
+      }
+
+      if (url.pathname === "/api/player/mining/mine") {
+        return await handlePlayerMining(request, env, "mine");
+      }
+
+      if (url.pathname === "/api/player/mining/upgrade") {
+        return await handlePlayerMining(request, env, "upgrade");
       }
 
       if (url.pathname === "/api/player/profile" && (request.method === "GET" || request.method === "PATCH")) {

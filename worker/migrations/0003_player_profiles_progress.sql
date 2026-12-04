@@ -1,6 +1,6 @@
--- SAVO LEGENDS migration 0002
+-- SAVO LEGENDS migration 0003
 -- Adds persistent player profile/progression fields and mission progress.
--- Apply only after taking a D1 backup. This migration is not auto-applied by the Worker.
+-- Apply only after taking a D1 backup and confirming migration history.
 
 PRAGMA foreign_keys = ON;
 
