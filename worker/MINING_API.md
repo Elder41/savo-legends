@@ -59,3 +59,11 @@ The Worker checks and deducts the exact server-side material recipe and incremen
 - [ ] Upgrade rejects insufficient materials and maximum-level pickaxes.
 - [ ] Successful upgrades deduct the correct recipe exactly once.
 - [ ] Separate wallet accounts cannot read or change each other's inventory.
+
+## Browser integration
+
+The SAVO MINERS **Mine** and **Craft / Upgrade Pickaxe** controls call the authenticated Worker endpoints after a successful Klever Wallet sign-in. The browser sends the Bearer session from session storage and renders the inventory returned by the server. A saved session is used to reload the server mining state when the page is reopened in the same browser session.
+
+If no verified session exists, the prototype's original local-only controls remain available and are not authoritative. A failed server request must not be treated as a successful server reward. The browser does not submit ore amounts or pickaxe costs as trusted values.
+
+This UI integration still needs an end-to-end test in the Klever Wallet in-app browser against a separately configured preview Worker and preview D1 database.
