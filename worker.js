@@ -622,7 +622,7 @@ const CHEST_TABLE = {
   epic: [["crystals", 20, 35, 1], ["materials", 4, 7, 1], ["potions", 2, 3, 1], ["shards", 1, 2, 1], ["relics", 1, 1, 0.35]],
   legendary: [["crystals", 40, 60, 1], ["materials", 8, 12, 1], ["potions", 3, 5, 1], ["shards", 3, 5, 1], ["relics", 1, 1, 1]]
 };
-const MIN_BATTLE_MS = 10000;
+const MIN_BATTLE_MS = 5000;
 const MAX_BATTLE_AGE_MS = 30 * 60 * 1000;
 
 function randomIntBetween(min, max) {
