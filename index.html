@@ -1044,13 +1044,7 @@ signInBtn.addEventListener("click", async () => {
     }
     const profileLoad = window.savoApplyPlayerProfile(playerData.profile, playerData.inventory);
 
-    if (profileLoad?.conflict) {
-      authStatusEl.textContent = "Wallet authenticated. Both server and browser progress exist; browser progress was preserved to prevent data loss.";
-    } else if (profileLoad?.preservedLocal) {
-      authStatusEl.textContent = "Wallet authenticated. Your existing browser progress was preserved; the new server profile is ready for migration.";
-    } else {
-      authStatusEl.textContent = "Player authenticated. Your profile and inventory were loaded from the server.";
-    }
+    authStatusEl.textContent = "Wallet authenticated.";
     signInBtn.textContent = "Klever Wallet Authenticated";
     try {
       const syncResult = await window.savoSyncProgress(result.token, connectedWalletAddress);
