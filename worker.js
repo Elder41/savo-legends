@@ -557,6 +557,33 @@ function enforceServerAuthority(next, prev) {
   return next;
 }
 
+// A wallet's very first upload (no server row yet) cannot be checked against a previous state,
+// so it is limited to modest "starter" caps. Anything above must be earned through server actions.
+const INITIAL_CAPS = { level: 5, wins: 50, crystals: 100, potions: 10, materials: 50, shards: 20, relics: 5, chest: 5, stone: 300, copper: 200, iron: 100, pickaxe: 2, hero: 3 };
+function capInitialProgress(next) {
+  const c = INITIAL_CAPS;
+  next.level = Math.min(next.level, c.level);
+  next.xp = Math.min(next.xp, 99);
+  next.wins = Math.min(next.wins, c.wins);
+  next.potions = Math.min(next.potions, c.potions);
+  next.materials = Math.min(next.materials, c.materials);
+  next.shards = Math.min(next.shards, c.shards);
+  next.relics = Math.min(next.relics, c.relics);
+  for (const k of ["common", "rare", "epic", "legendary"]) next.chests[k] = Math.min(next.chests[k], c.chest);
+  next.miners.stone = Math.min(next.miners.stone, c.stone);
+  next.miners.copper = Math.min(next.miners.copper, c.copper);
+  next.miners.iron = Math.min(next.miners.iron, c.iron);
+  next.miners.crystal = Math.min(next.miners.crystal, c.crystals);
+  next.crystals = next.miners.crystal;
+  next.miners.pickaxe = Math.min(next.miners.pickaxe, c.pickaxe);
+  for (const name of PROGRESS_HEROES) next.heroLevels[name] = Math.min(next.heroLevels[name], c.hero);
+  next.miningStats.actions = 0;
+  next.miningStats.total = 0;
+  next.battleStartedAt = 0;
+  next.marketOffers = [];
+  return next;
+}
+
 function randomFloat() {
   const buffer = new Uint32Array(1);
   crypto.getRandomValues(buffer);
@@ -763,6 +790,8 @@ async function handlePlayerProgress(request, env) {
     let previous = null;
     try { previous = sanitizeProgress(JSON.parse(row.progress_json)); } catch {}
     enforceServerAuthority(progress, previous);
+  } else {
+    capInitialProgress(progress);
   }
 
   const currentVersion = row ? row.version : 0;
