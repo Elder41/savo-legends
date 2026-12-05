@@ -170,6 +170,11 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
     </div>
     <div class="log" id="inventorySummary">Open chests to collect items. Your latest drops will appear here.</div>
     <p class="notice">Test inventory is stored locally in this browser. It is not linked to a player account, transferable, or an on-chain asset yet.</p>
+    <div class="log" style="margin-top:12px">
+      <b>Local backups</b>
+      <p class="muted">Copies of your progress saved in this browser before wallet sync. Restoring one replaces your current local progress (it is backed up first).</p>
+      <div id="localBackups"></div>
+    </div>
   </section>
 
   <section id="nfts" class="panel hidden">
@@ -319,6 +324,7 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
 
   function applyServer(p, skipBackup) {
     if (!skipBackup) { try { localStorage.setItem("savoLegendsV2_preSyncBackup", JSON.stringify(state)); } catch (e) {} }
+    if (!skipBackup && typeof window.savoRenderBackups === "function") window.savoRenderBackups();
     for (const k of ["level", "xp", "wins", "crystals", "potions", "materials", "shards", "relics"]) {
       state[k] = Math.max(k === "level" ? 1 : 0, Number(p[k]) || 0);
     }
@@ -505,6 +511,14 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
 
   window.savoSyncProgress = async function (sessionToken, walletAddress) {
     token = sessionToken; wallet = walletAddress; syncVersion = null;
+    try {
+      const presyncKey = "savoLegendsV2_presync_" + walletAddress;
+      const raw = localStorage.getItem("savoLegendsV2");
+      if (raw && !localStorage.getItem(presyncKey)) {
+        localStorage.setItem(presyncKey, JSON.stringify({ createdAt: new Date().toISOString(), raw }));
+      }
+      if (typeof window.savoRenderBackups === "function") window.savoRenderBackups();
+    } catch (e) {}
     const result = await request("GET");
     if (result.status !== 200 || !result.data.ok) throw new Error(result.data.error || "Progress could not be loaded.");
     const serverVersion = Number(result.data.version) || 0;
@@ -513,6 +527,36 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     try { lastSynced = Number(localStorage.getItem(versionKey()) || 0); } catch (e) {}
 
     syncVersion = serverVersion;
+
+    // A backup was restored from the Local backups panel: keep a copy of the
+    // server progress in this browser, then save the restored progress to the server.
+    let pendingRestore = null;
+    try { pendingRestore = JSON.parse(localStorage.getItem("savoLegendsV2_pendingRestore") || "null"); } catch (e) {}
+    if (pendingRestore && pendingRestore.wallet !== walletAddress) {
+      // The restore belongs to another wallet: never upload it here. Pause sync
+      // and leave local progress untouched until that wallet signs in.
+      syncVersion = null;
+      return "restore-other-wallet";
+    }
+    try { localStorage.setItem("savoLegendsV2_lastWallet", walletAddress); } catch (e) {}
+    if (pendingRestore) {
+      if (serverProgress) {
+        try {
+          const serverCopyKey = "savoLegendsV2_serverBeforeRestore_" + walletAddress;
+          let keep = true;
+          const existing = JSON.parse(localStorage.getItem(serverCopyKey) || "null");
+          if (existing && typeof existing.raw === "string" && score(JSON.parse(existing.raw)) > score(serverProgress)) keep = false;
+          if (keep) localStorage.setItem(serverCopyKey, JSON.stringify({ createdAt: new Date().toISOString(), version: serverVersion, raw: JSON.stringify(serverProgress) }));
+        } catch (e) {}
+        if (typeof window.savoRenderBackups === "function") window.savoRenderBackups();
+      }
+      const restoreResult = await uploadAndReconcile();
+      if (restoreResult === "uploaded") {
+        try { localStorage.removeItem("savoLegendsV2_pendingRestore"); } catch (e) {}
+        return "restored";
+      }
+      return restoreResult;
+    }
     if (!serverProgress) {
       if (!hasProgress()) return "empty";
       return await uploadAndReconcile();
@@ -1053,7 +1097,9 @@ signInBtn.addEventListener("click", async () => {
         uploaded: " Your progress was saved to the server.",
         "in-sync": " Your progress is in sync with the server.",
         empty: " Your progress will now be saved automatically.",
-        "upload-failed": " Progress could not be saved to the server yet."
+        "upload-failed": " Progress could not be saved to the server yet.",
+        restored: " Your restored backup was saved to the server.",
+        "restore-other-wallet": " A restored backup is waiting for a different wallet. Sign in with that wallet to save it. Progress sync is paused."
       };
       authStatusEl.textContent += syncNotes[syncResult] || "";
     } catch (syncError) {
@@ -1069,5 +1115,107 @@ signInBtn.addEventListener("click", async () => {
   }
 });
 
+
+
+// ---- SAVO LEGENDS: restore local progress backups ----
+(function () {
+  const MAIN_KEY = "savoLegendsV2";
+  const BEFORE_RESTORE_KEY = "savoLegendsV2_beforeRestore";
+
+  function readBackups() {
+    const list = [];
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key) continue;
+        const value = localStorage.getItem(key);
+        if (!value) continue;
+        if (key.indexOf("savoLegendsV2_presync_") === 0 || key.indexOf("savoLegendsV2_serverBeforeRestore_") === 0 || key === BEFORE_RESTORE_KEY) {
+          try {
+            const parsed = JSON.parse(value);
+            if (parsed && typeof parsed.raw === "string") {
+              list.push({ key, label: key === BEFORE_RESTORE_KEY ? "Before last restore" : key.indexOf("savoLegendsV2_serverBeforeRestore_") === 0 ? "Server progress before restore · " + key.slice(34, 42) + "…" : "First sign-in · " + key.slice(22, 30) + "…", createdAt: parsed.createdAt || "", raw: parsed.raw });
+            }
+          } catch (e) {}
+        } else if (key === "savoLegendsV2_preSyncBackup") {
+          list.push({ key, label: "Before last server load", createdAt: "", raw: value });
+        }
+      }
+    } catch (e) {}
+    return list;
+  }
+
+  function summary(raw) {
+    try {
+      const s = JSON.parse(raw);
+      const crystals = (s.miners && s.miners.crystal) || s.crystals || 0;
+      return "Lv." + (s.level || 1) + " · " + (s.wins || 0) + " wins · " + crystals + " crystals";
+    } catch (e) { return "Unreadable backup"; }
+  }
+
+  function restore(backup) {
+    try { JSON.parse(backup.raw); } catch (e) { alert("This backup is damaged and cannot be restored."); return; }
+    let targetWallet = null;
+    try { targetWallet = localStorage.getItem("savoLegendsV2_lastWallet"); } catch (e) {}
+    if (!targetWallet) { alert("Sign in with your Klever Wallet once before restoring a backup."); return; }
+    if (!confirm("Restore this backup?\n\n" + summary(backup.raw) + "\n\nIt will be saved to wallet " + targetWallet.slice(0, 10) + "…" + targetWallet.slice(-6) + " the next time you sign in with that wallet. It will never be uploaded to a different wallet.\n\nYour current local progress and the server progress are backed up first so you can undo this.")) return;
+    try {
+      const current = localStorage.getItem(MAIN_KEY);
+      if (current) localStorage.setItem(BEFORE_RESTORE_KEY, JSON.stringify({ createdAt: new Date().toISOString(), raw: current }));
+      localStorage.setItem(MAIN_KEY, backup.raw);
+      localStorage.setItem("savoLegendsV2_pendingRestore", JSON.stringify({ createdAt: new Date().toISOString(), from: backup.key, wallet: targetWallet }));
+    } catch (e) {
+      alert("The backup could not be restored: browser storage is unavailable.");
+      return;
+    }
+    location.reload();
+  }
+
+  function render() {
+    const root = document.getElementById("localBackups");
+    if (!root) return;
+    root.textContent = "";
+    const backups = readBackups();
+    if (!backups.length) {
+      const empty = document.createElement("p");
+      empty.className = "muted";
+      empty.textContent = "No local backups yet.";
+      root.appendChild(empty);
+      return;
+    }
+    backups.forEach(function (backup) {
+      const row = document.createElement("div");
+      row.className = "row";
+      row.style.marginTop = "8px";
+      const info = document.createElement("span");
+      info.className = "muted";
+      const when = backup.createdAt ? " · " + new Date(backup.createdAt).toLocaleString() : "";
+      info.textContent = backup.label + when + " — " + summary(backup.raw);
+      const btn = document.createElement("button");
+      btn.className = "btn";
+      btn.type = "button";
+      btn.textContent = "Restore";
+      btn.onclick = function () { restore(backup); };
+      row.appendChild(info);
+      row.appendChild(btn);
+      root.appendChild(row);
+    });
+  }
+
+  window.savoRenderBackups = function () {
+    try { render(); } catch (e) { console.warn("Could not refresh local backups", e); }
+  };
+
+  // Refresh the list every time the Inventory tab is opened.
+  if (typeof tab === "function") {
+    const originalTab = tab;
+    tab = function (id) {
+      originalTab(id);
+      if (id === "inventory") window.savoRenderBackups();
+    };
+  }
+
+  window.savoRenderBackups();
+})();
 </script>
 </body></html>
