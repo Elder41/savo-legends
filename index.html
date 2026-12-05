@@ -56,8 +56,8 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
   </section>
 
   <section id="miners" class="panel hidden">
-    <div class="row"><h2 class="title">⛏️ SAVO MINERS</h2><span class="tag">PLAYABLE LOCAL PROTOTYPE</span></div>
-    <p class="muted">Explore the crystal mine, collect ores and craft stronger pickaxes. Your mining progress is saved in this browser.</p>
+    <div class="row"><h2 class="title">⛏️ SAVO MINERS</h2><span class="tag">WALLET-SAVED TEST BUILD</span></div>
+    <p class="muted">Explore the crystal mine, collect ores and craft stronger pickaxes. Sign in with Klever Wallet to mine. Your progress is saved to your wallet account.</p>
     <div class="grid">
       <div class="item"><div class="emoji">📊</div><b id="miningActions">0</b><span class="muted">Mining actions</span></div>
       <div class="item"><div class="emoji">📦</div><b id="miningTotal">0</b><span class="muted">Total materials mined</span></div>
@@ -83,7 +83,7 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
       <button class="btn" id="forgeButton" type="button">⚒️ Craft / Upgrade Pickaxe</button>
       <div class="log" id="forgeLog" role="status">Better pickaxes increase the amount of ore you collect.</div>
     </div>
-    <p class="notice">Prototype only: ores and upgrades are saved locally on this device. They are not blockchain assets, cannot be traded, and do not pay SAVO or KLV. Server-backed accounts and verified rewards are not connected.</p>
+    <p class="notice">Test build: ores and upgrades are saved to your wallet account on the game server. They are not blockchain assets, cannot be traded, and do not pay SAVO or KLV.</p>
   </section>
 
   <section id="campfire" class="panel hidden">
@@ -128,7 +128,7 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
   </section>
 
   <section id="chests" class="panel hidden">
-    <h2 class="title">Treasure Chests</h2><p class="muted">Earn practice chests through play. Rewards in this test build are local game items only, not SAVO tokens.</p>
+    <h2 class="title">Treasure Chests</h2><p class="muted">Earn practice chests through play. Rewards in this test build are game items saved to your wallet account, not SAVO tokens.</p>
     <div class="grid" id="chestGrid">
       <div class="hero"><div class="emoji">🪵</div><b>Common Chest</b><span class="rarity common">COMMON</span><p class="muted">Basic crystals and materials</p><button class="btn" data-chest="common">Open · <span id="commonCount">1</span></button></div>
       <div class="hero"><div class="emoji">🩶</div><b>Rare Chest</b><span class="rarity rare">RARE</span><p class="muted">More materials and potions</p><button class="btn" data-chest="rare">Open · <span id="rareCount">0</span></button></div>
@@ -155,7 +155,7 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
 
   <section id="inventory" class="panel hidden">
     <h2 class="title">Player Inventory</h2>
-    <p class="muted">Your collected game items are saved on this device in this test build.</p>
+    <p class="muted">Your collected game items are saved to your wallet account in this test build.</p>
     <div class="grid">
       <div class="item"><div class="emoji">💎</div><b id="crystals">0</b><span class="muted">Crystals</span></div>
       <div class="item"><div class="emoji">🧪</div><b id="potions">0</b><span class="muted">Potions</span></div>
@@ -209,7 +209,7 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
     </div>
     <p class="notice">Prototype only: creating an offer reserves materials in this browser; cancelling returns them. Other players cannot see or buy these offers. SAVO prices are labels only: no SAVO/KLV is charged or transferred. No escrow, fees or blockchain trades are active.</p>
   </section>
-  <div class="footer">SAVO LEGENDS V2 · Test build · Local progress only · No real token payouts or NFT ownership</div>
+  <div class="footer">SAVO LEGENDS V2 · Test build · Progress saved per wallet · No real token payouts or NFT ownership</div>
 </div>
 <script>
 const heroes=[
