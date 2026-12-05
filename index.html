@@ -505,6 +505,13 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
 
   window.savoSyncProgress = async function (sessionToken, walletAddress) {
     token = sessionToken; wallet = walletAddress; syncVersion = null;
+    try {
+      const presyncKey = "savoLegendsV2_presync_" + walletAddress;
+      const raw = localStorage.getItem("savoLegendsV2");
+      if (raw && !localStorage.getItem(presyncKey)) {
+        localStorage.setItem(presyncKey, JSON.stringify({ createdAt: new Date().toISOString(), raw }));
+      }
+    } catch (e) {}
     const result = await request("GET");
     if (result.status !== 200 || !result.data.ok) throw new Error(result.data.error || "Progress could not be loaded.");
     const serverVersion = Number(result.data.version) || 0;
