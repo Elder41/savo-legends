@@ -300,7 +300,8 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
       crystals: s.crystals, potions: s.potions, materials: s.materials,
       shards: s.shards, relics: s.relics,
       chests: { ...s.chests }, miners: { ...s.miners },
-      heroLevels: { ...s.heroLevels }, miningStats: { ...(s.miningStats || {}) }
+      heroLevels: { ...s.heroLevels }, miningStats: { ...(s.miningStats || {}) },
+      marketOffers: (s.marketOffers || []).map(o => ({ id: o.id, material: o.material, quantity: o.quantity, price: o.price }))
     };
   }
   function snapshot() { return snapshotOf(state); }
@@ -326,6 +327,7 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     if (typeof minerState !== "undefined") minerState = state.miners;
     state.heroLevels = { ...state.heroLevels, ...(p.heroLevels || {}) };
     state.miningStats = { ...(state.miningStats || {}), ...(p.miningStats || {}) };
+    if (Array.isArray(p.marketOffers)) state.marketOffers = p.marketOffers;
     state.crystals = state.miners.crystal;
     originalSave();
     renderHeroes(); update(); updateMiner();
@@ -344,7 +346,8 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
   }
 
   async function upload() {
-    if (!token || syncVersion === null || busy) return false;
+    if (!token || syncVersion === null) return false;
+    if (busy) { clearTimeout(timer); timer = setTimeout(upload, 1000); return false; }
     busy = true;
     try {
       const result = await request("PUT", { baseVersion: syncVersion, progress: snapshot() });
@@ -369,6 +372,50 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     if (token && syncVersion !== null) {
       clearTimeout(timer);
       timer = setTimeout(upload, 3000);
+    }
+  };
+
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+  let mining = false;
+  window.savoServerMine = async function () {
+    const log = document.getElementById("mineLog");
+    if (!token || syncVersion === null) {
+      log.textContent = "Sign in with Klever Wallet to mine. Mining rewards are now calculated by the server.";
+      return;
+    }
+    if (mining) return;
+    mining = true;
+    try {
+      for (let waited = 0; busy && waited < 3000; waited += 100) await sleep(100);
+      busy = true;
+      let response, data = {};
+      try {
+        response = await fetch(API + "/api/player/mine", {
+          method: "POST",
+          headers: { "Accept": "application/json", "Authorization": "Bearer " + token },
+          cache: "no-store"
+        });
+        try { data = await response.json(); } catch (e) {}
+      } finally {
+        busy = false;
+      }
+      if (response.status === 429) { log.textContent = "Mining too fast. Wait a moment."; return; }
+      if (!response.ok || !data.ok) { log.textContent = data.error || "Mining failed. Please try again."; return; }
+      state.miners = { ...state.miners, ...data.miners };
+      if (typeof minerState !== "undefined") minerState = state.miners;
+      state.miningStats = { ...(state.miningStats || {}), ...data.miningStats };
+      state.crystals = state.miners.crystal;
+      syncVersion = data.version;
+      try { localStorage.setItem(versionKey(), String(syncVersion)); } catch (e) {}
+      originalSave();
+      const d = data.drops;
+      log.textContent = "You mined: +" + d.stone + " stone, +" + d.copper + " copper, +" + d.iron + " iron, +" + d.crystal + " crystals.";
+      update(); updateMiner();
+    } catch (error) {
+      console.warn("Server mining failed", error);
+      log.textContent = "Mining failed. Check your connection and try again.";
+    } finally {
+      mining = false;
     }
   };
 
@@ -702,6 +749,7 @@ function updateMiner(){
   $("forgeButton").disabled=!next;
 }
 $("mineButton").addEventListener("click",()=>{
+  if(window.savoServerMine){window.savoServerMine();return;}
   const p=pickaxes[Math.min(minerState.pickaxe-1,pickaxes.length-1)];
   const stone=1+Math.floor(Math.random()*3)*p.mult;
   const copper=Math.random()<.72?Math.max(1,Math.floor(Math.random()*2)*p.mult):0;
