@@ -16,7 +16,7 @@ function isAllowedOrigin(origin) {
 }
 
 const CORS_BASE = {
-  "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, PATCH, PUT, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
   "Access-Control-Max-Age": "86400",
   "Vary": "Origin"
@@ -463,6 +463,96 @@ async function handleAuthVerify(request, env) {
   return json(request, { ok: true, token, expiresIn: SESSION_TTL_SECONDS });
 }
 
+const PROGRESS_MAX_BYTES = 8192;
+const PROGRESS_HEROES = ["Zarion", "Aquaria", "Terrak", "Zephir", "Solarius", "Noctaris"];
+
+function progressInt(value, max) {
+  const n = Math.floor(Number(value));
+  return Number.isFinite(n) ? Math.max(0, Math.min(max, n)) : 0;
+}
+
+function sanitizeProgress(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const big = 1000000000;
+  const out = {
+    level: Math.max(1, progressInt(raw.level, 1000)),
+    xp: progressInt(raw.xp, 99),
+    wins: progressInt(raw.wins, big),
+    crystals: progressInt(raw.crystals, big),
+    potions: progressInt(raw.potions, big),
+    materials: progressInt(raw.materials, big),
+    shards: progressInt(raw.shards, big),
+    relics: progressInt(raw.relics, big),
+    chests: {},
+    miners: {},
+    heroLevels: {},
+    miningStats: {}
+  };
+  const chests = raw.chests || {};
+  for (const k of ["common", "rare", "epic", "legendary"]) out.chests[k] = progressInt(chests[k], big);
+  const miners = raw.miners || {};
+  for (const k of ["stone", "copper", "iron", "crystal"]) out.miners[k] = progressInt(miners[k], big);
+  out.miners.pickaxe = Math.max(1, Math.min(4, progressInt(miners.pickaxe, 4)));
+  const heroLevels = raw.heroLevels || {};
+  for (const name of PROGRESS_HEROES) out.heroLevels[name] = Math.max(1, Math.min(10, progressInt(heroLevels[name], 10)));
+  const stats = raw.miningStats || {};
+  out.miningStats.actions = progressInt(stats.actions, big);
+  out.miningStats.total = progressInt(stats.total, big);
+  return out;
+}
+
+async function handlePlayerProgress(request, env) {
+  if (!env.PLAYER_SESSION_SECRET) {
+    return json(request, { ok: false, error: "Player sign-in is not enabled yet." }, 503);
+  }
+  const session = await verifyPlayerSession(request, env);
+  if (!session) return json(request, { ok: false, error: "A verified player session is required." }, 401);
+  const wallet = session.walletAddress;
+
+  const row = await env.DB.prepare(
+    "SELECT progress_json, version, updated_at FROM player_progress WHERE wallet_address = ?"
+  ).bind(wallet).first();
+
+  if (request.method === "GET") {
+    if (!row) return json(request, { ok: true, progress: null, version: 0 });
+    let progress = null;
+    try { progress = JSON.parse(row.progress_json); } catch {}
+    return json(request, { ok: true, progress, version: row.version, updated_at: row.updated_at });
+  }
+
+  const text = await request.text();
+  if (text.length > PROGRESS_MAX_BYTES) return json(request, { ok: false, error: "Request too large." }, 413);
+  let body;
+  try { body = JSON.parse(text); } catch { return json(request, { ok: false, error: "Invalid JSON body." }, 400); }
+  const progress = sanitizeProgress(body && body.progress);
+  if (!progress) return json(request, { ok: false, error: "Invalid progress data." }, 400);
+
+  const currentVersion = row ? row.version : 0;
+  if (Number(body.baseVersion) !== currentVersion) {
+    let serverProgress = null;
+    try { serverProgress = row ? JSON.parse(row.progress_json) : null; } catch {}
+    return json(request, { ok: false, error: "Version conflict.", version: currentVersion, progress: serverProgress }, 409);
+  }
+
+  const payload = JSON.stringify(progress);
+  if (!row) {
+    await env.DB.prepare(
+      "INSERT INTO player_progress (wallet_address, progress_json, version) VALUES (?, ?, 1) ON CONFLICT(wallet_address) DO NOTHING"
+    ).bind(wallet, payload).run();
+  } else {
+    await env.DB.prepare(
+      "UPDATE player_progress SET progress_json = ?, version = version + 1, updated_at = CURRENT_TIMESTAMP WHERE wallet_address = ? AND version = ?"
+    ).bind(payload, wallet, currentVersion).run();
+  }
+  const saved = await env.DB.prepare(
+    "SELECT version FROM player_progress WHERE wallet_address = ?"
+  ).bind(wallet).first();
+  if (!saved || saved.version !== currentVersion + 1) {
+    return json(request, { ok: false, error: "Version conflict.", version: saved ? saved.version : 0 }, 409);
+  }
+  return json(request, { ok: true, version: saved.version });
+}
+
 async function handlePlayerProfile(request, env) {
   if (!env.PLAYER_SESSION_SECRET) {
     return json(request, { ok: false, error: "Player sign-in is not enabled yet." }, 503);
@@ -599,6 +689,10 @@ export default {
 
       if (url.pathname === "/api/player/profile" && (request.method === "GET" || request.method === "PATCH")) {
         return await handlePlayerProfile(request, env);
+      }
+
+      if (url.pathname === "/api/player/progress" && (request.method === "GET" || request.method === "PUT")) {
+        return await handlePlayerProgress(request, env);
       }
 
       if (url.pathname === "/api/auth/challenge" && request.method === "POST") {
