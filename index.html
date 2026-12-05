@@ -287,6 +287,117 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
   updateMiner();
   return { loaded: true };
 };
+
+// ---- SAVO LEGENDS: per-wallet progress sync (server stores it in D1 player_progress) ----
+(function () {
+  const API = "https://savo-legends-chat.elderdoni.workers.dev";
+  const HEROES = ["Zarion", "Aquaria", "Terrak", "Zephir", "Solarius", "Noctaris"];
+  let token = null, wallet = null, syncVersion = null, timer = null, busy = false;
+
+  function snapshotOf(s) {
+    return {
+      level: s.level, xp: s.xp, wins: s.wins,
+      crystals: s.crystals, potions: s.potions, materials: s.materials,
+      shards: s.shards, relics: s.relics,
+      chests: { ...s.chests }, miners: { ...s.miners },
+      heroLevels: { ...s.heroLevels }, miningStats: { ...(s.miningStats || {}) }
+    };
+  }
+  function snapshot() { return snapshotOf(state); }
+  const initialJson = JSON.stringify(snapshotOf(defaultState));
+  function hasProgress() { return JSON.stringify(snapshot()) !== initialJson; }
+  function score(p) {
+    let total = 0;
+    (function walk(v) {
+      if (typeof v === "number") total += v;
+      else if (v && typeof v === "object") Object.values(v).forEach(walk);
+    })(p || {});
+    return total;
+  }
+  function versionKey() { return "savoProgressVersion:" + wallet; }
+
+  function applyServer(p) {
+    try { localStorage.setItem("savoLegendsV2_preSyncBackup", JSON.stringify(state)); } catch (e) {}
+    for (const k of ["level", "xp", "wins", "crystals", "potions", "materials", "shards", "relics"]) {
+      state[k] = Math.max(k === "level" ? 1 : 0, Number(p[k]) || 0);
+    }
+    state.chests = { ...state.chests, ...(p.chests || {}) };
+    state.miners = { ...state.miners, ...(p.miners || {}) };
+    if (typeof minerState !== "undefined") minerState = state.miners;
+    state.heroLevels = { ...state.heroLevels, ...(p.heroLevels || {}) };
+    state.miningStats = { ...(state.miningStats || {}), ...(p.miningStats || {}) };
+    state.crystals = state.miners.crystal;
+    originalSave();
+    renderHeroes(); update(); updateMiner();
+  }
+
+  async function request(method, body) {
+    const response = await fetch(API + "/api/player/progress", {
+      method,
+      headers: { "Accept": "application/json", "Content-Type": "application/json", "Authorization": "Bearer " + token },
+      cache: "no-store",
+      body: body ? JSON.stringify(body) : undefined
+    });
+    let data = {};
+    try { data = await response.json(); } catch (e) {}
+    return { status: response.status, data };
+  }
+
+  async function upload() {
+    if (!token || syncVersion === null || busy) return false;
+    busy = true;
+    try {
+      const result = await request("PUT", { baseVersion: syncVersion, progress: snapshot() });
+      if (result.status === 200 && result.data.ok) {
+        syncVersion = result.data.version;
+        try { localStorage.setItem(versionKey(), String(syncVersion)); } catch (e) {}
+        return true;
+      }
+      if (result.status === 409) { syncVersion = null; console.warn("Progress sync paused: server has newer progress. Sign in again."); }
+      return false;
+    } catch (e) {
+      console.warn("Progress sync failed", e);
+      return false;
+    } finally {
+      busy = false;
+    }
+  }
+
+  const originalSave = save;
+  save = function () {
+    originalSave();
+    if (token && syncVersion !== null) {
+      clearTimeout(timer);
+      timer = setTimeout(upload, 3000);
+    }
+  };
+
+  window.savoSyncProgress = async function (sessionToken, walletAddress) {
+    token = sessionToken; wallet = walletAddress; syncVersion = null;
+    const result = await request("GET");
+    if (result.status !== 200 || !result.data.ok) throw new Error(result.data.error || "Progress could not be loaded.");
+    const serverVersion = Number(result.data.version) || 0;
+    const serverProgress = result.data.progress;
+    let lastSynced = 0;
+    try { lastSynced = Number(localStorage.getItem(versionKey()) || 0); } catch (e) {}
+
+    syncVersion = serverVersion;
+    if (!serverProgress) {
+      if (!hasProgress()) return "empty";
+      return (await upload()) ? "uploaded" : "upload-failed";
+    }
+    if (lastSynced === serverVersion) {
+      if (JSON.stringify(snapshot()) === JSON.stringify(serverProgress)) return "in-sync";
+      return (await upload()) ? "uploaded" : "upload-failed";
+    }
+    if (!hasProgress() || score(serverProgress) >= score(snapshot())) {
+      applyServer(serverProgress);
+      try { localStorage.setItem(versionKey(), String(serverVersion)); } catch (e) {}
+      return "loaded";
+    }
+    return (await upload()) ? "uploaded" : "upload-failed";
+  };
+})();
 function addCrystals(amount){const quantity=Math.max(0,Math.floor(Number(amount)||0));state.miners.crystal=Math.max(0,Number(state.miners.crystal)||0)+quantity;state.crystals=state.miners.crystal;}
 function update(){
   $("level").textContent=state.level;$("xp").textContent=state.xp+" / 100";$("wins").textContent=state.wins;
@@ -806,6 +917,20 @@ signInBtn.addEventListener("click", async () => {
       authStatusEl.textContent = "Player authenticated. Your profile and inventory were loaded from the server.";
     }
     signInBtn.textContent = "Klever Wallet Authenticated";
+    try {
+      const syncResult = await window.savoSyncProgress(result.token, connectedWalletAddress);
+      const syncNotes = {
+        loaded: " Your saved progress was loaded from the server.",
+        uploaded: " Your progress was saved to the server.",
+        "in-sync": " Your progress is in sync with the server.",
+        empty: " Your progress will now be saved automatically.",
+        "upload-failed": " Progress could not be saved to the server yet."
+      };
+      authStatusEl.textContent += syncNotes[syncResult] || "";
+    } catch (syncError) {
+      console.warn("SAVO LEGENDS progress sync:", syncError);
+      authStatusEl.textContent += " Progress sync is unavailable right now.";
+    }
   } catch (error) {
     authStatusEl.textContent = error?.message || "Sign-in failed. Please try again.";
     signInBtn.textContent = "Sign in with Klever Wallet";
