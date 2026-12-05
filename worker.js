@@ -60,6 +60,16 @@ async function ensureSchema(db) {
       message_count INTEGER NOT NULL
     )
   `).run();
+
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS savo_auth_nonces (
+      nonce TEXT PRIMARY KEY,
+      wallet_address TEXT NOT NULL,
+      message TEXT NOT NULL,
+      expires_at INTEGER NOT NULL,
+      used INTEGER NOT NULL DEFAULT 0
+    )
+  `).run();
 }
 
 async function hashClientIp(ip) {
@@ -68,11 +78,11 @@ async function hashClientIp(ip) {
   return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
 }
 
-async function checkChatRateLimit(db, request) {
-  const ipHash = await hashClientIp(request.headers.get("CF-Connecting-IP"));
+async function checkChatRateLimit(db, request, scope = "chat", maxMessages = 8) {
+  const clientIp = request.headers.get("CF-Connecting-IP");
+  const ipHash = await hashClientIp(scope === "chat" ? clientIp : scope + ":" + clientIp);
   const now = Math.floor(Date.now() / 1000);
   const windowSeconds = 60;
-  const maxMessages = 8;
 
   const row = await db.prepare(
     "SELECT window_started, message_count FROM savo_chat_rate_limits WHERE ip_hash = ?"
@@ -143,6 +153,196 @@ async function verifyPlayerSession(request, env) {
   } catch {
     return null;
   }
+}
+
+
+const SESSION_TTL_SECONDS = 6 * 60 * 60;
+const AUTH_CHALLENGE_TTL_SECONDS = 5 * 60;
+const BECH32_CHARSET = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+
+function bech32Polymod(values) {
+  const GEN = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
+  let chk = 1;
+  for (const v of values) {
+    const top = chk >>> 25;
+    chk = ((chk & 0x1ffffff) << 5) ^ v;
+    for (let i = 0; i < 5; i++) if ((top >>> i) & 1) chk ^= GEN[i];
+  }
+  return chk >>> 0;
+}
+
+function bech32HrpExpand(hrp) {
+  const out = [];
+  for (const ch of hrp) out.push(ch.charCodeAt(0) >> 5);
+  out.push(0);
+  for (const ch of hrp) out.push(ch.charCodeAt(0) & 31);
+  return out;
+}
+
+function decodeKleverAddress(address) {
+  if (typeof address !== "string" || address.length < 20 || address.length > 128) return null;
+  if (address !== address.toLowerCase()) return null;
+  const pos = address.lastIndexOf("1");
+  if (pos < 1 || pos + 7 > address.length) return null;
+  const hrp = address.slice(0, pos);
+  if (hrp !== "klv") return null;
+  const data = [];
+  for (const ch of address.slice(pos + 1)) {
+    const v = BECH32_CHARSET.indexOf(ch);
+    if (v === -1) return null;
+    data.push(v);
+  }
+  if (bech32Polymod([...bech32HrpExpand(hrp), ...data]) !== 1) return null;
+  let acc = 0, bits = 0;
+  const out = [];
+  for (const w of data.slice(0, -6)) {
+    acc = (acc << 5) | w;
+    bits += 5;
+    while (bits >= 8) {
+      bits -= 8;
+      out.push((acc >> bits) & 255);
+    }
+    acc &= (1 << bits) - 1;
+  }
+  if (bits >= 5 || acc !== 0) return null;
+  return out.length === 32 ? new Uint8Array(out) : null;
+}
+
+function base64UrlEncode(bytes) {
+  let s = "";
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/, "");
+}
+
+function decodeSignature(value) {
+  if (typeof value !== "string") return null;
+  const v = value.trim();
+  if (/^(0x)?[0-9a-fA-F]{128}$/.test(v)) {
+    const hex = v.replace(/^0x/, "");
+    const bytes = new Uint8Array(64);
+    for (let i = 0; i < 64; i++) bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+    return bytes;
+  }
+  if (!/^[A-Za-z0-9+/_-]+=*$/.test(v)) return null;
+  try {
+    const normalized = v.replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/, "");
+    const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
+    const bytes = Uint8Array.from(atob(padded), ch => ch.charCodeAt(0));
+    return bytes.length === 64 ? bytes : null;
+  } catch {
+    return null;
+  }
+}
+
+async function signPlayerSession(env, walletAddress) {
+  const enc = new TextEncoder();
+  const now = Math.floor(Date.now() / 1000);
+  const header = base64UrlEncode(enc.encode(JSON.stringify({ alg: "HS256", typ: "JWT" })));
+  const payload = base64UrlEncode(enc.encode(JSON.stringify({
+    iss: SESSION_ISSUER,
+    aud: SESSION_AUDIENCE,
+    sub: walletAddress,
+    iat: now,
+    exp: now + SESSION_TTL_SECONDS
+  })));
+  const key = await crypto.subtle.importKey(
+    "raw", enc.encode(env.PLAYER_SESSION_SECRET),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(header + "." + payload)));
+  return header + "." + payload + "." + base64UrlEncode(signature);
+}
+
+async function readSmallJson(request) {
+  const length = Number(request.headers.get("Content-Length") || 0);
+  if (length > 2048) return { error: "Request too large.", status: 413 };
+  try {
+    const body = await request.json();
+    if (!body || typeof body !== "object") return { error: "Invalid JSON body.", status: 400 };
+    return { body };
+  } catch {
+    return { error: "Invalid JSON body.", status: 400 };
+  }
+}
+
+async function handleAuthChallenge(request, env) {
+  if (!env.PLAYER_SESSION_SECRET) {
+    return json(request, { ok: false, error: "Player sign-in is not enabled yet." }, 503);
+  }
+  const limit = await checkChatRateLimit(env.DB, request, "auth-challenge", 10);
+  if (!limit.allowed) {
+    return json(request, { ok: false, error: "Too many sign-in attempts. Please wait one minute." }, 429);
+  }
+  const parsed = await readSmallJson(request);
+  if (parsed.error) return json(request, { ok: false, error: parsed.error }, parsed.status);
+  const wallet = String(parsed.body.walletAddress || "").trim();
+  if (!decodeKleverAddress(wallet)) {
+    return json(request, { ok: false, error: "Invalid Klever wallet address." }, 400);
+  }
+  const now = Math.floor(Date.now() / 1000);
+  const expiresAt = now + AUTH_CHALLENGE_TTL_SECONDS;
+  const nonceBytes = crypto.getRandomValues(new Uint8Array(16));
+  const nonce = Array.from(nonceBytes, b => b.toString(16).padStart(2, "0")).join("");
+  const message = [
+    "SAVO LEGENDS sign-in",
+    "Wallet: " + wallet,
+    "Nonce: " + nonce,
+    "Expires: " + new Date(expiresAt * 1000).toISOString(),
+    "Signing only proves you own this wallet. It does not move funds."
+  ].join("\\n");
+  await env.DB.prepare("DELETE FROM savo_auth_nonces WHERE expires_at < ?").bind(now - 3600).run();
+  await env.DB.prepare(
+    "INSERT INTO savo_auth_nonces (nonce, wallet_address, message, expires_at, used) VALUES (?, ?, ?, ?, 0)"
+  ).bind(nonce, wallet, message, expiresAt).run();
+  return json(request, { ok: true, nonce, message, expiresAt });
+}
+
+async function handleAuthVerify(request, env) {
+  if (!env.PLAYER_SESSION_SECRET) {
+    return json(request, { ok: false, error: "Player sign-in is not enabled yet." }, 503);
+  }
+  const limit = await checkChatRateLimit(env.DB, request, "auth-verify", 20);
+  if (!limit.allowed) {
+    return json(request, { ok: false, error: "Too many sign-in attempts. Please wait one minute." }, 429);
+  }
+  const parsed = await readSmallJson(request);
+  if (parsed.error) return json(request, { ok: false, error: parsed.error }, parsed.status);
+  const wallet = String(parsed.body.walletAddress || "").trim();
+  const nonce = String(parsed.body.nonce || "").trim();
+  const publicKey = decodeKleverAddress(wallet);
+  const signature = decodeSignature(parsed.body.signature);
+  if (!publicKey || !/^[a-f0-9]{32}$/.test(nonce)) {
+    return json(request, { ok: false, error: "Invalid sign-in request." }, 400);
+  }
+  if (!signature) {
+    return json(request, { ok: false, error: "Signature format not recognized." }, 400);
+  }
+  const row = await env.DB.prepare(
+    "SELECT wallet_address, message, expires_at, used FROM savo_auth_nonces WHERE nonce = ?"
+  ).bind(nonce).first();
+  const now = Math.floor(Date.now() / 1000);
+  if (!row || row.wallet_address !== wallet || Number(row.used) !== 0 || Number(row.expires_at) <= now) {
+    return json(request, { ok: false, error: "Sign-in challenge is invalid, expired or already used." }, 401);
+  }
+  const claimed = await env.DB.prepare(
+    "UPDATE savo_auth_nonces SET used = 1 WHERE nonce = ? AND used = 0"
+  ).bind(nonce).run();
+  if (!claimed.meta || claimed.meta.changes !== 1) {
+    return json(request, { ok: false, error: "Sign-in challenge is invalid, expired or already used." }, 401);
+  }
+  let valid = false;
+  try {
+    const key = await crypto.subtle.importKey("raw", publicKey, { name: "Ed25519" }, false, ["verify"]);
+    valid = await crypto.subtle.verify({ name: "Ed25519" }, key, signature, new TextEncoder().encode(row.message));
+  } catch (error) {
+    console.error("SAVO LEGENDS signature check error:", error);
+  }
+  if (!valid) {
+    console.warn("SAVO LEGENDS wallet signature did not verify (signature bytes: " + signature.length + ")");
+    return json(request, { ok: false, error: "Wallet signature could not be verified." }, 401);
+  }
+  const token = await signPlayerSession(env, wallet);
+  return json(request, { ok: true, token, expiresIn: SESSION_TTL_SECONDS });
 }
 
 async function handlePlayerProfile(request, env) {
@@ -280,6 +480,14 @@ export default {
 
       if (url.pathname === "/api/player/profile" && (request.method === "GET" || request.method === "PATCH")) {
         return await handlePlayerProfile(request, env);
+      }
+
+      if (url.pathname === "/api/auth/challenge" && request.method === "POST") {
+        return await handleAuthChallenge(request, env);
+      }
+
+      if (url.pathname === "/api/auth/verify" && request.method === "POST") {
+        return await handleAuthVerify(request, env);
       }
 
       if (url.pathname === "/api/messages" && request.method === "GET") {
