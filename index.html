@@ -317,8 +317,8 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
   }
   function versionKey() { return "savoProgressVersion:" + wallet; }
 
-  function applyServer(p) {
-    try { localStorage.setItem("savoLegendsV2_preSyncBackup", JSON.stringify(state)); } catch (e) {}
+  function applyServer(p, skipBackup) {
+    if (!skipBackup) { try { localStorage.setItem("savoLegendsV2_preSyncBackup", JSON.stringify(state)); } catch (e) {} }
     for (const k of ["level", "xp", "wins", "crystals", "potions", "materials", "shards", "relics"]) {
       state[k] = Math.max(k === "level" ? 1 : 0, Number(p[k]) || 0);
     }
@@ -331,6 +331,7 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     state.crystals = state.miners.crystal;
     originalSave();
     renderHeroes(); update(); updateMiner();
+    if (typeof showHero === "function") { try { showHero(); } catch (e) {} }
   }
 
   async function request(method, body) {
@@ -343,6 +344,20 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     let data = {};
     try { data = await response.json(); } catch (e) {}
     return { status: response.status, data };
+  }
+
+  async function reconcile() {
+    const fresh = await request("GET");
+    if (fresh.status === 200 && fresh.data.ok && fresh.data.progress) {
+      syncVersion = Number(fresh.data.version) || syncVersion;
+      if (JSON.stringify(snapshot()) !== JSON.stringify(snapshotOf(fresh.data.progress))) applyServer(fresh.data.progress);
+      try { localStorage.setItem(versionKey(), String(syncVersion)); } catch (e) {}
+    }
+  }
+  async function uploadAndReconcile() {
+    if (!(await upload())) return "upload-failed";
+    try { await reconcile(); } catch (e) { console.warn("Progress reconcile failed", e); }
+    return "uploaded";
   }
 
   async function upload() {
@@ -377,6 +392,75 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
 
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   let mining = false;
+  async function serverAction(path, body) {
+    if (!token || syncVersion === null) {
+      return { error: "Sign in with Klever Wallet to do this. Rewards are now calculated by the server." };
+    }
+    for (let waited = 0; busy && waited < 3000; waited += 100) await sleep(100);
+    busy = true;
+    let response, data = {};
+    try {
+      response = await fetch(API + "/api/player/" + path, {
+        method: "POST",
+        headers: { "Accept": "application/json", "Content-Type": "application/json", "Authorization": "Bearer " + token },
+        body: JSON.stringify(body || {}),
+        cache: "no-store"
+      });
+      try { data = await response.json(); } catch (e) {}
+    } catch (e) {
+      return { error: "Connection problem. Please try again." };
+    } finally {
+      busy = false;
+    }
+    if (response.status === 429) return { error: "Too many actions. Wait a moment." };
+    if (!response.ok || !data.ok) return { error: data.error || "Action failed. Please try again." };
+    syncVersion = data.version;
+    try { localStorage.setItem(versionKey(), String(syncVersion)); } catch (e) {}
+    applyServer(data.progress, true);
+    return { data };
+  }
+
+  let battleRegistered = false;
+  const DROP_LABELS = { crystals: "crystals", materials: "materials", potions: "potions", shards: "hero shards", relics: "relics" };
+  window.savoServer = {
+    async battleStart() {
+      if (battleRegistered || !token || syncVersion === null) return;
+      const result = await serverAction("battle/start");
+      if (!result.error) battleRegistered = true;
+    },
+    async battleWin() {
+      battleRegistered = false;
+      const log = document.getElementById("battleLog");
+      const result = await serverAction("battle/win");
+      if (result.error) { log.textContent = result.error + " Press Reset and play a full battle."; return; }
+      log.textContent = "Victory! +30 practice XP, +5 crystals and +1 common chest. No tokens paid.";
+    },
+    async openChest(type) {
+      const out = document.getElementById("chestResult");
+      const result = await serverAction("chest/open", { type });
+      if (result.error) { out.textContent = result.error; return; }
+      const drops = result.data.result.drops;
+      const parts = Object.keys(drops).map(key => "+" + drops[key] + " " + (DROP_LABELS[key] || key));
+      const title = type.charAt(0).toUpperCase() + type.slice(1);
+      state.lastDrops = title + " Chest: " + parts.join(", ") + ".";
+      originalSave();
+      out.textContent = "🎉 " + state.lastDrops + " Test items only — no SAVO or KLV was transferred.";
+    },
+    async upgradeHero(name) {
+      const out = document.getElementById("heroTrainingLog");
+      const result = await serverAction("hero/upgrade", { hero: name });
+      if (result.error) { out.textContent = result.error; return; }
+      out.textContent = name + " reached Hero Level " + result.data.result.level + "! Attack increased by 5.";
+    },
+    async forge() {
+      const out = document.getElementById("forgeLog");
+      const result = await serverAction("forge/upgrade");
+      if (result.error) { out.textContent = result.error; return; }
+      const level = result.data.result.pickaxe;
+      out.textContent = "Success! You crafted the " + pickaxes[level - 1].name + " Pickaxe. Mining power increased.";
+    }
+  };
+
   window.savoServerMine = async function () {
     const log = document.getElementById("mineLog");
     if (!token || syncVersion === null) {
@@ -431,18 +515,18 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     syncVersion = serverVersion;
     if (!serverProgress) {
       if (!hasProgress()) return "empty";
-      return (await upload()) ? "uploaded" : "upload-failed";
+      return await uploadAndReconcile();
     }
     if (lastSynced === serverVersion) {
-      if (JSON.stringify(snapshot()) === JSON.stringify(serverProgress)) return "in-sync";
-      return (await upload()) ? "uploaded" : "upload-failed";
+      if (JSON.stringify(snapshot()) === JSON.stringify(snapshotOf(serverProgress))) return "in-sync";
+      return await uploadAndReconcile();
     }
     if (!hasProgress() || score(serverProgress) >= score(snapshot())) {
       applyServer(serverProgress);
       try { localStorage.setItem(versionKey(), String(serverVersion)); } catch (e) {}
       return "loaded";
     }
-    return (await upload()) ? "uploaded" : "upload-failed";
+    return await uploadAndReconcile();
   };
 })();
 function addCrystals(amount){const quantity=Math.max(0,Math.floor(Number(amount)||0));state.miners.crystal=Math.max(0,Number(state.miners.crystal)||0)+quantity;state.crystals=state.miners.crystal;}
@@ -513,6 +597,7 @@ function showHero(){
   if(!enough)$("heroTrainingLog").textContent="Collect more materials in SAVO MINERS to train this hero.";
 }
 $("upgradeHero").onclick=()=>{
+  if(window.savoServer){window.savoServer.upgradeHero(heroes[selected].name);return;}
   const h=heroes[selected],level=state.heroLevels[h.name]||1;
   if(level>=10)return;
   const cost=heroTrainingCost(level);
@@ -527,10 +612,11 @@ document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>tab(b.dataset.t
 document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>tab(b.dataset.go));
 $("toBattle").onclick=()=>{tab("battle");showHero()};
 function reset(){pHp=1000+((state.heroLevels[heroes[selected].name]||1)-1)*100;eHp=850;finished=false;defending=false;skillUsed=false;$("playerHp").textContent=pHp+" HP";$("enemyHp").textContent=eHp+" HP";$("battleLog").textContent="Battle restarted."}
-function win(){if(finished)return;finished=true;state.wins++;addXP(30);addCrystals(5);state.chests.common++;save();update();updateMiner();$("battleLog").textContent="Victory! +30 practice XP, +5 crystals and +1 common chest. No tokens paid."}
-document.querySelectorAll("[data-move]").forEach(b=>b.onclick=()=>{const m=b.dataset.move;if(m==="reset"){reset();return}if(finished)return;let msg="";if(m==="attack"){eHp=Math.max(0,eHp-(90+(heroes[selected].attack+(state.heroLevels[heroes[selected].name]-1)*5)*2));msg="Your hero attacks."}if(m==="defend"){defending=true;msg="Your hero prepares to defend."}if(m==="skill"){if(skillUsed){$("battleLog").textContent="Special skill already used this battle.";return}skillUsed=true;eHp=Math.max(0,eHp-180);if(selected===1||selected===4||selected===5)pHp=Math.min(1000,pHp+100);msg=heroes[selected].skill+" activated."}if(eHp<=0){$("enemyHp").textContent="0 HP";$("playerHp").textContent=pHp+" HP";win();return}let hit=defending?25:65;pHp=Math.max(0,pHp-hit);defending=false;$("playerHp").textContent=pHp+" HP";$("enemyHp").textContent=eHp+" HP";$("battleLog").textContent=msg+" Enemy counterattack: "+hit+" damage.";if(pHp<=0){finished=true;$("battleLog").textContent+=" Defeat. Restart to try again."}});
+function win(){if(finished)return;finished=true;if(window.savoServer){window.savoServer.battleWin();return;}state.wins++;addXP(30);addCrystals(5);state.chests.common++;save();update();updateMiner();$("battleLog").textContent="Victory! +30 practice XP, +5 crystals and +1 common chest. No tokens paid."}
+document.querySelectorAll("[data-move]").forEach(b=>b.onclick=()=>{const m=b.dataset.move;if(m==="reset"){reset();return}if(window.savoServer)window.savoServer.battleStart();if(finished)return;let msg="";if(m==="attack"){eHp=Math.max(0,eHp-(90+(heroes[selected].attack+(state.heroLevels[heroes[selected].name]-1)*5)*2));msg="Your hero attacks."}if(m==="defend"){defending=true;msg="Your hero prepares to defend."}if(m==="skill"){if(skillUsed){$("battleLog").textContent="Special skill already used this battle.";return}skillUsed=true;eHp=Math.max(0,eHp-180);if(selected===1||selected===4||selected===5)pHp=Math.min(1000,pHp+100);msg=heroes[selected].skill+" activated."}if(eHp<=0){$("enemyHp").textContent="0 HP";$("playerHp").textContent=pHp+" HP";win();return}let hit=defending?25:65;pHp=Math.max(0,pHp-hit);defending=false;$("playerHp").textContent=pHp+" HP";$("enemyHp").textContent=eHp+" HP";$("battleLog").textContent=msg+" Enemy counterattack: "+hit+" damage.";if(pHp<=0){finished=true;$("battleLog").textContent+=" Defeat. Restart to try again."}});
 const randomInt=(min,max)=>Math.floor(Math.random()*(max-min+1))+min;
 function openChest(type){
+  if(window.savoServer){window.savoServer.openChest(type);return;}
   if(!state.chests[type]||state.chests[type]<=0){$("chestResult").textContent="You do not have this chest. Win practice battles to earn common chests.";return}
   state.chests[type]--;
   const drops=[];
@@ -761,6 +847,7 @@ $("mineButton").addEventListener("click",()=>{
   saveMiner();updateMiner();
 });
 $("forgeButton").addEventListener("click",()=>{
+  if(window.savoServer){window.savoServer.forge();return;}
   const next=pickaxes[minerState.pickaxe];
   if(!next){$("forgeLog").textContent="Your pickaxe is already at maximum level.";return;}
   const keys=["stone","copper","iron","crystal"];
