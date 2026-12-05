@@ -472,8 +472,8 @@ async function handlePlayerProfile(request, env) {
 
   const wallet = session.walletAddress;
   await env.DB.prepare(
-    "INSERT INTO players (wallet_address) VALUES (?) ON CONFLICT(wallet_address) DO NOTHING"
-  ).bind(wallet).run();
+    "INSERT INTO players (wallet_address, username) VALUES (?, ?) ON CONFLICT(wallet_address) DO NOTHING"
+  ).bind(wallet, "Player-" + wallet.slice(-6).toUpperCase()).run();
   await env.DB.prepare(
     "INSERT INTO player_inventory (wallet_address) VALUES (?) ON CONFLICT(wallet_address) DO NOTHING"
   ).bind(wallet).run();
