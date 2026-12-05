@@ -10,3 +10,6 @@ migrations_dir = "worker/migrations"
 
 [vars]
 APP_ORIGIN = "https://elder41.github.io"
+
+[observability]
+enabled = true
