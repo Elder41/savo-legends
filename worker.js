@@ -1,4 +1,20 @@
-const ALLOWED_ORIGIN = "https://elder41.github.io";
+const ALLOWED_ORIGINS = new Set([
+  "https://elder41.github.io",
+  "https://savo-legends.pages.dev"
+]);
+
+function isAllowedOrigin(origin) {
+  if (!origin) return false;
+  if (ALLOWED_ORIGINS.has(origin)) return true;
+  try {
+    const u = new URL(origin);
+    return u.protocol === "https:" &&
+      u.hostname.endsWith(".savo-legends.pages.dev");
+  } catch {
+    return false;
+  }
+}
+
 const CORS_BASE = {
   "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
@@ -9,7 +25,7 @@ const CORS_BASE = {
 function corsHeaders(request) {
   const origin = request.headers.get("Origin");
   const headers = { ...CORS_BASE };
-  if (origin === ALLOWED_ORIGIN) headers["Access-Control-Allow-Origin"] = ALLOWED_ORIGIN;
+  if (isAllowedOrigin(origin)) headers["Access-Control-Allow-Origin"] = origin;
   return headers;
 }
 
@@ -198,7 +214,7 @@ export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin");
     if (request.method === "OPTIONS") {
-      if (origin && origin !== ALLOWED_ORIGIN) {
+      if (origin && !isAllowedOrigin(origin)) {
         return new Response(null, { status: 403, headers: corsHeaders(request) });
       }
       return new Response(null, { status: 204, headers: corsHeaders(request) });
@@ -222,7 +238,7 @@ export default {
       return json(request, { ok: false, error: "D1 database binding is missing." }, 503);
     }
 
-    if (origin && origin !== ALLOWED_ORIGIN) {
+    if (origin && !isAllowedOrigin(origin)) {
       return json(request, { ok: false, error: "Origin not allowed." }, 403);
     }
 
