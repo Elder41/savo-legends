@@ -225,6 +225,36 @@ let state={...defaultState};try{state={...state,...JSON.parse(localStorage.getIt
 let selected=0,pHp=1000,eHp=850,finished=false,defending=false,skillUsed=false;
 const $=id=>document.getElementById(id);
 function save(){try{localStorage.setItem("savoLegendsV2",JSON.stringify(state))}catch(e){console.warn("Could not save local game progress",e)}}
+
+window.savoApplyPlayerProfile = function(profile, inventory) {
+  if (!profile || !inventory) throw new Error("Player profile data is incomplete.");
+
+  state.level = Math.max(1, Number(profile.level) || 1);
+  state.xp = Math.max(0, Number(profile.xp) || 0);
+  state.wins = Math.max(0, Number(profile.wins) || 0);
+
+  state.miners.crystal = Math.max(0, Number(inventory.crystals) || 0);
+  state.crystals = state.miners.crystal;
+  state.potions = Math.max(0, Number(inventory.potions) || 0);
+  state.materials = Math.max(0, Number(inventory.materials) || 0);
+  state.shards = Math.max(0, Number(inventory.hero_shards) || 0);
+  state.relics = Math.max(0, Number(inventory.relics) || 0);
+
+  state.chests = {
+    common: Math.max(0, Number(inventory.common_chests) || 0),
+    rare: Math.max(0, Number(inventory.rare_chests) || 0),
+    epic: Math.max(0, Number(inventory.epic_chests) || 0),
+    legendary: Math.max(0, Number(inventory.legendary_chests) || 0)
+  };
+
+  const heroIndex = heroes.findIndex(hero => hero.name === profile.selected_hero);
+  if (heroIndex >= 0) selected = heroIndex;
+
+  save();
+  renderHeroes();
+  update();
+  updateMiner();
+};
 function addCrystals(amount){const quantity=Math.max(0,Math.floor(Number(amount)||0));state.miners.crystal=Math.max(0,Number(state.miners.crystal)||0)+quantity;state.crystals=state.miners.crystal;}
 function update(){
   $("level").textContent=state.level;$("xp").textContent=state.xp+" / 100";$("wins").textContent=state.wins;
@@ -716,7 +746,27 @@ signInBtn.addEventListener("click", async () => {
     }
 
     sessionStorage.setItem("savoPlayerSession", result.token);
-    authStatusEl.textContent = "Player authenticated. Your wallet is verified for this session.";
+
+    authStatusEl.textContent = "Login verified. Loading your server profile...";
+    const profileResponse = await fetch(AUTH_API + "/api/player/profile", {
+      method: "GET",
+      headers: {
+        "Accept": "application/json",
+        "Authorization": "Bearer " + result.token
+      },
+      cache: "no-store"
+    });
+    const playerData = await profileResponse.json();
+    if (!profileResponse.ok || !playerData.ok || !playerData.profile || !playerData.inventory) {
+      throw new Error(playerData.error || "Your player profile could not be loaded.");
+    }
+
+    if (typeof window.savoApplyPlayerProfile !== "function") {
+      throw new Error("The game profile connector is unavailable.");
+    }
+    window.savoApplyPlayerProfile(playerData.profile, playerData.inventory);
+
+    authStatusEl.textContent = "Player authenticated. Your profile and inventory were loaded from the server.";
     signInBtn.textContent = "Klever Wallet Authenticated";
   } catch (error) {
     authStatusEl.textContent = error?.message || "Sign-in failed. Please try again.";
