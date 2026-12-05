@@ -498,7 +498,118 @@ function sanitizeProgress(raw) {
   const stats = raw.miningStats || {};
   out.miningStats.actions = progressInt(stats.actions, big);
   out.miningStats.total = progressInt(stats.total, big);
+  out.marketOffers = [];
+  if (Array.isArray(raw.marketOffers)) {
+    for (const offer of raw.marketOffers.slice(0, 50)) {
+      if (!offer || !["stone", "copper", "iron", "crystal"].includes(offer.material)) continue;
+      const quantity = progressInt(offer.quantity, big);
+      const price = progressInt(offer.price, big);
+      if (quantity < 1 || price < 1) continue;
+      out.marketOffers.push({ id: String(offer.id || "").slice(0, 32), material: offer.material, quantity, price });
+    }
+  }
   return out;
+}
+
+const PICKAXE_MULT = [1, 2, 3, 5];
+const PICKAXE_UPGRADE_COST = {
+  2: { stone: 12, copper: 6, iron: 0 },
+  3: { stone: 20, copper: 12, iron: 8 },
+  4: { stone: 30, copper: 20, iron: 15 }
+};
+
+function offerTotals(progress) {
+  const totals = { stone: 0, copper: 0, iron: 0, crystal: 0 };
+  for (const offer of progress.marketOffers || []) totals[offer.material] += offer.quantity;
+  return totals;
+}
+
+// Ores can only be GAINED through /api/player/mine. Saving may spend or reserve them, never add.
+function enforceServerAuthority(next, prev) {
+  if (!prev) return next;
+  const prevTotals = offerTotals(prev);
+  const nextTotals = offerTotals(next);
+  const ores = ["stone", "copper", "iron"];
+  const limits = {};
+  for (const k of ores) limits[k] = prev.miners[k] + prevTotals[k];
+
+  let pickaxe = Math.max(next.miners.pickaxe, prev.miners.pickaxe);
+  if (pickaxe > prev.miners.pickaxe) {
+    const cost = PICKAXE_UPGRADE_COST[prev.miners.pickaxe + 1];
+    const affordable = cost && ores.every(k => next.miners[k] + nextTotals[k] <= limits[k] - cost[k]);
+    if (pickaxe === prev.miners.pickaxe + 1 && affordable) {
+      for (const k of ores) limits[k] -= cost[k];
+    } else {
+      pickaxe = prev.miners.pickaxe;
+    }
+  }
+  next.miners.pickaxe = pickaxe;
+  for (const k of ores) {
+    const excess = next.miners[k] + nextTotals[k] - limits[k];
+    if (excess > 0) next.miners[k] = Math.max(0, next.miners[k] - excess);
+  }
+  next.miningStats.actions = prev.miningStats.actions;
+  next.miningStats.total = prev.miningStats.total;
+  return next;
+}
+
+function randomFloat() {
+  const buffer = new Uint32Array(1);
+  crypto.getRandomValues(buffer);
+  return buffer[0] / 4294967296;
+}
+
+function rollMiningDrops(pickaxe) {
+  const mult = PICKAXE_MULT[Math.min(Math.max(pickaxe, 1), 4) - 1];
+  const stone = 1 + Math.floor(randomFloat() * 3) * mult;
+  const copper = randomFloat() < 0.72 ? Math.max(1, Math.floor(randomFloat() * 2) * mult) : 0;
+  const iron = pickaxe >= 2 && randomFloat() < 0.4 ? Math.max(1, mult) : 0;
+  const crystal = pickaxe >= 3 && randomFloat() < 0.22 ? 1 : 0;
+  return { stone, copper, iron, crystal };
+}
+
+async function handlePlayerMine(request, env) {
+  if (!env.PLAYER_SESSION_SECRET) {
+    return json(request, { ok: false, error: "Player sign-in is not enabled yet." }, 503);
+  }
+  const session = await verifyPlayerSession(request, env);
+  if (!session) return json(request, { ok: false, error: "A verified player session is required." }, 401);
+  const wallet = session.walletAddress;
+
+  const limit = await checkChatRateLimit(env.DB, request, "mine", 40);
+  if (!limit.allowed) return json(request, { ok: false, error: "Mining too fast. Wait a moment." }, 429);
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const row = await env.DB.prepare(
+      "SELECT progress_json, version FROM player_progress WHERE wallet_address = ?"
+    ).bind(wallet).first();
+    let progress = null;
+    try { progress = row ? sanitizeProgress(JSON.parse(row.progress_json)) : null; } catch {}
+    if (!progress) return json(request, { ok: false, error: "Sync your progress first." }, 409);
+
+    const drops = rollMiningDrops(progress.miners.pickaxe);
+    progress.miners.stone += drops.stone;
+    progress.miners.copper += drops.copper;
+    progress.miners.iron += drops.iron;
+    progress.miners.crystal += drops.crystal;
+    progress.crystals = progress.miners.crystal;
+    progress.miningStats.actions += 1;
+    progress.miningStats.total += drops.stone + drops.copper + drops.iron + drops.crystal;
+
+    const result = await env.DB.prepare(
+      "UPDATE player_progress SET progress_json = ?, version = version + 1, updated_at = CURRENT_TIMESTAMP WHERE wallet_address = ? AND version = ?"
+    ).bind(JSON.stringify(progress), wallet, row.version).run();
+    if (result && result.meta && result.meta.changes === 1) {
+      return json(request, {
+        ok: true,
+        drops,
+        version: row.version + 1,
+        miners: progress.miners,
+        miningStats: progress.miningStats
+      });
+    }
+  }
+  return json(request, { ok: false, error: "Version conflict. Try again." }, 409);
 }
 
 async function handlePlayerProgress(request, env) {
@@ -526,6 +637,12 @@ async function handlePlayerProgress(request, env) {
   try { body = JSON.parse(text); } catch { return json(request, { ok: false, error: "Invalid JSON body." }, 400); }
   const progress = sanitizeProgress(body && body.progress);
   if (!progress) return json(request, { ok: false, error: "Invalid progress data." }, 400);
+
+  if (row) {
+    let previous = null;
+    try { previous = sanitizeProgress(JSON.parse(row.progress_json)); } catch {}
+    enforceServerAuthority(progress, previous);
+  }
 
   const currentVersion = row ? row.version : 0;
   if (Number(body.baseVersion) !== currentVersion) {
@@ -693,6 +810,9 @@ export default {
 
       if (url.pathname === "/api/player/progress" && (request.method === "GET" || request.method === "PUT")) {
         return await handlePlayerProgress(request, env);
+      }
+      if (url.pathname === "/api/player/mine" && request.method === "POST") {
+        return await handlePlayerMine(request, env);
       }
 
       if (url.pathname === "/api/auth/challenge" && request.method === "POST") {
