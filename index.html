@@ -26,7 +26,11 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
     <div class="row"><div><h2 class="title">Klever Wallet</h2><div id="walletStatus" class="muted">Not connected · wallet balance unavailable</div></div><span class="tag">Wallet-only balances</span></div>
   <button id="connectWalletBtn" type="button">
   Connect Klever Wallet
-</button>  <div class="grid" style="margin-top:10px">
+</button>
+  <button id="signInWalletBtn" type="button" style="margin-top:8px" disabled>
+    Sign in with Klever Wallet
+  </button>
+  <div id="playerAuthStatus" class="notice" aria-live="polite">Connect your wallet, then sign a one-time login message to access your player account.</div>  <div class="grid" style="margin-top:10px">
       <div class="metric">💜 SAVO BALANCE<strong id="savoBalance">Not loaded</strong></div>
       <div class="metric">🟢 KLV BALANCE<strong id="klvBalance">Not loaded</strong></div>
     </div>
@@ -551,8 +555,12 @@ updateMiner();
 import { web } from "https://sdk.kleverscan.org/kleverchain-sdk-web-esm-1-0-x.js";
 
 const API_BASE = "https://api.mainnet.klever.org";
+const AUTH_API = "https://savo-legends-chat.elderdoni.workers.dev";
 const SAVO_ID = "SAVO-3EX7";
 const btn = document.getElementById("connectWalletBtn");
+const signInBtn = document.getElementById("signInWalletBtn");
+const authStatusEl = document.getElementById("playerAuthStatus");
+let connectedWalletAddress = null;
 const statusEl = document.getElementById("walletStatus");
 const klvEl = document.getElementById("klvBalance");
 const savoEl = document.getElementById("savoBalance");
@@ -635,6 +643,8 @@ btn.addEventListener("click", async () => {
       throw new Error("Klever Wallet did not return an account address.");
     }
 
+    connectedWalletAddress = address;
+    signInBtn.disabled = false;
     statusEl.textContent = "Wallet connected: " + address;
     btn.textContent = "Klever Wallet Connected";
 
@@ -650,11 +660,72 @@ btn.addEventListener("click", async () => {
     statusEl.textContent =
       error?.message || "Connection failed. Please try again.";
     setBalancesUnavailable("Not loaded");
+    connectedWalletAddress = null;
+    signInBtn.disabled = true;
     btn.textContent = "Connect Klever Wallet";
     console.error("SAVO LEGENDS wallet connection:", error);
   } finally {
     btn.disabled = false;
   }
 });
+  
+signInBtn.addEventListener("click", async () => {
+  if (!connectedWalletAddress) {
+    authStatusEl.textContent = "Connect Klever Wallet first.";
+    return;
+  }
+  const wallet = window.kleverWeb;
+  if (!wallet || typeof wallet.signMessage !== "function") {
+    authStatusEl.textContent = "Message signing is available in the Klever Wallet in-app browser. Open SAVO LEGENDS there and try again.";
+    return;
+  }
+
+  signInBtn.disabled = true;
+  signInBtn.textContent = "Waiting for signature...";
+  authStatusEl.textContent = "Requesting a one-time sign-in challenge...";
+  try {
+    const challengeResponse = await fetch(AUTH_API + "/api/auth/challenge", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify({ walletAddress: connectedWalletAddress })
+    });
+    const challenge = await challengeResponse.json();
+    if (!challengeResponse.ok || !challenge.ok || typeof challenge.message !== "string") {
+      throw new Error(challenge.error || "Could not create the sign-in challenge.");
+    }
+
+    const signMessage = wallet.signMessage.bind(wallet);
+    const signature = await signMessage(challenge.message);
+    if (typeof signature !== "string" || !signature) {
+      throw new Error("Klever Wallet did not return a message signature.");
+    }
+
+    authStatusEl.textContent = "Signature received. Verifying securely...";
+    const verifyResponse = await fetch(AUTH_API + "/api/auth/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify({
+        walletAddress: connectedWalletAddress,
+        nonce: challenge.nonce,
+        signature
+      })
+    });
+    const result = await verifyResponse.json();
+    if (!verifyResponse.ok || !result.ok || typeof result.token !== "string") {
+      throw new Error(result.error || "Wallet signature verification failed.");
+    }
+
+    sessionStorage.setItem("savoPlayerSession", result.token);
+    authStatusEl.textContent = "Player authenticated. Your wallet is verified for this session.";
+    signInBtn.textContent = "Klever Wallet Authenticated";
+  } catch (error) {
+    authStatusEl.textContent = error?.message || "Sign-in failed. Please try again.";
+    signInBtn.textContent = "Sign in with Klever Wallet";
+    console.error("SAVO LEGENDS wallet sign-in:", error);
+  } finally {
+    signInBtn.disabled = false;
+  }
+});
+
 </script>
 </body></html>
