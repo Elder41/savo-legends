@@ -70,6 +70,34 @@ async function ensureSchema(db) {
       used INTEGER NOT NULL DEFAULT 0
     )
   `).run();
+
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS players (
+      wallet_address TEXT PRIMARY KEY,
+      display_name TEXT,
+      selected_hero TEXT NOT NULL DEFAULT 'Zarion',
+      level INTEGER NOT NULL DEFAULT 1 CHECK (level >= 1),
+      xp INTEGER NOT NULL DEFAULT 0 CHECK (xp >= 0),
+      wins INTEGER NOT NULL DEFAULT 0 CHECK (wins >= 0),
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    )
+  `).run();
+
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS player_inventory (
+      wallet_address TEXT PRIMARY KEY,
+      crystals INTEGER NOT NULL DEFAULT 0 CHECK (crystals >= 0),
+      potions INTEGER NOT NULL DEFAULT 0 CHECK (potions >= 0),
+      materials INTEGER NOT NULL DEFAULT 0 CHECK (materials >= 0),
+      hero_shards INTEGER NOT NULL DEFAULT 0 CHECK (hero_shards >= 0),
+      relics INTEGER NOT NULL DEFAULT 0 CHECK (relics >= 0),
+      common_chests INTEGER NOT NULL DEFAULT 0 CHECK (common_chests >= 0),
+      rare_chests INTEGER NOT NULL DEFAULT 0 CHECK (rare_chests >= 0),
+      epic_chests INTEGER NOT NULL DEFAULT 0 CHECK (epic_chests >= 0),
+      legendary_chests INTEGER NOT NULL DEFAULT 0 CHECK (legendary_chests >= 0)
+    )
+  `).run();
 }
 
 async function hashClientIp(ip) {
@@ -156,6 +184,87 @@ async function verifyPlayerSession(request, env) {
 }
 
 
+
+// Keccak-256 with original Keccak padding (not NIST SHA3-256).
+const KECCAK_RC = [
+  0x0000000000000001n, 0x0000000000008082n, 0x800000000000808an, 0x8000000080008000n,
+  0x000000000000808bn, 0x0000000080000001n, 0x8000000080008081n, 0x8000000000008009n,
+  0x000000000000008an, 0x0000000000000088n, 0x0000000080008009n, 0x000000008000000an,
+  0x000000008000808bn, 0x800000000000008bn, 0x8000000000008089n, 0x8000000000008003n,
+  0x8000000000008002n, 0x8000000000000080n, 0x000000000000800an, 0x800000008000000an,
+  0x8000000080008081n, 0x8000000000008080n, 0x0000000080000001n, 0x8000000080008008n
+];
+const KECCAK_ROT = [
+  0, 1, 62, 28, 27, 36, 44, 6, 55, 20, 3, 10, 43, 25, 39,
+  41, 45, 15, 21, 8, 18, 2, 61, 56, 14
+];
+const MASK64 = (1n << 64n) - 1n;
+
+function rotl64(x, n) {
+  if (n === 0) return x;
+  const k = BigInt(n);
+  return ((x << k) | (x >> (64n - k))) & MASK64;
+}
+
+function keccakF1600(a) {
+  for (let round = 0; round < 24; round++) {
+    const c = new Array(5);
+    for (let x = 0; x < 5; x++) c[x] = a[x] ^ a[x + 5] ^ a[x + 10] ^ a[x + 15] ^ a[x + 20];
+    for (let x = 0; x < 5; x++) {
+      const d = c[(x + 4) % 5] ^ rotl64(c[(x + 1) % 5], 1);
+      for (let y = 0; y < 25; y += 5) a[y + x] ^= d;
+    }
+    const b = new Array(25);
+    for (let x = 0; x < 5; x++) {
+      for (let y = 0; y < 5; y++) {
+        b[y + 5 * ((2 * x + 3 * y) % 5)] = rotl64(a[x + 5 * y], KECCAK_ROT[x + 5 * y]);
+      }
+    }
+    for (let x = 0; x < 5; x++) {
+      for (let y = 0; y < 25; y += 5) {
+        a[y + x] = b[y + x] ^ ((~b[y + (x + 1) % 5] & MASK64) & b[y + (x + 2) % 5]);
+      }
+    }
+    a[0] ^= KECCAK_RC[round];
+  }
+}
+
+function keccak256(input) {
+  const rate = 136;
+  const padded = new Uint8Array(Math.ceil((input.length + 1) / rate) * rate);
+  padded.set(input);
+  padded[input.length] ^= 0x01;
+  padded[padded.length - 1] ^= 0x80;
+  const state = new Array(25).fill(0n);
+  for (let offset = 0; offset < padded.length; offset += rate) {
+    for (let i = 0; i < rate / 8; i++) {
+      let lane = 0n;
+      for (let j = 7; j >= 0; j--) lane = (lane << 8n) | BigInt(padded[offset + i * 8 + j]);
+      state[i] ^= lane;
+    }
+    keccakF1600(state);
+  }
+  const out = new Uint8Array(32);
+  for (let i = 0; i < 4; i++) {
+    let lane = state[i];
+    for (let j = 0; j < 8; j++) {
+      out[i * 8 + j] = Number(lane & 0xffn);
+      lane >>= 8n;
+    }
+  }
+  return out;
+}
+
+function kleverMessageDigest(messageBytes) {
+  const prefix = new TextEncoder().encode("\x17Klever Signed Message:\n");
+  const length = new TextEncoder().encode(String(messageBytes.length));
+  const data = new Uint8Array(prefix.length + length.length + messageBytes.length);
+  data.set(prefix, 0);
+  data.set(length, prefix.length);
+  data.set(messageBytes, prefix.length + length.length);
+  return keccak256(data);
+}
+
 const SESSION_TTL_SECONDS = 6 * 60 * 60;
 const AUTH_CHALLENGE_TTL_SECONDS = 5 * 60;
 const BECH32_CHARSET = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
@@ -211,7 +320,7 @@ function decodeKleverAddress(address) {
 function base64UrlEncode(bytes) {
   let s = "";
   for (const b of bytes) s += String.fromCharCode(b);
-  return btoa(s).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/, "");
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
 function decodeSignature(value) {
@@ -225,9 +334,7 @@ function decodeSignature(value) {
   }
   if (!/^[A-Za-z0-9+/_-]+=*$/.test(v)) return null;
   try {
-    const normalized = v.replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/, "");
-    const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
-    const bytes = Uint8Array.from(atob(padded), ch => ch.charCodeAt(0));
+    const bytes = decodeBase64Url(v.replace(/=+$/, ""));
     return bytes.length === 64 ? bytes : null;
   } catch {
     return null;
@@ -289,7 +396,7 @@ async function handleAuthChallenge(request, env) {
     "Nonce: " + nonce,
     "Expires: " + new Date(expiresAt * 1000).toISOString(),
     "Signing only proves you own this wallet. It does not move funds."
-  ].join("\\n");
+  ].join("\n");
   await env.DB.prepare("DELETE FROM savo_auth_nonces WHERE expires_at < ?").bind(now - 3600).run();
   await env.DB.prepare(
     "INSERT INTO savo_auth_nonces (nonce, wallet_address, message, expires_at, used) VALUES (?, ?, ?, ?, 0)"
@@ -307,6 +414,7 @@ async function handleAuthVerify(request, env) {
   }
   const parsed = await readSmallJson(request);
   if (parsed.error) return json(request, { ok: false, error: parsed.error }, parsed.status);
+
   const wallet = String(parsed.body.walletAddress || "").trim();
   const nonce = String(parsed.body.nonce || "").trim();
   const publicKey = decodeKleverAddress(wallet);
@@ -317,6 +425,7 @@ async function handleAuthVerify(request, env) {
   if (!signature) {
     return json(request, { ok: false, error: "Signature format not recognized." }, 400);
   }
+
   const row = await env.DB.prepare(
     "SELECT wallet_address, message, expires_at, used FROM savo_auth_nonces WHERE nonce = ?"
   ).bind(nonce).first();
@@ -324,23 +433,32 @@ async function handleAuthVerify(request, env) {
   if (!row || row.wallet_address !== wallet || Number(row.used) !== 0 || Number(row.expires_at) <= now) {
     return json(request, { ok: false, error: "Sign-in challenge is invalid, expired or already used." }, 401);
   }
-  const claimed = await env.DB.prepare(
-    "UPDATE savo_auth_nonces SET used = 1 WHERE nonce = ? AND used = 0"
-  ).bind(nonce).run();
-  if (!claimed.meta || claimed.meta.changes !== 1) {
-    return json(request, { ok: false, error: "Sign-in challenge is invalid, expired or already used." }, 401);
-  }
+
   let valid = false;
   try {
     const key = await crypto.subtle.importKey("raw", publicKey, { name: "Ed25519" }, false, ["verify"]);
-    valid = await crypto.subtle.verify({ name: "Ed25519" }, key, signature, new TextEncoder().encode(row.message));
+    const messageBytes = new TextEncoder().encode(row.message);
+    const candidates = [kleverMessageDigest(messageBytes), messageBytes];
+    for (const candidate of candidates) {
+      if (await crypto.subtle.verify({ name: "Ed25519" }, key, signature, candidate)) {
+        valid = true;
+        break;
+      }
+    }
   } catch (error) {
     console.error("SAVO LEGENDS signature check error:", error);
   }
   if (!valid) {
-    console.warn("SAVO LEGENDS wallet signature did not verify (signature bytes: " + signature.length + ")");
     return json(request, { ok: false, error: "Wallet signature could not be verified." }, 401);
   }
+
+  const claimed = await env.DB.prepare(
+    "UPDATE savo_auth_nonces SET used = 1 WHERE nonce = ? AND wallet_address = ? AND used = 0 AND expires_at > ?"
+  ).bind(nonce, wallet, now).run();
+  if (!claimed.meta || claimed.meta.changes !== 1) {
+    return json(request, { ok: false, error: "Sign-in challenge is invalid, expired or already used." }, 401);
+  }
+
   const token = await signPlayerSession(env, wallet);
   return json(request, { ok: true, token, expiresIn: SESSION_TTL_SECONDS });
 }
