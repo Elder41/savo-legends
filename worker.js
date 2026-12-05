@@ -498,6 +498,7 @@ function sanitizeProgress(raw) {
   const stats = raw.miningStats || {};
   out.miningStats.actions = progressInt(stats.actions, big);
   out.miningStats.total = progressInt(stats.total, big);
+  out.battleStartedAt = progressInt(raw.battleStartedAt, 10000000000000);
   out.marketOffers = [];
   if (Array.isArray(raw.marketOffers)) {
     for (const offer of raw.marketOffers.slice(0, 50)) {
@@ -524,8 +525,39 @@ function offerTotals(progress) {
   return totals;
 }
 
-// Ores can only be GAINED through /api/player/mine. Saving may spend or reserve them, never add.
+// Progress can only GROW through the server action endpoints (mine, chest, battle, hero, forge).
+// Saving may spend or reserve items, never add them.
 function enforceServerAuthority(next, prev) {
+  if (!prev) return next;
+  const prevTotals = offerTotals(prev);
+  const nextTotals = offerTotals(next);
+  for (const k of ["stone", "copper", "iron", "crystal"]) {
+    const excess = next.miners[k] + nextTotals[k] - (prev.miners[k] + prevTotals[k]);
+    if (excess > 0) next.miners[k] = Math.max(0, next.miners[k] - excess);
+  }
+  next.crystals = next.miners.crystal;
+  next.miners.pickaxe = prev.miners.pickaxe;
+
+  if (next.level > prev.level || (next.level === prev.level && next.xp > prev.xp)) {
+    next.level = prev.level;
+    next.xp = prev.xp;
+  }
+  for (const k of ["wins", "potions", "materials", "shards", "relics"]) {
+    next[k] = Math.min(next[k], prev[k]);
+  }
+  for (const k of ["common", "rare", "epic", "legendary"]) {
+    next.chests[k] = Math.min(next.chests[k], prev.chests[k]);
+  }
+  for (const name of PROGRESS_HEROES) {
+    next.heroLevels[name] = Math.min(next.heroLevels[name], prev.heroLevels[name]);
+  }
+  next.miningStats.actions = prev.miningStats.actions;
+  next.miningStats.total = prev.miningStats.total;
+  next.battleStartedAt = prev.battleStartedAt;
+  return next;
+}
+
+function randomFloat() {
   if (!prev) return next;
   const prevTotals = offerTotals(prev);
   const nextTotals = offerTotals(next);
@@ -607,6 +639,123 @@ async function handlePlayerMine(request, env) {
         miners: progress.miners,
         miningStats: progress.miningStats
       });
+    }
+  }
+  return json(request, { ok: false, error: "Version conflict. Try again." }, 409);
+}
+
+const CHEST_TABLE = {
+  common: [["crystals", 4, 8, 1], ["materials", 1, 2, 1], ["potions", 1, 1, 0.4]],
+  rare: [["crystals", 10, 18, 1], ["materials", 2, 4, 1], ["potions", 1, 2, 1], ["shards", 1, 1, 0.55]],
+  epic: [["crystals", 20, 35, 1], ["materials", 4, 7, 1], ["potions", 2, 3, 1], ["shards", 1, 2, 1], ["relics", 1, 1, 0.35]],
+  legendary: [["crystals", 40, 60, 1], ["materials", 8, 12, 1], ["potions", 3, 5, 1], ["shards", 3, 5, 1], ["relics", 1, 1, 1]]
+};
+const MIN_BATTLE_MS = 10000;
+const MAX_BATTLE_AGE_MS = 30 * 60 * 1000;
+
+function randomIntBetween(min, max) {
+  return Math.floor(randomFloat() * (max - min + 1)) + min;
+}
+
+function addCrystalsTo(progress, amount) {
+  progress.miners.crystal += amount;
+  progress.crystals = progress.miners.crystal;
+}
+
+function heroTrainingCostFor(level) {
+  const next = level + 1;
+  return { stone: 20 * next, copper: 10 * next, iron: next >= 3 ? 5 * (next - 2) : 0, crystal: next >= 5 ? next - 4 : 0 };
+}
+
+const ACTIONS = {
+  "chest/open": (progress, body) => {
+    const type = body && body.type;
+    if (!Object.prototype.hasOwnProperty.call(CHEST_TABLE, type)) return { error: "Unknown chest.", status: 400 };
+    if (progress.chests[type] <= 0) return { error: "You do not have this chest.", status: 409 };
+    progress.chests[type] -= 1;
+    const drops = {};
+    for (const [key, min, max, chance] of CHEST_TABLE[type]) {
+      if (chance < 1 && randomFloat() >= chance) continue;
+      const amount = randomIntBetween(min, max);
+      drops[key] = amount;
+      if (key === "crystals") addCrystalsTo(progress, amount);
+      else progress[key] += amount;
+    }
+    return { result: { type, drops } };
+  },
+  "battle/start": (progress, body, now) => {
+    const age = now - progress.battleStartedAt;
+    if (!progress.battleStartedAt || age < 0 || age > MAX_BATTLE_AGE_MS) progress.battleStartedAt = now;
+    return { result: {} };
+  },
+  "battle/win": (progress, body, now) => {
+    const age = now - progress.battleStartedAt;
+    if (!progress.battleStartedAt) return { error: "No battle in progress.", status: 409 };
+    if (age < MIN_BATTLE_MS) return { error: "That battle was too short to count.", status: 409 };
+    progress.battleStartedAt = 0;
+    progress.wins += 1;
+    progress.xp += 30;
+    while (progress.xp >= 100) { progress.xp -= 100; progress.level += 1; }
+    addCrystalsTo(progress, 5);
+    progress.chests.common += 1;
+    return { result: { xp: 30, crystals: 5, commonChests: 1 } };
+  },
+  "hero/upgrade": (progress, body) => {
+    const hero = body && body.hero;
+    if (!PROGRESS_HEROES.includes(hero)) return { error: "Unknown hero.", status: 400 };
+    const level = progress.heroLevels[hero];
+    if (level >= 10) return { error: "Maximum hero level reached.", status: 409 };
+    const cost = heroTrainingCostFor(level);
+    if (!Object.keys(cost).every(k => progress.miners[k] >= cost[k])) return { error: "Not enough materials.", status: 409 };
+    for (const k of Object.keys(cost)) progress.miners[k] -= cost[k];
+    progress.crystals = progress.miners.crystal;
+    progress.heroLevels[hero] = level + 1;
+    return { result: { hero, level: level + 1 } };
+  },
+  "forge/upgrade": (progress) => {
+    const target = progress.miners.pickaxe + 1;
+    if (target > 4) return { error: "Your pickaxe is already at maximum level.", status: 409 };
+    const cost = { ...PICKAXE_UPGRADE_COST[target], crystal: target === 4 ? 8 : 0 };
+    if (!Object.keys(cost).every(k => progress.miners[k] >= cost[k])) return { error: "Not enough materials.", status: 409 };
+    for (const k of Object.keys(cost)) progress.miners[k] -= cost[k];
+    progress.crystals = progress.miners.crystal;
+    progress.miners.pickaxe = target;
+    return { result: { pickaxe: target } };
+  }
+};
+
+async function handlePlayerAction(request, env, action) {
+  if (!env.PLAYER_SESSION_SECRET) {
+    return json(request, { ok: false, error: "Player sign-in is not enabled yet." }, 503);
+  }
+  const session = await verifyPlayerSession(request, env);
+  if (!session) return json(request, { ok: false, error: "A verified player session is required." }, 401);
+  const wallet = session.walletAddress;
+
+  const limit = await checkChatRateLimit(env.DB, request, "action", 60);
+  if (!limit.allowed) return json(request, { ok: false, error: "Too many actions. Wait a moment." }, 429);
+
+  let body = {};
+  const text = await request.text();
+  if (text.length > 1024) return json(request, { ok: false, error: "Request too large." }, 413);
+  if (text) { try { body = JSON.parse(text); } catch { return json(request, { ok: false, error: "Invalid JSON body." }, 400); } }
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const row = await env.DB.prepare(
+      "SELECT progress_json, version FROM player_progress WHERE wallet_address = ?"
+    ).bind(wallet).first();
+    let progress = null;
+    try { progress = row ? sanitizeProgress(JSON.parse(row.progress_json)) : null; } catch {}
+    if (!progress) return json(request, { ok: false, error: "Sync your progress first." }, 409);
+
+    const outcome = ACTIONS[action](progress, body, Date.now());
+    if (outcome.error) return json(request, { ok: false, error: outcome.error }, outcome.status || 400);
+
+    const result = await env.DB.prepare(
+      "UPDATE player_progress SET progress_json = ?, version = version + 1, updated_at = CURRENT_TIMESTAMP WHERE wallet_address = ? AND version = ?"
+    ).bind(JSON.stringify(progress), wallet, row.version).run();
+    if (result && result.meta && result.meta.changes === 1) {
+      return json(request, { ok: true, result: outcome.result, version: row.version + 1, progress });
     }
   }
   return json(request, { ok: false, error: "Version conflict. Try again." }, 409);
@@ -813,6 +962,10 @@ export default {
       }
       if (url.pathname === "/api/player/mine" && request.method === "POST") {
         return await handlePlayerMine(request, env);
+      }
+      if (url.pathname.startsWith("/api/player/") && request.method === "POST") {
+        const action = url.pathname.slice("/api/player/".length);
+        if (Object.prototype.hasOwnProperty.call(ACTIONS, action)) return await handlePlayerAction(request, env, action);
       }
 
       if (url.pathname === "/api/auth/challenge" && request.method === "POST") {
