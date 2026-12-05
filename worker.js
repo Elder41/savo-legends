@@ -472,15 +472,15 @@ async function handlePlayerProfile(request, env) {
 
   const wallet = session.walletAddress;
   await env.DB.prepare(
-    "INSERT INTO players (wallet_address) VALUES (?) ON CONFLICT(wallet_address) DO NOTHING"
-  ).bind(wallet).run();
+    "INSERT INTO players (wallet_address, username) VALUES (?, ?) ON CONFLICT(wallet_address) DO NOTHING"
+  ).bind(wallet, "Player-" + wallet.slice(-6).toUpperCase()).run();
   await env.DB.prepare(
     "INSERT INTO player_inventory (wallet_address) VALUES (?) ON CONFLICT(wallet_address) DO NOTHING"
   ).bind(wallet).run();
 
   if (request.method === "GET") {
     const profile = await env.DB.prepare(
-      "SELECT display_name, selected_hero, level, xp, wins, created_at, updated_at FROM players WHERE wallet_address = ?"
+      "SELECT username AS display_name, 'Zarion' AS selected_hero, level, experience AS xp, 0 AS wins, created_at, created_at AS updated_at FROM players WHERE wallet_address = ?"
     ).bind(wallet).first();
     const inventory = await env.DB.prepare(
       "SELECT crystals, potions, materials, hero_shards, relics, common_chests, rare_chests, epic_chests, legendary_chests FROM player_inventory WHERE wallet_address = ?"
@@ -506,7 +506,7 @@ async function handlePlayerProfile(request, env) {
         return json(request, { ok: false, error: "Player name must be 2–24 characters." }, 400);
       }
       await env.DB.prepare(
-        "UPDATE players SET display_name = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE wallet_address = ?"
+        "UPDATE players SET username = ? WHERE wallet_address = ?"
       ).bind(displayName, wallet).run();
     }
 
@@ -514,13 +514,14 @@ async function handlePlayerProfile(request, env) {
       if (!ALLOWED_HEROES.has(body.selectedHero)) {
         return json(request, { ok: false, error: "Unknown hero." }, 400);
       }
-      await env.DB.prepare(
-        "UPDATE players SET selected_hero = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE wallet_address = ?"
-      ).bind(body.selectedHero, wallet).run();
+      return json(request, {
+        ok: false,
+        error: "Hero selection cannot be saved with the current production database schema."
+      }, 409);
     }
 
     const profile = await env.DB.prepare(
-      "SELECT display_name, selected_hero, level, xp, wins, created_at, updated_at FROM players WHERE wallet_address = ?"
+      "SELECT username AS display_name, 'Zarion' AS selected_hero, level, experience AS xp, 0 AS wins, created_at, created_at AS updated_at FROM players WHERE wallet_address = ?"
     ).bind(wallet).first();
     return json(request, { ok: true, profile });
   }
