@@ -229,6 +229,38 @@ function save(){try{localStorage.setItem("savoLegendsV2",JSON.stringify(state))}
 window.savoApplyPlayerProfile = function(profile, inventory) {
   if (!profile || !inventory) throw new Error("Player profile data is incomplete.");
 
+  const localProgress =
+    Number(state.level) > 1 ||
+    Number(state.xp) > 0 ||
+    Number(state.wins) > 0 ||
+    ["potions", "materials", "shards", "relics"].some(key => Number(state[key]) > 0) ||
+    ["stone", "copper", "iron", "crystal"].some(key => Number(state.miners[key]) > 0) ||
+    Number(state.miners.pickaxe) > 1 ||
+    Number(state.miningStats?.actions) > 0 ||
+    Number(state.miningStats?.total) > 0 ||
+    Object.values(state.heroLevels || {}).some(level => Number(level) > 1) ||
+    Number(state.chests.common) !== 1 ||
+    ["rare", "epic", "legendary"].some(key => Number(state.chests[key]) > 0) ||
+    (state.marketOffers || []).length > 0;
+
+  const serverProgress =
+    Number(profile.level) > 1 ||
+    Number(profile.xp) > 0 ||
+    Number(profile.wins) > 0 ||
+    Boolean(profile.display_name) ||
+    (profile.selected_hero && profile.selected_hero !== "Zarion") ||
+    ["crystals", "potions", "materials", "hero_shards", "relics",
+      "common_chests", "rare_chests", "epic_chests", "legendary_chests"]
+      .some(key => Number(inventory[key]) > 0);
+
+  // Never silently overwrite existing browser progress during the first D1 connection.
+  if (localProgress && serverProgress) {
+    return { loaded: false, conflict: true };
+  }
+  if (localProgress && !serverProgress) {
+    return { loaded: false, preservedLocal: true };
+  }
+
   state.level = Math.max(1, Number(profile.level) || 1);
   state.xp = Math.max(0, Number(profile.xp) || 0);
   state.wins = Math.max(0, Number(profile.wins) || 0);
@@ -254,6 +286,7 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
   renderHeroes();
   update();
   updateMiner();
+  return { loaded: true };
 };
 function addCrystals(amount){const quantity=Math.max(0,Math.floor(Number(amount)||0));state.miners.crystal=Math.max(0,Number(state.miners.crystal)||0)+quantity;state.crystals=state.miners.crystal;}
 function update(){
@@ -764,9 +797,15 @@ signInBtn.addEventListener("click", async () => {
     if (typeof window.savoApplyPlayerProfile !== "function") {
       throw new Error("The game profile connector is unavailable.");
     }
-    window.savoApplyPlayerProfile(playerData.profile, playerData.inventory);
+    const profileLoad = window.savoApplyPlayerProfile(playerData.profile, playerData.inventory);
 
-    authStatusEl.textContent = "Player authenticated. Your profile and inventory were loaded from the server.";
+    if (profileLoad?.conflict) {
+      authStatusEl.textContent = "Wallet authenticated. Both server and browser progress exist; browser progress was preserved to prevent data loss.";
+    } else if (profileLoad?.preservedLocal) {
+      authStatusEl.textContent = "Wallet authenticated. Your existing browser progress was preserved; the new server profile is ready for migration.";
+    } else {
+      authStatusEl.textContent = "Player authenticated. Your profile and inventory were loaded from the server.";
+    }
     signInBtn.textContent = "Klever Wallet Authenticated";
   } catch (error) {
     authStatusEl.textContent = error?.message || "Sign-in failed. Please try again.";
