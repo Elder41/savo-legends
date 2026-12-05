@@ -558,34 +558,6 @@ function enforceServerAuthority(next, prev) {
 }
 
 function randomFloat() {
-  if (!prev) return next;
-  const prevTotals = offerTotals(prev);
-  const nextTotals = offerTotals(next);
-  const ores = ["stone", "copper", "iron"];
-  const limits = {};
-  for (const k of ores) limits[k] = prev.miners[k] + prevTotals[k];
-
-  let pickaxe = Math.max(next.miners.pickaxe, prev.miners.pickaxe);
-  if (pickaxe > prev.miners.pickaxe) {
-    const cost = PICKAXE_UPGRADE_COST[prev.miners.pickaxe + 1];
-    const affordable = cost && ores.every(k => next.miners[k] + nextTotals[k] <= limits[k] - cost[k]);
-    if (pickaxe === prev.miners.pickaxe + 1 && affordable) {
-      for (const k of ores) limits[k] -= cost[k];
-    } else {
-      pickaxe = prev.miners.pickaxe;
-    }
-  }
-  next.miners.pickaxe = pickaxe;
-  for (const k of ores) {
-    const excess = next.miners[k] + nextTotals[k] - limits[k];
-    if (excess > 0) next.miners[k] = Math.max(0, next.miners[k] - excess);
-  }
-  next.miningStats.actions = prev.miningStats.actions;
-  next.miningStats.total = prev.miningStats.total;
-  return next;
-}
-
-function randomFloat() {
   const buffer = new Uint32Array(1);
   crypto.getRandomValues(buffer);
   return buffer[0] / 4294967296;
