@@ -371,12 +371,19 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
   // Accept a version from the server only if it is not older than what this page already has.
   // On success, syncVersion and localStorage both hold the accepted version. Returns false for
   // a stale version, so the caller must not apply the progress that came with it.
+  // Strict: the Worker sends versions as JSON numbers. Strings, booleans, null, decimals,
+  // negative or unsafe numbers are rejected instead of being converted (Number(null) would be 0).
+  function isValidVersion(version) {
+    return typeof version === "number" && Number.isSafeInteger(version) && version >= 0;
+  }
+  function isProgressObject(progress) {
+    return !!progress && typeof progress === "object" && !Array.isArray(progress);
+  }
   function acceptVersion(version) {
-    const v = Number(version);
-    if (!Number.isInteger(v) || v < 0 || v < acceptedVersion) return false;
-    acceptedVersion = v;
-    syncVersion = v;
-    try { localStorage.setItem(versionKey(), String(v)); } catch (e) {}
+    if (!wallet || !isValidVersion(version) || version < acceptedVersion) return false;
+    acceptedVersion = version;
+    syncVersion = version;
+    try { localStorage.setItem(versionKey(), String(version)); } catch (e) {}
     return true;
   }
   function showSyncStatus(text) {
@@ -418,7 +425,7 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     const mySession = sessionId;
     const fresh = await request("GET");
     if (mySession !== sessionId) return;
-    if (fresh.status === 200 && fresh.data.ok && fresh.data.progress) {
+    if (fresh.status === 200 && fresh.data.ok && isProgressObject(fresh.data.progress)) {
       // An older answer than what this page already accepted must not replace newer progress.
       if (!acceptVersion(fresh.data.version)) return;
       if (JSON.stringify(snapshot()) !== JSON.stringify(snapshotOf(fresh.data.progress))) applyServer(fresh.data.progress);
@@ -434,7 +441,7 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
   // but only if it is current or newer than what this page accepted; the local copy is kept
   // in Local backups by applyServer().
   async function adoptServerAfterConflict(body, mySession) {
-    const hasBody = body && body.progress && typeof body.progress === "object" && Number.isInteger(Number(body.version));
+    const hasBody = !!body && isProgressObject(body.progress) && isValidVersion(body.version);
     if (!hasBody) {
       // Older Worker without progress in the 409 body: read it.
       const fresh = await request("GET");
@@ -525,7 +532,7 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     if (!response.ok || !data.ok) return { error: data.error || "Action failed. Please try again." };
     // The action is saved on the server; only update the screen if this answer is not older
     // than progress the page already has.
-    if (acceptVersion(data.version)) applyServer(data.progress, true);
+    if (isProgressObject(data.progress) && acceptVersion(data.version)) applyServer(data.progress, true);
     return { data };
   }
 
@@ -598,7 +605,7 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
       if (mySession !== sessionId) { log.textContent = "You switched wallets. Please mine again."; return; }
       if (response.status === 429) { log.textContent = "Mining too fast. Wait a moment."; return; }
       if (!response.ok || !data.ok) { log.textContent = data.error || "Mining failed. Please try again."; return; }
-      if (acceptVersion(data.version)) {
+      if (isProgressObject(data.miners) && acceptVersion(data.version)) {
         state.miners = { ...state.miners, ...data.miners };
         if (typeof minerState !== "undefined") minerState = state.miners;
         state.miningStats = { ...(state.miningStats || {}), ...data.miningStats };
