@@ -308,13 +308,16 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
   let token = null, wallet = null, syncVersion = null, timer = null, busy = false;
   // Increases every time the signed-in wallet changes, so late answers for an old wallet are ignored.
   let sessionId = 0;
+  // Highest progress version this page has accepted for the current wallet session.
+  // Versions only grow on the server, so anything older is a delayed or out-of-order answer.
+  let acceptedVersion = 0;
   // True while guest progress is being linked: other uploads and server actions wait.
   let claiming = false;
 
   function stopSync() {
     if (claiming) throw new Error("Guest progress is being linked. Please wait a moment.");
     clearTimeout(timer);
-    token = null; wallet = null; syncVersion = null; busy = false;
+    token = null; wallet = null; syncVersion = null; busy = false; acceptedVersion = 0;
     // A battle registered by the previous wallet must not count for the next one.
     battleRegistered = false;
     sessionId++;
@@ -365,6 +368,22 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
   }
   function versionKey() { return "savoProgressVersion:" + wallet; }
 
+  // Accept a version from the server only if it is not older than what this page already has.
+  // On success, syncVersion and localStorage both hold the accepted version. Returns false for
+  // a stale version, so the caller must not apply the progress that came with it.
+  function acceptVersion(version) {
+    const v = Number(version);
+    if (!Number.isInteger(v) || v < 0 || v < acceptedVersion) return false;
+    acceptedVersion = v;
+    syncVersion = v;
+    try { localStorage.setItem(versionKey(), String(v)); } catch (e) {}
+    return true;
+  }
+  function showSyncStatus(text) {
+    const el = document.getElementById("playerAuthStatus");
+    if (el) el.textContent = text;
+  }
+
   function applyServer(p, skipBackup) {
     if (!skipBackup && wallet) { try { localStorage.setItem("savoLegendsV2_preSyncBackup_" + wallet, JSON.stringify({ createdAt: new Date().toISOString(), raw: JSON.stringify(state) })); } catch (e) {} }
     if (!skipBackup && typeof window.savoRenderBackups === "function") window.savoRenderBackups();
@@ -400,15 +419,39 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     const fresh = await request("GET");
     if (mySession !== sessionId) return;
     if (fresh.status === 200 && fresh.data.ok && fresh.data.progress) {
-      syncVersion = Number(fresh.data.version) || syncVersion;
+      // An older answer than what this page already accepted must not replace newer progress.
+      if (!acceptVersion(fresh.data.version)) return;
       if (JSON.stringify(snapshot()) !== JSON.stringify(snapshotOf(fresh.data.progress))) applyServer(fresh.data.progress);
-      try { localStorage.setItem(versionKey(), String(syncVersion)); } catch (e) {}
     }
   }
   async function uploadAndReconcile(force) {
     if (!(await upload(force))) return "upload-failed";
     try { await reconcile(); } catch (e) { console.warn("Progress reconcile failed", e); }
     return "uploaded";
+  }
+
+  // The server rejected an upload because it has other progress. Load the server's progress,
+  // but only if it is current or newer than what this page accepted; the local copy is kept
+  // in Local backups by applyServer().
+  async function adoptServerAfterConflict(body, mySession) {
+    const hasBody = body && body.progress && typeof body.progress === "object" && Number.isInteger(Number(body.version));
+    if (!hasBody) {
+      // Older Worker without progress in the 409 body: read it.
+      const fresh = await request("GET");
+      if (mySession !== sessionId) return;
+      if (fresh.status !== 200 || !fresh.data.ok || !fresh.data.progress) {
+        syncVersion = null;
+        showSyncStatus("Progress sync paused: the server has newer progress. Sign in again.");
+        return;
+      }
+      body = { progress: fresh.data.progress, version: fresh.data.version };
+    }
+    if (!acceptVersion(body.version)) {
+      console.warn("Ignored an older server answer (version " + body.version + ", page has " + acceptedVersion + ").");
+      return;
+    }
+    applyServer(body.progress);
+    showSyncStatus("Your progress was updated from the server. Changes made here were kept in Local backups.");
   }
 
   async function upload(force) {
@@ -421,11 +464,18 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
       const result = await request("PUT", { baseVersion: syncVersion, progress: snapshot() });
       if (mySession !== sessionId) return false;
       if (result.status === 200 && result.data.ok) {
-        syncVersion = result.data.version;
-        try { localStorage.setItem(versionKey(), String(syncVersion)); } catch (e) {}
+        acceptVersion(result.data.version);
         return true;
       }
-      if (result.status === 409) { syncVersion = null; console.warn("Progress sync paused: server has newer progress. Sign in again."); }
+      if (result.status === 409) {
+        if (force) {
+          // Guest link: keep its own failure and rollback behavior unchanged.
+          syncVersion = null;
+          console.warn("Progress sync paused: server has newer progress. Sign in again.");
+          return false;
+        }
+        await adoptServerAfterConflict(result.data, mySession);
+      }
       return false;
     } catch (e) {
       console.warn("Progress sync failed", e);
@@ -473,9 +523,9 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     if (mySession !== sessionId) return { error: "You switched wallets. Please try again." };
     if (response.status === 429) return { error: "Too many actions. Wait a moment." };
     if (!response.ok || !data.ok) return { error: data.error || "Action failed. Please try again." };
-    syncVersion = data.version;
-    try { localStorage.setItem(versionKey(), String(syncVersion)); } catch (e) {}
-    applyServer(data.progress, true);
+    // The action is saved on the server; only update the screen if this answer is not older
+    // than progress the page already has.
+    if (acceptVersion(data.version)) applyServer(data.progress, true);
     return { data };
   }
 
@@ -548,13 +598,13 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
       if (mySession !== sessionId) { log.textContent = "You switched wallets. Please mine again."; return; }
       if (response.status === 429) { log.textContent = "Mining too fast. Wait a moment."; return; }
       if (!response.ok || !data.ok) { log.textContent = data.error || "Mining failed. Please try again."; return; }
-      state.miners = { ...state.miners, ...data.miners };
-      if (typeof minerState !== "undefined") minerState = state.miners;
-      state.miningStats = { ...(state.miningStats || {}), ...data.miningStats };
-      state.crystals = state.miners.crystal;
-      syncVersion = data.version;
-      try { localStorage.setItem(versionKey(), String(syncVersion)); } catch (e) {}
-      originalSave();
+      if (acceptVersion(data.version)) {
+        state.miners = { ...state.miners, ...data.miners };
+        if (typeof minerState !== "undefined") minerState = state.miners;
+        state.miningStats = { ...(state.miningStats || {}), ...data.miningStats };
+        state.crystals = state.miners.crystal;
+        originalSave();
+      }
       const d = data.drops;
       log.textContent = "You mined: +" + d.stone + " stone, +" + d.copper + " copper, +" + d.iron + " iron, +" + d.crystal + " crystals.";
       update(); updateMiner();
@@ -588,6 +638,7 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     const serverProgress = result.data.progress;
 
     syncVersion = serverVersion;
+    acceptedVersion = serverVersion;
 
     // Only this wallet's own local progress is ever uploaded. Guest progress and
     // other wallets' progress live under different keys and are never sent here.
