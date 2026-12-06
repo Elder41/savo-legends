@@ -206,6 +206,49 @@ with sync_playwright() as p:
     pg.evaluate("state.potions = 0; save()"); pg.wait_for_timeout(3500)
     ok("server progress with malformed miningStats: rest applied, local stats kept", pg.evaluate("state.level") == 6 and pg.evaluate("state.miningStats") == {"actions": 2, "total": 20})
     pg.close()
+
+    # 8. Mining/action answers with an invalid or stale version
+    for name, bad in [("string", "6"), ("null", None), ("decimal", 6.5), ("negative", -6), ("missing", "__missing__")]:
+        pg = fresh_page()
+        signed_in(pg, 5, P(level=4, stone=100, miningStats={"actions": 2, "total": 20}))
+        ans = mine_answer(6, stats={"actions": 3, "total": 30}, miners={"stone": 999, "copper": 0, "iron": 0, "crystal": 0, "pickaxe": 1})
+        if bad == "__missing__": del ans[3]["version"]
+        else: ans[3]["version"] = bad
+        q(ans, ("GET", "progress", 200, {"ok": True, "progress": P(level=4, stone=110, miningStats={"actions": 3, "total": 30}), "version": 6}))
+        pg.evaluate("savoServerMine()"); pg.wait_for_timeout(500)
+        ok(f"mining answer with {name} version: not applied; progress re-read from server",
+           pg.evaluate("state.miners.stone") == 110 and pg.evaluate(vkey) == "6" and ("GET", "progress", None) in seen
+           and pg.evaluate(f"JSON.parse(localStorage.getItem('savoLegendsV2:wallet:{A}')).miners.stone") == 110)
+        pg.close()
+    pg = fresh_page()
+    signed_in(pg, 5, P(level=4, stone=100))
+    q(mine_answer(4, stats={"actions": 9, "total": 99}, miners={"stone": 1, "copper": 0, "iron": 0, "crystal": 0, "pickaxe": 1}))
+    n = len(seen); pg.evaluate("savoServerMine()"); pg.wait_for_timeout(400)
+    ok("mining answer with stale valid version (v4 < v5): ignored, no extra request, nothing overwritten",
+       pg.evaluate("state.miners.stone") == 100 and pg.evaluate(vkey) == "5" and len(seen) == n + 1)
+    pg.close()
+    pg = fresh_page()
+    signed_in(pg, 5, P(level=4, wins=10))
+    q(("POST", "hero/upgrade", 200, {"ok": True, "version": "6", "result": {}, "progress": P(level=1, wins=0)}),
+      ("GET", "progress", 200, {"ok": True, "progress": P(level=4, wins=10, heroLevels={"Zarion": 2, "Aquaria": 1, "Terrak": 1, "Zephir": 1, "Solarius": 1, "Noctaris": 1}), "version": 6}))
+    pg.evaluate("savoServer.upgradeHero('Zarion')"); pg.wait_for_timeout(500)
+    ok("action answer with invalid version: not applied; progress re-read from server",
+       pg.evaluate("state.level") == 4 and pg.evaluate("state.heroLevels.Zarion") == 2 and pg.evaluate(vkey) == "6")
+    pg.close()
+
+    # 9. Recovery after malformed miningStats in server progress
+    pg = fresh_page()
+    signed_in(pg, 5, P(level=4, stone=100, miningStats={"actions": 2, "total": 20}))
+    q(("PUT", "progress", 409, {"ok": False, "version": 7, "progress": P(level=6, stone=100, miningStats={"actions": "x", "total": -1})}))
+    pg.evaluate("state.potions = 0; save()"); pg.wait_for_timeout(3500)
+    ok("malformed server miningStats: local stats stay valid", pg.evaluate("state.miningStats") == {"actions": 2, "total": 20} and pg.evaluate(vkey) == "7")
+    q(mine_answer(8, stats={"actions": 5, "total": 55}, miners={"stone": 110, "copper": 0, "iron": 0, "crystal": 0, "pickaxe": 1}))
+    pg.evaluate("savoServerMine()"); pg.wait_for_timeout(400)
+    ok("malformed server miningStats: next valid server answer recovers the stats", pg.evaluate("state.miningStats") == {"actions": 5, "total": 55} and pg.evaluate(vkey) == "8")
+    q(("PUT", "progress", 200, {"ok": True, "version": 9}))
+    pg.evaluate("state.relics = 0; save()"); pg.wait_for_timeout(3500)
+    ok("malformed server miningStats: sync keeps working (upload with baseVersion 8)", ("PUT", "progress", 8) in seen and pg.evaluate(vkey) == "9")
+    pg.close()
     b.close()
 print(f"{sum(results)}/{len(results)} passed")
 sys.exit(0 if all(results) else 1)
