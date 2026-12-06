@@ -538,18 +538,20 @@ function enforceServerAuthority(next, prev) {
   next.crystals = next.miners.crystal;
   next.miners.pickaxe = prev.miners.pickaxe;
 
-  if (next.level > prev.level || (next.level === prev.level && next.xp > prev.xp)) {
-    next.level = prev.level;
-    next.xp = prev.xp;
-  }
-  for (const k of ["wins", "potions", "materials", "shards", "relics"]) {
+  // Level, XP, wins and hero levels only change through server actions, never through a
+  // progress upload: an upload can neither raise them (no free progression) nor lower them
+  // (a stale or faulty client cannot erase a player's progression).
+  next.level = prev.level;
+  next.xp = prev.xp;
+  next.wins = prev.wins;
+  for (const k of ["potions", "materials", "shards", "relics"]) {
     next[k] = Math.min(next[k], prev[k]);
   }
   for (const k of ["common", "rare", "epic", "legendary"]) {
     next.chests[k] = Math.min(next.chests[k], prev.chests[k]);
   }
   for (const name of PROGRESS_HEROES) {
-    next.heroLevels[name] = Math.min(next.heroLevels[name], prev.heroLevels[name]);
+    next.heroLevels[name] = prev.heroLevels[name];
   }
   next.miningStats.actions = prev.miningStats.actions;
   next.miningStats.total = prev.miningStats.total;
@@ -802,22 +804,25 @@ async function handlePlayerProgress(request, env) {
   }
 
   const payload = JSON.stringify(progress);
-  if (!row) {
-    await env.DB.prepare(
-      "INSERT INTO player_progress (wallet_address, progress_json, version) VALUES (?, ?, 1) ON CONFLICT(wallet_address) DO NOTHING"
-    ).bind(wallet, payload).run();
-  } else {
-    await env.DB.prepare(
-      "UPDATE player_progress SET progress_json = ?, version = version + 1, updated_at = CURRENT_TIMESTAMP WHERE wallet_address = ? AND version = ?"
-    ).bind(payload, wallet, currentVersion).run();
+  // Success is decided by the write itself: exactly one row must change. Re-reading the version
+  // afterwards is not enough, because a concurrent request can write the same version number
+  // (for example two first uploads: the second INSERT changes nothing but would still see version 1).
+  const result = row
+    ? await env.DB.prepare(
+        "UPDATE player_progress SET progress_json = ?, version = version + 1, updated_at = CURRENT_TIMESTAMP WHERE wallet_address = ? AND version = ?"
+      ).bind(payload, wallet, currentVersion).run()
+    : await env.DB.prepare(
+        "INSERT INTO player_progress (wallet_address, progress_json, version) VALUES (?, ?, 1) ON CONFLICT(wallet_address) DO NOTHING"
+      ).bind(wallet, payload).run();
+  if (!result || !result.meta || result.meta.changes !== 1) {
+    const current = await env.DB.prepare(
+      "SELECT progress_json, version FROM player_progress WHERE wallet_address = ?"
+    ).bind(wallet).first();
+    let serverProgress = null;
+    try { serverProgress = current ? JSON.parse(current.progress_json) : null; } catch {}
+    return json(request, { ok: false, error: "Version conflict.", version: current ? current.version : 0, progress: serverProgress }, 409);
   }
-  const saved = await env.DB.prepare(
-    "SELECT version FROM player_progress WHERE wallet_address = ?"
-  ).bind(wallet).first();
-  if (!saved || saved.version !== currentVersion + 1) {
-    return json(request, { ok: false, error: "Version conflict.", version: saved ? saved.version : 0 }, 409);
-  }
-  return json(request, { ok: true, version: saved.version });
+  return json(request, { ok: true, version: currentVersion + 1 });
 }
 
 async function handlePlayerProfile(request, env) {
