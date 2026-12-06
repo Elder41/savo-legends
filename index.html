@@ -542,7 +542,14 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     if (!response.ok || !data.ok) return { error: data.error || "Action failed. Please try again." };
     // The action is saved on the server; only update the screen if this answer is not older
     // than progress the page already has.
-    if (isProgressObject(data.progress) && acceptVersion(data.version)) applyServer(data.progress, true);
+    if (!isValidVersion(data.version) || !isProgressObject(data.progress)) {
+      // The action is saved on the server but its answer cannot be used: read the real progress.
+      console.warn("Ignored a malformed action answer; reloading progress from the server.");
+      try { await reconcile(); } catch (e) { console.warn("Progress reconcile failed", e); }
+      return { data };
+    }
+    // A valid but older version is ignored on purpose: the page already holds a newer, cumulative state.
+    if (acceptVersion(data.version)) applyServer(data.progress, true);
     return { data };
   }
 
@@ -617,13 +624,15 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
       if (!response.ok || !data.ok) { log.textContent = data.error || "Mining failed. Please try again."; return; }
       // A malformed answer is never merged into local progress. The mining is already saved on
       // the server, so read the real progress from there instead.
-      if (!isValidMiners(data.miners) || !isValidMiningStats(data.miningStats) || !isValidDrops(data.drops)) {
+      if (!isValidVersion(data.version) || !isValidMiners(data.miners) || !isValidMiningStats(data.miningStats) || !isValidDrops(data.drops)) {
         console.warn("Ignored a malformed mining answer.");
         log.textContent = "Mining result could not be read. Loading your progress from the server...";
         try { await reconcile(); } catch (e) { console.warn("Progress reconcile failed", e); }
         update(); updateMiner();
         return;
       }
+      // A valid but older version is ignored on purpose: the page already holds a newer server
+      // state, and server versions are cumulative, so that state already includes this mining.
       if (acceptVersion(data.version)) {
         const m = data.miners;
         state.miners = { ...state.miners, stone: m.stone, copper: m.copper, iron: m.iron, crystal: m.crystal, pickaxe: m.pickaxe };
