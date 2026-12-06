@@ -1121,6 +1121,18 @@ btn.addEventListener("click", async () => {
     statusEl.textContent =
       error?.message || "Connection failed. Please try again.";
     setBalancesUnavailable("Not loaded");
+    // A failed connection also ends any signed-in session, so the page never keeps
+    // syncing a wallet that is no longer shown as connected.
+    if (typeof window.savoActiveWallet === "function" && window.savoActiveWallet()) {
+      try {
+        window.savoEndWalletSession();
+        authenticatedWallet = null;
+        signInBtn.textContent = "Sign in with Klever Wallet";
+        authStatusEl.textContent = "Signed out because the wallet connection failed. Connect and sign in again.";
+      } catch (endError) {
+        console.warn("SAVO LEGENDS could not end the session yet:", endError);
+      }
+    }
     connectedWalletAddress = null;
     signInBtn.disabled = true;
     btn.textContent = "Connect Klever Wallet";
