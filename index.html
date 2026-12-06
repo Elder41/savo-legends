@@ -315,6 +315,8 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     if (claiming) throw new Error("Guest progress is being linked. Please wait a moment.");
     clearTimeout(timer);
     token = null; wallet = null; syncVersion = null; busy = false;
+    // A battle registered by the previous wallet must not count for the next one.
+    battleRegistered = false;
     sessionId++;
   }
   function useStoredState(key) {
@@ -1213,14 +1215,9 @@ signInBtn.addEventListener("click", async () => {
     const profileLoad = window.savoApplyPlayerProfile(playerData.profile, playerData.inventory);
 
     authenticatedWallet = signingWallet;
-    // The older server profile is not applied when this browser already has progress for the wallet.
-    const profileNotes = {
-      conflict: " This browser already had progress for this wallet, so the older server profile was not applied.",
-      preservedLocal: " Your browser progress for this wallet was kept."
-    };
-    const profileNote = profileLoad && profileLoad.conflict ? profileNotes.conflict
-      : profileLoad && profileLoad.preservedLocal ? profileNotes.preservedLocal : "";
-    authStatusEl.textContent = "Wallet authenticated." + profileNote;
+    // True when this browser already had progress for the wallet and the older server profile was not applied.
+    const keptBrowserProgress = !!(profileLoad && (profileLoad.conflict || profileLoad.preservedLocal));
+    authStatusEl.textContent = "Wallet authenticated.";
     signInBtn.textContent = "Klever Wallet Authenticated";
     try {
       const syncResult = await window.savoSyncProgress(result.token, signingWallet);
@@ -1233,6 +1230,16 @@ signInBtn.addEventListener("click", async () => {
         cancelled: " You switched wallets before progress loaded. Sign in again."
       };
       authStatusEl.textContent += syncNotes[syncResult] || "";
+      // Say what really happened to this browser's earlier progress after the server sync.
+      if (keptBrowserProgress) {
+        if (syncResult === "loaded") {
+          authStatusEl.textContent += " This browser's earlier copy was replaced by your server progress and kept in Local backups.";
+        } else if (syncResult === "uploaded") {
+          authStatusEl.textContent += " The older server profile was not applied; this browser's progress was used.";
+        } else if (syncResult === "upload-failed") {
+          authStatusEl.textContent += " This browser's progress is kept here until it can be saved.";
+        }
+      }
     } catch (syncError) {
       console.warn("SAVO LEGENDS progress sync:", syncError);
       authStatusEl.textContent += " Progress sync is unavailable right now.";
