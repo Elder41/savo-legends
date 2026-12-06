@@ -24,7 +24,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(); pg=b.new_page(); pg.route("**/*",handle)
     errs=[]; pg.on("pageerror",lambda e: errs.append(str(e)))
     pg.add_init_script("localStorage.clear();window.__addr='%s';window.kleverWeb={signMessage:async m=>'sig'};const __f=window.fetch;window.fetch=async(u,o)=>{if(window.__slowPut&&o&&o.method==='PUT')await new Promise(r=>setTimeout(r,600));return __f(u,o)};"%cur["addr"])
-    pg.goto("file://"+__import__("os").path.abspath(REPO)+"/index.html"); pg.wait_for_timeout(600)
+    pg.goto("file://"+REPO+"/index.html"); pg.wait_for_timeout(600)
     ev=pg.evaluate; ok=lambda n,c: print(("PASS " if c else "FAIL ")+n)
     st=lambda: ev("document.getElementById('playerAuthStatus').textContent")
     dis=lambda: ev("document.getElementById('signInWalletBtn').disabled")

@@ -1,0 +1,106 @@
+# 409 handling and version ordering (PR #18). Simulated Worker; no real Worker, D1 or wallet.
+import json, sys, os
+from playwright.sync_api import sync_playwright
+REPO = os.path.abspath(sys.argv[1])
+A = "klvAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+script = {"queue": []}   # scripted responses: list of (method, path_suffix, status, body)
+seen = []                # (method, path, baseVersion)
+def P(level=1, wins=0, stone=0, **kw):
+    d = {"level": level, "xp": 0, "wins": wins, "crystals": 0, "potions": 0, "materials": 0, "shards": 0, "relics": 0,
+         "chests": {"common": 0, "rare": 0, "epic": 0, "legendary": 0},
+         "heroLevels": {"Zarion": 1, "Aquaria": 1, "Terrak": 1, "Zephir": 1, "Solarius": 1, "Noctaris": 1},
+         "miners": {"stone": stone, "copper": 0, "iron": 0, "crystal": 0, "pickaxe": 1},
+         "miningStats": {"actions": 0, "total": 0}, "battleStartedAt": 0, "marketOffers": []}
+    d.update(kw); return d
+def handle(route, req):
+    u = req.url
+    if "workers.dev/api/player/" in u:
+        path = u.split("/api/player/")[1]
+        base = None
+        if req.method == "PUT": base = json.loads(req.post_data).get("baseVersion")
+        seen.append((req.method, path, base))
+        for i, (m, suffix, status, body) in enumerate(script["queue"]):
+            if m == req.method and path == suffix:
+                script["queue"].pop(i)
+                return route.fulfill(status=status, content_type="application/json", body=json.dumps(body))
+        return route.fulfill(status=500, content_type="application/json", body=json.dumps({"ok": False, "error": "unscripted " + req.method + " " + path}))
+    return route.continue_() if u.startswith("file://") else route.abort()
+def q(*items): script["queue"].extend(items)
+results = []
+def ok(name, cond):
+    results.append(cond); print(("PASS " if cond else "FAIL ") + name)
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    def fresh_page():
+        seen.clear(); script["queue"].clear()
+        pg = b.new_page(); pg.route("**/*", handle)
+        pg.on("dialog", lambda d: d.accept())
+        pg.add_init_script("localStorage.clear(); localStorage.setItem('savoLegendsV2', JSON.stringify({level:3,wins:4}))")
+        pg.goto("file://" + REPO + "/index.html"); pg.wait_for_timeout(300)
+        return pg
+    def signed_in(pg, version, progress):
+        q(("GET", "progress", 200, {"ok": True, "progress": progress, "version": version}))
+        return pg.evaluate(f"savoSyncProgress('{A}','{A}')")
+    vkey = f"localStorage.getItem('savoProgressVersion:{A}')"
+
+    # 1. 409 with body (newer) -> adopt server progress and version, next upload uses it
+    pg = fresh_page()
+    signed_in(pg, 5, P(level=4, wins=10, stone=100))
+    q(("PUT", "progress", 409, {"ok": False, "error": "Version conflict.", "version": 7, "progress": P(level=6, wins=12, stone=300)}))
+    pg.evaluate("state.miners.stone = 50; save()"); pg.wait_for_timeout(3500)
+    ok("409+body: server progress adopted", pg.evaluate("state.level") == 6 and pg.evaluate("state.miners.stone") == 300)
+    ok("409+body: version 7 accepted and stored", pg.evaluate(vkey) == "7")
+    ok("409+body: local copy kept in Local backups", pg.evaluate(f"!!localStorage.getItem('savoLegendsV2_preSyncBackup_{A}')"))
+    ok("409+body: player is told", "updated from the server" in pg.evaluate("document.getElementById('playerAuthStatus').textContent"))
+    q(("PUT", "progress", 200, {"ok": True, "version": 8}))
+    pg.evaluate("state.potions = 0; state.marketOffers=[]; save()"); pg.wait_for_timeout(3500)
+    ok("409+body: next upload uses baseVersion 7 and succeeds", ("PUT", "progress", 7) in seen and pg.evaluate(vkey) == "8")
+    pg.close()
+
+    # 2. 409 without body -> reconcile with GET
+    pg = fresh_page()
+    signed_in(pg, 5, P(level=4))
+    q(("PUT", "progress", 409, {"ok": False, "error": "Version conflict.", "version": 6}),
+      ("GET", "progress", 200, {"ok": True, "progress": P(level=5, wins=3), "version": 6}))
+    pg.evaluate("state.miners.stone = 50; save()"); pg.wait_for_timeout(3500)
+    ok("409 without body: page reads the server and adopts version 6", pg.evaluate("state.level") == 5 and pg.evaluate(vkey) == "6")
+    pg.close()
+
+    # 3. 409 during guest link (force) -> existing rollback kept
+    pg = fresh_page()
+    signed_in(pg, 0, None)
+    q(("GET", "progress", 200, {"ok": True, "progress": None, "version": 0}),
+      ("PUT", "progress", 409, {"ok": False, "error": "Version conflict.", "version": 1, "progress": P(level=9)}),
+      ("GET", "progress", 200, {"ok": True, "progress": P(level=9), "version": 1}))
+    msg = pg.evaluate("savoClaimGuestProgress()")
+    ok("guest link 409: reports nothing linked", "Nothing was linked" in msg)
+    ok("guest link 409: wallet's own state restored (not guest, not server)", pg.evaluate("state.level") == 1 and pg.evaluate("state.wins") == 0)
+    ok("guest link 409: link mark kept because the server has progress", pg.evaluate("localStorage.getItem('savoLegendsV2_guestClaimedBy')") == A)
+    ok("guest link 409: sync paused as before (asks to sign in again)", "Sign in again" in msg)
+    n = len(seen); pg.evaluate("state.potions = 0; save()"); pg.wait_for_timeout(3500)
+    ok("guest link 409: no further uploads while paused", not any(m == "PUT" for m, _, _ in seen[n:]))
+    pg.close()
+
+    # 4. Out-of-order / delayed answers never move the version backwards or replace newer progress
+    pg = fresh_page()
+    signed_in(pg, 5, P(level=4, wins=10, stone=100))
+    q(("POST", "battle/start", 200, {"ok": True, "version": 3, "progress": P(level=1, wins=0, stone=0)}))
+    pg.evaluate("savoServer.battleStart()"); pg.wait_for_timeout(300)
+    ok("old action answer (v3 < v5): progress not replaced", pg.evaluate("state.level") == 4 and pg.evaluate("state.wins") == 10)
+    ok("old action answer: stored version stays 5", pg.evaluate(vkey) == "5")
+    q(("POST", "mine", 200, {"ok": True, "version": 4, "miners": {"stone": 1, "copper": 0, "iron": 0, "crystal": 0, "pickaxe": 1}, "miningStats": {"actions": 1, "total": 1}, "drops": {"stone": 1, "copper": 0, "iron": 0, "crystal": 0}}))
+    pg.evaluate("savoServerMine()"); pg.wait_for_timeout(300)
+    ok("old mining answer (v4 < v5): miners not replaced", pg.evaluate("state.miners.stone") == 100)
+    q(("PUT", "progress", 409, {"ok": False, "error": "Version conflict.", "version": 2, "progress": P(level=1)}))
+    pg.evaluate("state.potions = 0; save()"); pg.wait_for_timeout(3500)
+    ok("old 409 body (v2 < v5): ignored, progress kept", pg.evaluate("state.level") == 4 and pg.evaluate(vkey) == "5")
+    q(("PUT", "progress", 200, {"ok": True, "version": 6}))
+    pg.evaluate("state.relics = 0; save()"); pg.wait_for_timeout(3500)
+    ok("sync not paused after an ignored old answer: upload uses baseVersion 5", ("PUT", "progress", 5) in seen and pg.evaluate(vkey) == "6")
+    q(("POST", "hero/upgrade", 200, {"ok": True, "version": 7, "result": {"hero": "Zarion", "level": 2}, "progress": P(level=4, wins=10, stone=100, heroLevels={"Zarion": 2, "Aquaria": 1, "Terrak": 1, "Zephir": 1, "Solarius": 1, "Noctaris": 1})}))
+    pg.evaluate("savoServer.upgradeHero('Zarion')"); pg.wait_for_timeout(300)
+    ok("newer action answer (v7) accepted and applied", pg.evaluate(vkey) == "7" and pg.evaluate("state.heroLevels.Zarion") == 2)
+    pg.close()
+    b.close()
+print(f"{sum(results)}/{len(results)} passed")
+sys.exit(0 if all(results) else 1)

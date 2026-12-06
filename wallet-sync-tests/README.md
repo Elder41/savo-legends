@@ -18,6 +18,7 @@ python wallet-sync-tests/02_sync_and_wallet_switch.py   ../savo-pr18
 python wallet-sync-tests/03_guest_link.py               ../savo-pr18
 python wallet-sync-tests/04_guest_link_failures_and_lock.py ../savo-pr18
 python wallet-sync-tests/05_connect_and_sign_in_flow.py ../savo-pr18
+python wallet-sync-tests/06_conflict_and_version_order.py ../savo-pr18
 ```
 
 El argumento es la **ruta absoluta o relativa** a la carpeta que contiene `index.html`.
@@ -31,6 +32,7 @@ son las consultas de saldo bloqueadas a propósito y no son fallos.
 | 02 | Invitado no se sube; A y B separadas; datos locales viejos no rebajan el servidor; minería tardía de A no toca B; sin subida al cerrar sesión |
 | 03 | Vinculación de invitado: requiere sesión, rechazada si D1 ya tiene progreso, una sola vez |
 | 04 | Error 500, respuesta perdida, bloqueo de cambio de wallet y minería durante la vinculación |
+| 06 | 409 con y sin cuerpo, 409 durante la vinculación (rollback sin cambios), respuestas viejas o fuera de orden que no retroceden la versión |
 | 05 | Conectar/firmar con Klever simulado, botón, conflicto de perfil, batalla, Connect fallido, cambio de wallet durante la vinculación |
 
 ## Límites
