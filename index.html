@@ -1098,11 +1098,12 @@ btn.addEventListener("click", async () => {
     const activeWallet = typeof window.savoActiveWallet === "function" ? window.savoActiveWallet() : null;
     if (activeWallet && activeWallet !== address) {
       window.savoEndWalletSession();
+      authenticatedWallet = null;
       signInBtn.textContent = "Sign in with Klever Wallet";
       authStatusEl.textContent = "Wallet changed. Sign in again to load this wallet's progress.";
     }
     connectedWalletAddress = address;
-    signInBtn.disabled = false;
+    signInBtn.disabled = authenticatedWallet === address;
     statusEl.textContent = "Wallet connected: " + address;
     btn.textContent = "Klever Wallet Connected";
 
@@ -1127,7 +1128,14 @@ btn.addEventListener("click", async () => {
   }
 });
   
+// Wallet that completed sign-in in this page. The sign-in button stays disabled for it.
+let authenticatedWallet = null;
+
 signInBtn.addEventListener("click", async () => {
+  if (authenticatedWallet && authenticatedWallet === connectedWalletAddress) {
+    authStatusEl.textContent = "This wallet is already signed in.";
+    return;
+  }
   if (!connectedWalletAddress) {
     authStatusEl.textContent = "Connect Klever Wallet first.";
     return;
@@ -1204,7 +1212,15 @@ signInBtn.addEventListener("click", async () => {
     }
     const profileLoad = window.savoApplyPlayerProfile(playerData.profile, playerData.inventory);
 
-    authStatusEl.textContent = "Wallet authenticated.";
+    authenticatedWallet = signingWallet;
+    // The older server profile is not applied when this browser already has progress for the wallet.
+    const profileNotes = {
+      conflict: " This browser already had progress for this wallet, so the older server profile was not applied.",
+      preservedLocal: " Your browser progress for this wallet was kept."
+    };
+    const profileNote = profileLoad && profileLoad.conflict ? profileNotes.conflict
+      : profileLoad && profileLoad.preservedLocal ? profileNotes.preservedLocal : "";
+    authStatusEl.textContent = "Wallet authenticated." + profileNote;
     signInBtn.textContent = "Klever Wallet Authenticated";
     try {
       const syncResult = await window.savoSyncProgress(result.token, signingWallet);
@@ -1226,7 +1242,8 @@ signInBtn.addEventListener("click", async () => {
     signInBtn.textContent = "Sign in with Klever Wallet";
     console.error("SAVO LEGENDS wallet sign-in:", error);
   } finally {
-    signInBtn.disabled = false;
+    // Stay disabled while this wallet is signed in; allow a new try after a failure or for another wallet.
+    signInBtn.disabled = !connectedWalletAddress || authenticatedWallet === connectedWalletAddress;
   }
 });
 
