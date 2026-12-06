@@ -308,8 +308,11 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
   let token = null, wallet = null, syncVersion = null, timer = null, busy = false;
   // Increases every time the signed-in wallet changes, so late answers for an old wallet are ignored.
   let sessionId = 0;
+  // True while guest progress is being linked: other uploads and server actions wait.
+  let claiming = false;
 
   function stopSync() {
+    if (claiming) throw new Error("Guest progress is being linked. Please wait a moment.");
     clearTimeout(timer);
     token = null; wallet = null; syncVersion = null; busy = false;
     sessionId++;
@@ -399,14 +402,15 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
       try { localStorage.setItem(versionKey(), String(syncVersion)); } catch (e) {}
     }
   }
-  async function uploadAndReconcile() {
-    if (!(await upload())) return "upload-failed";
+  async function uploadAndReconcile(force) {
+    if (!(await upload(force))) return "upload-failed";
     try { await reconcile(); } catch (e) { console.warn("Progress reconcile failed", e); }
     return "uploaded";
   }
 
-  async function upload() {
+  async function upload(force) {
     if (!token || syncVersion === null || !wallet) return false;
+    if (claiming && !force) { clearTimeout(timer); timer = setTimeout(upload, 1000); return false; }
     if (busy) { clearTimeout(timer); timer = setTimeout(upload, 1000); return false; }
     busy = true;
     const mySession = sessionId;
@@ -443,6 +447,7 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     if (!token || syncVersion === null) {
       return { error: "Sign in with Klever Wallet to do this. Rewards are now calculated by the server." };
     }
+    if (claiming) return { error: "Guest progress is being linked. Please wait a moment." };
     const mySession = sessionId;
     for (let waited = 0; busy && waited < 3000; waited += 100) await sleep(100);
     // Never send an action started by one wallet with another wallet's session.
@@ -519,6 +524,7 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
       return;
     }
     if (mining) return;
+    if (claiming) { log.textContent = "Guest progress is being linked. Please wait a moment."; return; }
     mining = true;
     const mySession = sessionId;
     try {
@@ -603,37 +609,59 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
   // so nothing saved on the server can be overwritten or lowered.
   function shortWallet(w) { return w.slice(0, 8) + "…" + w.slice(-4); }
   window.savoClaimGuestProgress = async function () {
+    if (claiming) return "Guest progress is already being linked.";
     if (!token || syncVersion === null || !wallet) return "Sign in with Klever Wallet first.";
     let raw = null, claimedBy = null;
     try { raw = localStorage.getItem(GUEST_STORAGE_KEY); claimedBy = localStorage.getItem("savoLegendsV2_guestClaimedBy"); } catch (e) {}
     if (claimedBy) return "This guest progress was already linked to wallet " + shortWallet(claimedBy) + ".";
     const guest = loadStoredState(GUEST_STORAGE_KEY);
     if (!raw || JSON.stringify(snapshotOf(guest)) === initialJson) return "There is no guest progress in this browser.";
-    const mySession = sessionId, target = wallet;
-    const fresh = await request("GET");
-    if (mySession !== sessionId) return "You switched wallets. Nothing was changed.";
-    if (fresh.status !== 200 || !fresh.data.ok) return "Could not check the server. Nothing was changed.";
-    if (fresh.data.progress) return "This wallet already has saved progress, so nothing was changed. You can still download the guest progress from Local backups.";
-    if (!confirm("Link guest progress to wallet " + shortWallet(target) + "?\n\nThis can be done only once in this browser. The server may limit very high values on a first save.")) return "Cancelled. Nothing was changed.";
-    if (mySession !== sessionId) return "You switched wallets. Nothing was changed.";
+    if (!confirm("Link guest progress to wallet " + shortWallet(wallet) + "?\n\nThis can be done only once in this browser, and only if this wallet has no saved progress yet. The server limits values on a first save.")) return "Cancelled. Nothing was changed.";
+    if (!token || syncVersion === null || !wallet) return "Sign in with Klever Wallet first.";
+
+    // From here on, the whole operation is locked: no wallet switch, upload or server action can run.
+    claiming = true;
+    const target = wallet;
     const previous = state;
-    try { localStorage.setItem("savoLegendsV2_beforeClaim_" + target, JSON.stringify({ createdAt: new Date().toISOString(), raw: JSON.stringify(previous) })); } catch (e) {}
-    state = guest;
-    if (typeof minerState !== "undefined") minerState = state.miners;
-    syncVersion = Number(fresh.data.version) || 0;
-    const result = await uploadAndReconcile();
-    if (mySession !== sessionId) return "You switched wallets. Please check your progress.";
-    if (result === "uploaded") {
-      try { localStorage.setItem("savoLegendsV2_guestClaimedBy", target); } catch (e) {}
+    clearTimeout(timer);
+    try {
+      for (let waited = 0; busy && waited < 5000; waited += 100) await sleep(100);
+      if (busy) return "The game is still saving. Nothing was changed. Try again in a moment.";
+      const fresh = await request("GET");
+      if (fresh.status !== 200 || !fresh.data.ok) return "Could not check the server. Nothing was changed.";
+      if (fresh.data.progress) return "This wallet already has saved progress, so nothing was changed. You can still download the guest progress from Local backups.";
+      try {
+        localStorage.setItem("savoLegendsV2_beforeClaim_" + target, JSON.stringify({ createdAt: new Date().toISOString(), raw: JSON.stringify(previous) }));
+        // Marked before the upload, so this guest progress can never be sent to a second wallet,
+        // even if the answer is lost. It stays downloadable from Local backups.
+        localStorage.setItem("savoLegendsV2_guestClaimedBy", target);
+      } catch (e) {
+        return "Browser storage is unavailable. Nothing was changed.";
+      }
+      state = guest;
+      if (typeof minerState !== "undefined") minerState = state.miners;
+      syncVersion = Number(fresh.data.version) || 0;
+      const result = await uploadAndReconcile(true);
+      if (result === "uploaded") {
+        originalSave();
+        renderHeroes(); update(); updateMiner();
+        return "Guest progress linked to wallet " + shortWallet(target) + ".";
+      }
+      // Not saved: put the wallet's own progress back and allow another try.
+      state = previous;
+      if (typeof minerState !== "undefined") minerState = state.miners;
       originalSave();
       renderHeroes(); update(); updateMiner();
-      return "Guest progress linked to wallet " + shortWallet(target) + ".";
+      // Allow another try only if the server confirms nothing was saved for this wallet.
+      try {
+        const check = await request("GET");
+        if (check.status === 200 && check.data.ok && !check.data.progress) localStorage.removeItem("savoLegendsV2_guestClaimedBy");
+      } catch (e) {}
+      if (syncVersion === null) return "The server already had newer progress for this wallet. Nothing was linked. Sign in again.";
+      return "Guest progress could not be saved. Nothing was linked.";
+    } finally {
+      claiming = false;
     }
-    state = previous;
-    if (typeof minerState !== "undefined") minerState = state.miners;
-    originalSave();
-    renderHeroes(); update(); updateMiner();
-    return "Guest progress could not be saved. Nothing was changed.";
   };
   const claimBtn = document.getElementById("claimGuestBtn");
   if (claimBtn) claimBtn.addEventListener("click", async function () {
