@@ -379,6 +379,15 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
   function isProgressObject(progress) {
     return !!progress && typeof progress === "object" && !Array.isArray(progress);
   }
+  // Shape checks for mining answers: counts must be non-negative safe integer JSON numbers.
+  function isCount(value) { return typeof value === "number" && Number.isSafeInteger(value) && value >= 0; }
+  const MINED = ["stone", "copper", "iron", "crystal"];
+  function isValidMiners(m) {
+    return isProgressObject(m) && MINED.every(k => isCount(m[k])) &&
+      Number.isSafeInteger(m.pickaxe) && m.pickaxe >= 1 && m.pickaxe <= 4;
+  }
+  function isValidMiningStats(s) { return isProgressObject(s) && isCount(s.actions) && isCount(s.total); }
+  function isValidDrops(d) { return isProgressObject(d) && MINED.every(k => isCount(d[k])); }
   function acceptVersion(version) {
     if (!wallet || !isValidVersion(version) || version < acceptedVersion) return false;
     acceptedVersion = version;
@@ -401,7 +410,8 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     state.miners = { ...state.miners, ...(p.miners || {}) };
     if (typeof minerState !== "undefined") minerState = state.miners;
     state.heroLevels = { ...state.heroLevels, ...(p.heroLevels || {}) };
-    state.miningStats = { ...(state.miningStats || {}), ...(p.miningStats || {}) };
+    // Only well-formed mining stats replace the local ones; anything else keeps them as they are.
+    if (isValidMiningStats(p.miningStats)) state.miningStats = { actions: p.miningStats.actions, total: p.miningStats.total };
     if (Array.isArray(p.marketOffers)) state.marketOffers = p.marketOffers;
     state.crystals = state.miners.crystal;
     originalSave();
@@ -605,10 +615,20 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
       if (mySession !== sessionId) { log.textContent = "You switched wallets. Please mine again."; return; }
       if (response.status === 429) { log.textContent = "Mining too fast. Wait a moment."; return; }
       if (!response.ok || !data.ok) { log.textContent = data.error || "Mining failed. Please try again."; return; }
-      if (isProgressObject(data.miners) && acceptVersion(data.version)) {
-        state.miners = { ...state.miners, ...data.miners };
+      // A malformed answer is never merged into local progress. The mining is already saved on
+      // the server, so read the real progress from there instead.
+      if (!isValidMiners(data.miners) || !isValidMiningStats(data.miningStats) || !isValidDrops(data.drops)) {
+        console.warn("Ignored a malformed mining answer.");
+        log.textContent = "Mining result could not be read. Loading your progress from the server...";
+        try { await reconcile(); } catch (e) { console.warn("Progress reconcile failed", e); }
+        update(); updateMiner();
+        return;
+      }
+      if (acceptVersion(data.version)) {
+        const m = data.miners;
+        state.miners = { ...state.miners, stone: m.stone, copper: m.copper, iron: m.iron, crystal: m.crystal, pickaxe: m.pickaxe };
         if (typeof minerState !== "undefined") minerState = state.miners;
-        state.miningStats = { ...(state.miningStats || {}), ...data.miningStats };
+        state.miningStats = { actions: data.miningStats.actions, total: data.miningStats.total };
         state.crystals = state.miners.crystal;
         originalSave();
       }
