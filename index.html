@@ -644,7 +644,8 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
       const result = await uploadAndReconcile(true);
       if (result === "uploaded") {
         originalSave();
-        renderHeroes(); update(); updateMiner();
+        // The server already saved it: a display problem must not be reported as a failed link.
+        try { renderHeroes(); update(); updateMiner(); } catch (e) { console.warn("Could not refresh the screen", e); }
         return "Guest progress linked to wallet " + shortWallet(target) + ".";
       }
       // Not saved: put the wallet's own progress back and allow another try.
