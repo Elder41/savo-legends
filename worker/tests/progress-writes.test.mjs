@@ -12,16 +12,38 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import path from "node:path";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const WORKER_PATH = process.env.WORKER_PATH || path.join(here, "..", "..", "worker.js");
-const worker = (await import(pathToFileURL(path.resolve(WORKER_PATH)).href)).default;
+const WORKER_PATH = path.resolve(process.env.WORKER_PATH || path.join(here, "..", "..", "worker.js"));
+
+// Print exactly which worker.js is under test, so a run against the wrong version is obvious.
+function describeWorker(file) {
+  const sha256 = createHash("sha256").update(readFileSync(file)).digest("hex").slice(0, 16);
+  let commit = "not in a git repository";
+  try {
+    const dir = path.dirname(file);
+    const head = execFileSync("git", ["-C", dir, "rev-parse", "--short", "HEAD"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    const dirty = execFileSync("git", ["-C", dir, "status", "--porcelain", "--", path.basename(file)], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    commit = head + (dirty ? " (worker.js has uncommitted changes)" : "");
+  } catch {}
+  return `worker under test: ${file}\ncommit: ${commit}\nsha256: ${sha256}`;
+}
+console.log(describeWorker(WORKER_PATH));
+
+const worker = (await import(pathToFileURL(WORKER_PATH).href)).default;
 
 const SECRET = "test-secret-not-used-in-production";
 const WALLET = "klv1testwalletaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
 // ---- D1 stand-in on SQLite, with the production schema recorded on 2026-12-06 ----
-function makeDb({ faults = [] } = {}) {
+// barrier: { match, count } holds the result of each matching read until `count` of them have
+// executed. Nothing is changed or skipped: every query runs against the database exactly as the
+// Worker sent it. It only fixes the order to "all requests have read, then they write", which is
+// the race that can happen on Cloudflare, so the test no longer depends on scheduler timing.
+function makeDb({ faults = [], barrier = null } = {}) {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec(`
     CREATE TABLE player_progress (
@@ -42,13 +64,28 @@ function makeDb({ faults = [] } = {}) {
   // Yield between every database call so concurrent requests really interleave,
   // as they can on Cloudflare.
   const tick = () => new Promise(resolve => setImmediate(resolve));
+  let arrived = 0, release;
+  const allArrived = new Promise(resolve => { release = resolve; });
+  async function atBarrier(sql) {
+    if (!barrier || !barrier.match.test(sql) || arrived >= barrier.count) return;
+    arrived++;
+    if (arrived === barrier.count) { db.barrierReached = true; release(); }
+    // Safety valve: never hang the test run if the second request never reads.
+    await Promise.race([allArrived, new Promise(resolve => setTimeout(resolve, 2000))]);
+  }
   const db = {
     writes: [],
+    barrierReached: false,
     prepare(sql) {
       let params = [];
       const stmt = {
         bind(...args) { params = args; return stmt; },
-        async first() { await tick(); return sqlite.prepare(sql).get(...params) ?? null; },
+        async first() {
+          await tick();
+          const result = sqlite.prepare(sql).get(...params) ?? null;
+          await atBarrier(sql);
+          return result;
+        },
         async all() { await tick(); return { results: sqlite.prepare(sql).all(...params) }; },
         async run() {
           await tick();
@@ -121,12 +158,17 @@ test("first upload is saved and returns version 1", async () => {
   assert.equal(stored(db).level, 2);
 });
 
+// Reads made by the PUT handler before it writes.
+const PUT_READ = /^SELECT progress_json, version, updated_at FROM player_progress/;
+
 test("two concurrent first uploads: exactly one succeeds, the other gets 409 with the saved progress", async () => {
-  const db = makeDb();
+  const db = makeDb({ barrier: { match: PUT_READ, count: 2 } });
   const [a, b] = await Promise.all([
     put(db, 0, progress({ wins: 7 })),
     put(db, 0, progress({ wins: 9 }))
   ]);
+  assert.ok(db.barrierReached, "both requests read before either wrote (race reproduced)");
+  assert.equal(db.writes.length, 2, "both requests attempted their INSERT");
   const ok = [a, b].filter(r => r.status === 200 && r.data.ok);
   const conflict = [a, b].filter(r => r.status === 409 && !r.data.ok);
   assert.equal(ok.length, 1, "exactly one first upload may report success");
@@ -139,15 +181,19 @@ test("two concurrent first uploads: exactly one succeeds, the other gets 409 wit
 });
 
 test("two concurrent updates on the same version: exactly one succeeds", async () => {
-  const db = makeDb();
+  const db = makeDb({ barrier: { match: PUT_READ, count: 2 } });
   db.seed(progress({ potions: 10 }), 4);
   const [a, b] = await Promise.all([
     put(db, 4, progress({ potions: 8 })),
     put(db, 4, progress({ potions: 6 }))
   ]);
+  assert.ok(db.barrierReached, "both requests read version 4 before either wrote (race reproduced)");
+  assert.equal(db.writes.length, 2, "both requests attempted their UPDATE");
   assert.equal([a, b].filter(r => r.status === 200).length, 1);
   assert.equal([a, b].filter(r => r.status === 409).length, 1);
   assert.equal(db.row().version, 5);
+  const winner = [a, b].find(r => r.status === 200) === a ? 8 : 6;
+  assert.equal(stored(db).potions, winner, "the stored row belongs to the request that reported success");
 });
 
 test("INSERT that writes zero rows never returns ok", async () => {
