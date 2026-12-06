@@ -32,7 +32,7 @@ son las consultas de saldo bloqueadas a propósito y no son fallos.
 | 02 | Invitado no se sube; A y B separadas; datos locales viejos no rebajan el servidor; minería tardía de A no toca B; sin subida al cerrar sesión |
 | 03 | Vinculación de invitado: requiere sesión, rechazada si D1 ya tiene progreso, una sola vez |
 | 04 | Error 500, respuesta perdida, bloqueo de cambio de wallet y minería durante la vinculación |
-| 06 | 409 con y sin cuerpo, 409 durante la vinculación (rollback sin cambios), respuestas viejas o fuera de orden que no retroceden la versión |
+| 06 | Validación estricta de versiones, respuestas tardías de A después de cambiar a B, 409 con y sin cuerpo, 409 durante la vinculación (rollback sin cambios), respuestas viejas o fuera de orden que no retroceden la versión |
 | 05 | Conectar/firmar con Klever simulado, botón, conflicto de perfil, batalla, Connect fallido, cambio de wallet durante la vinculación |
 
 ## Límites

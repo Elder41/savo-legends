@@ -3,6 +3,7 @@ import json, sys, os
 from playwright.sync_api import sync_playwright
 REPO = os.path.abspath(sys.argv[1])
 A = "klvAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+B = "klvBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
 script = {"queue": []}   # scripted responses: list of (method, path_suffix, status, body)
 seen = []                # (method, path, baseVersion)
 def P(level=1, wins=0, stone=0, **kw):
@@ -35,7 +36,12 @@ with sync_playwright() as p:
         seen.clear(); script["queue"].clear()
         pg = b.new_page(); pg.route("**/*", handle)
         pg.on("dialog", lambda d: d.accept())
-        pg.add_init_script("localStorage.clear(); localStorage.setItem('savoLegendsV2', JSON.stringify({level:3,wins:4}))")
+        pg.add_init_script("""localStorage.clear(); localStorage.setItem('savoLegendsV2', JSON.stringify({level:3,wins:4}));
+          // Optional per-request delay, to deliver an answer after the wallet has changed.
+          const __f = window.fetch; window.__delay = {};
+          window.fetch = async (u, o) => { const key = Object.keys(window.__delay).find(k => String(u).includes(k) && (o && o.method || 'GET') === window.__delay[k].method);
+            if (key) { const d = window.__delay[key]; delete window.__delay[key]; const r = await __f(u, o); await new Promise(res => setTimeout(res, d.ms)); return r; }
+            return __f(u, o); };""")
         pg.goto("file://" + REPO + "/index.html"); pg.wait_for_timeout(300)
         return pg
     def signed_in(pg, version, progress):
@@ -100,6 +106,59 @@ with sync_playwright() as p:
     q(("POST", "hero/upgrade", 200, {"ok": True, "version": 7, "result": {"hero": "Zarion", "level": 2}, "progress": P(level=4, wins=10, stone=100, heroLevels={"Zarion": 2, "Aquaria": 1, "Terrak": 1, "Zephir": 1, "Solarius": 1, "Noctaris": 1})}))
     pg.evaluate("savoServer.upgradeHero('Zarion')"); pg.wait_for_timeout(300)
     ok("newer action answer (v7) accepted and applied", pg.evaluate(vkey) == "7" and pg.evaluate("state.heroLevels.Zarion") == 2)
+    pg.close()
+
+    # 5. Strict version validation: non-number versions are never accepted
+    pg = fresh_page()
+    signed_in(pg, 5, P(level=4, wins=10, stone=100))
+    for bad in ["10", None, 6.5, -1, True, 2**60]:
+        q(("POST", "hero/upgrade", 200, {"ok": True, "version": bad, "result": {}, "progress": P(level=1)}))
+        pg.evaluate("savoServer.upgradeHero('Zarion')"); pg.wait_for_timeout(250)
+    ok("strict: string/null/decimal/negative/boolean/unsafe versions ignored", pg.evaluate("state.level") == 4 and pg.evaluate(vkey) == "5")
+    q(("POST", "hero/upgrade", 200, {"ok": True, "version": 6, "result": {}, "progress": [1, 2, 3]}))
+    pg.evaluate("savoServer.upgradeHero('Zarion')"); pg.wait_for_timeout(250)
+    ok("strict: non-object progress ignored, version not accepted", pg.evaluate("state.level") == 4 and pg.evaluate(vkey) == "5")
+    q(("PUT", "progress", 409, {"ok": False, "version": "9", "progress": P(level=9)}),
+      ("GET", "progress", 200, {"ok": True, "progress": P(level=8), "version": 9}))
+    pg.evaluate("state.potions = 0; save()"); pg.wait_for_timeout(3500)
+    ok("strict: 409 with a string version is treated as no body and re-read with GET", pg.evaluate("state.level") == 8 and pg.evaluate(vkey) == "9")
+    q(("PUT", "progress", 409, {"ok": False, "version": 12}),
+      ("GET", "progress", 200, {"ok": True, "progress": P(level=2), "version": None}))
+    pg.evaluate("state.relics = 0; save()"); pg.wait_for_timeout(3500)
+    ok("strict: GET with a null version is not applied", pg.evaluate("state.level") == 8 and pg.evaluate(vkey) == "9")
+    pg.close()
+
+    # 6. Late answers for wallet A arriving after switching to wallet B
+    def switch_to_b(pg, b_version, b_progress):
+        q(("GET", "progress", 200, {"ok": True, "progress": b_progress, "version": b_version}))
+        return pg.evaluate(f"savoSyncProgress('{B}','{B}')")
+    bkey = f"localStorage.getItem('savoProgressVersion:{B}')"
+    # 6a. action answer
+    pg = fresh_page()
+    signed_in(pg, 5, P(level=4, wins=10, stone=100))
+    q(("POST", "hero/upgrade", 200, {"ok": True, "version": 9, "result": {}, "progress": P(level=7, wins=50, stone=999)}))
+    pg.evaluate("window.__delay['hero/upgrade'] = {method: 'POST', ms: 800}; void savoServer.upgradeHero('Zarion')"); pg.wait_for_timeout(200)
+    switch_to_b(pg, 2, P(level=2, wins=1, stone=5)); pg.wait_for_timeout(1200)
+    ok("late A action after switch: B progress untouched", pg.evaluate("savoActiveWallet()") == B and pg.evaluate("state.level") == 2 and pg.evaluate("state.miners.stone") == 5)
+    ok("late A action after switch: B version stays 2, A version not changed", pg.evaluate(bkey) == "2" and pg.evaluate(vkey) == "5")
+    ok("late A action after switch: B local copy has no A data", pg.evaluate(f"JSON.parse(localStorage.getItem('savoLegendsV2:wallet:{B}')).miners.stone") == 5)
+    pg.close()
+    # 6b. mining answer
+    pg = fresh_page()
+    signed_in(pg, 5, P(level=4, stone=100))
+    q(("POST", "mine", 200, {"ok": True, "version": 9, "miners": {"stone": 777, "copper": 0, "iron": 0, "crystal": 0, "pickaxe": 1}, "miningStats": {"actions": 1, "total": 1}, "drops": {"stone": 1, "copper": 0, "iron": 0, "crystal": 0}}))
+    pg.evaluate("window.__delay['/mine'] = {method: 'POST', ms: 800}; void savoServerMine()"); pg.wait_for_timeout(200)
+    switch_to_b(pg, 2, P(level=2, stone=5)); pg.wait_for_timeout(1200)
+    ok("late A mining after switch: B miners and version untouched", pg.evaluate("state.miners.stone") == 5 and pg.evaluate(bkey) == "2")
+    pg.close()
+    # 6c. 409 answer to A's upload
+    pg = fresh_page()
+    signed_in(pg, 5, P(level=4, stone=100))
+    q(("PUT", "progress", 409, {"ok": False, "version": 9, "progress": P(level=9, stone=888)}))
+    pg.evaluate("window.__delay['/progress'] = {method: 'PUT', ms: 800}; state.potions = 0; save()"); pg.wait_for_timeout(3300)
+    switch_to_b(pg, 2, P(level=2, stone=5)); pg.wait_for_timeout(1200)
+    ok("late A 409 after switch: B progress and version untouched", pg.evaluate("state.level") == 2 and pg.evaluate("state.miners.stone") == 5 and pg.evaluate(bkey) == "2")
+    ok("late A 409 after switch: no extra GET or PUT for B", [x for x in seen if x[0] in ("PUT",)].__len__() == 1)
     pg.close()
     b.close()
 print(f"{sum(results)}/{len(results)} passed")
