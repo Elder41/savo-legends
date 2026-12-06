@@ -172,7 +172,7 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
     <p class="notice">Test inventory is stored locally in this browser. It is not linked to a player account, transferable, or an on-chain asset yet.</p>
     <div class="log" style="margin-top:12px">
       <b>Local backups</b>
-      <p class="muted">Copies of your progress saved in this browser before wallet sync. Restoring one replaces your current local progress (it is backed up first).</p>
+      <p class="muted">Copies of your progress saved in this browser. You can download them as files. They are never sent to the server.</p>
       <div id="localBackups"></div>
     </div>
   </section>
@@ -226,10 +226,15 @@ const heroes=[
 {name:"Noctaris",emoji:"🌑",element:"Darkness",rarity:"Rare",attack:30,skill:"Deadly Shadow"}
 ];
 const defaultState={inventoryVersion:0,level:1,xp:0,wins:0,crystals:0,potions:0,materials:0,shards:0,relics:0,chests:{common:1,rare:0,epic:0,legendary:0},miners:{stone:0,copper:0,iron:0,crystal:0,pickaxe:1},heroLevels:{Zarion:1,Aquaria:1,Terrak:1,Zephir:1,Solarius:1,Noctaris:1},marketOffers:[],marketHistory:[],miningStats:{actions:0,total:0},lastDrops:"No chest opened yet."};
-let state={...defaultState};try{state={...state,...JSON.parse(localStorage.getItem("savoLegendsV2")||"{}")};state.chests={...defaultState.chests,...(state.chests||{})};state.miners={...defaultState.miners,...(state.miners||{})};state.heroLevels={...defaultState.heroLevels,...(state.heroLevels||{})};state.marketOffers=Array.isArray(state.marketOffers)?state.marketOffers.filter(o=>o&&["stone","copper","iron","crystal"].includes(o.material)&&Number.isFinite(Number(o.quantity))&&Number(o.quantity)>0):[];state.marketHistory=Array.isArray(state.marketHistory)?state.marketHistory.filter(h=>h&&["created","cancelled"].includes(h.action)):[];for(const name of ["Zarion","Aquaria","Terrak","Zephir","Solarius","Noctaris"])state.heroLevels[name]=Math.max(1,Math.min(10,Number(state.heroLevels[name]||1)));state.miningStats={...defaultState.miningStats,...(state.miningStats||{})};state.miningStats.actions=Math.max(0,Number(state.miningStats.actions||0));state.miningStats.total=Math.max(0,Number(state.miningStats.total||0));for(const key of ["crystals","potions","materials","shards","relics"])state[key]=Math.max(0,Number(state[key]||0));for(const key of ["stone","copper","iron","crystal"])state.miners[key]=Math.max(0,Number(state.miners[key]||0));state.miners.pickaxe=Math.max(1,Math.min(4,Number(state.miners.pickaxe||1)));if(Number(state.inventoryVersion||0)<2){state.miners.crystal+=Math.max(0,Number(state.crystals||0));state.inventoryVersion=2;}state.crystals=state.miners.crystal;}catch(e){state={...defaultState,chests:{...defaultState.chests}}}
+// Progress is stored per wallet. "savoLegendsV2" holds guest (signed-out) progress and is never uploaded automatically.
+const GUEST_STORAGE_KEY="savoLegendsV2";
+function walletStorageKey(address){return "savoLegendsV2:wallet:"+address;}
+let activeStorageKey=GUEST_STORAGE_KEY;
+function loadStoredState(key){let state={...defaultState,chests:{...defaultState.chests}};try{state={...state,...JSON.parse(localStorage.getItem(key)||"{}")};state.chests={...defaultState.chests,...(state.chests||{})};state.miners={...defaultState.miners,...(state.miners||{})};state.heroLevels={...defaultState.heroLevels,...(state.heroLevels||{})};state.marketOffers=Array.isArray(state.marketOffers)?state.marketOffers.filter(o=>o&&["stone","copper","iron","crystal"].includes(o.material)&&Number.isFinite(Number(o.quantity))&&Number(o.quantity)>0):[];state.marketHistory=Array.isArray(state.marketHistory)?state.marketHistory.filter(h=>h&&["created","cancelled"].includes(h.action)):[];for(const name of ["Zarion","Aquaria","Terrak","Zephir","Solarius","Noctaris"])state.heroLevels[name]=Math.max(1,Math.min(10,Number(state.heroLevels[name]||1)));state.miningStats={...defaultState.miningStats,...(state.miningStats||{})};state.miningStats.actions=Math.max(0,Number(state.miningStats.actions||0));state.miningStats.total=Math.max(0,Number(state.miningStats.total||0));for(const key of ["crystals","potions","materials","shards","relics"])state[key]=Math.max(0,Number(state[key]||0));for(const key of ["stone","copper","iron","crystal"])state.miners[key]=Math.max(0,Number(state.miners[key]||0));state.miners.pickaxe=Math.max(1,Math.min(4,Number(state.miners.pickaxe||1)));if(Number(state.inventoryVersion||0)<2){state.miners.crystal+=Math.max(0,Number(state.crystals||0));state.inventoryVersion=2;}state.crystals=state.miners.crystal;}catch(e){state={...defaultState,chests:{...defaultState.chests}}}return state;}
+let state=loadStoredState(GUEST_STORAGE_KEY);
 let selected=0,pHp=1000,eHp=850,finished=false,defending=false,skillUsed=false;
 const $=id=>document.getElementById(id);
-function save(){try{localStorage.setItem("savoLegendsV2",JSON.stringify(state))}catch(e){console.warn("Could not save local game progress",e)}}
+function save(){try{localStorage.setItem(activeStorageKey,JSON.stringify(state))}catch(e){console.warn("Could not save local game progress",e)}}
 
 window.savoApplyPlayerProfile = function(profile, inventory) {
   if (!profile || !inventory) throw new Error("Player profile data is incomplete.");
@@ -298,6 +303,38 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
   const API = "https://savo-legends-chat.elderdoni.workers.dev";
   const HEROES = ["Zarion", "Aquaria", "Terrak", "Zephir", "Solarius", "Noctaris"];
   let token = null, wallet = null, syncVersion = null, timer = null, busy = false;
+  // Increases every time the signed-in wallet changes, so late answers for an old wallet are ignored.
+  let sessionId = 0;
+  // True only if this browser already had progress saved for the wallet before this sign-in.
+  let walletHadLocal = false;
+
+  function stopSync() {
+    clearTimeout(timer);
+    token = null; wallet = null; syncVersion = null; busy = false;
+    sessionId++;
+  }
+  function useStoredState(key) {
+    activeStorageKey = key;
+    state = loadStoredState(key);
+    if (typeof minerState !== "undefined") minerState = state.miners;
+    try { renderHeroes(); update(); updateMiner(); } catch (e) {}
+  }
+  // Stop syncing the previous wallet and load only this wallet's local progress.
+  window.savoBeginWalletSession = function (walletAddress) {
+    stopSync();
+    try { walletHadLocal = localStorage.getItem(walletStorageKey(walletAddress)) !== null; } catch (e) { walletHadLocal = false; }
+    useStoredState(walletStorageKey(walletAddress));
+    wallet = walletAddress;
+  };
+  // Sign out: stop syncing and go back to guest progress.
+  window.savoEndWalletSession = function () {
+    stopSync();
+    try { sessionStorage.removeItem("savoPlayerSession"); } catch (e) {}
+    if (activeStorageKey !== GUEST_STORAGE_KEY) useStoredState(GUEST_STORAGE_KEY);
+  };
+  window.savoActiveWallet = function () {
+    return activeStorageKey === GUEST_STORAGE_KEY ? null : activeStorageKey.slice(walletStorageKey("").length);
+  };
 
   function snapshotOf(s) {
     return {
@@ -323,7 +360,7 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
   function versionKey() { return "savoProgressVersion:" + wallet; }
 
   function applyServer(p, skipBackup) {
-    if (!skipBackup) { try { localStorage.setItem("savoLegendsV2_preSyncBackup", JSON.stringify(state)); } catch (e) {} }
+    if (!skipBackup && wallet) { try { localStorage.setItem("savoLegendsV2_preSyncBackup_" + wallet, JSON.stringify({ createdAt: new Date().toISOString(), raw: JSON.stringify(state) })); } catch (e) {} }
     if (!skipBackup && typeof window.savoRenderBackups === "function") window.savoRenderBackups();
     for (const k of ["level", "xp", "wins", "crystals", "potions", "materials", "shards", "relics"]) {
       state[k] = Math.max(k === "level" ? 1 : 0, Number(p[k]) || 0);
@@ -353,7 +390,9 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
   }
 
   async function reconcile() {
+    const mySession = sessionId;
     const fresh = await request("GET");
+    if (mySession !== sessionId) return;
     if (fresh.status === 200 && fresh.data.ok && fresh.data.progress) {
       syncVersion = Number(fresh.data.version) || syncVersion;
       if (JSON.stringify(snapshot()) !== JSON.stringify(snapshotOf(fresh.data.progress))) applyServer(fresh.data.progress);
@@ -370,8 +409,10 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     if (!token || syncVersion === null) return false;
     if (busy) { clearTimeout(timer); timer = setTimeout(upload, 1000); return false; }
     busy = true;
+    const mySession = sessionId;
     try {
       const result = await request("PUT", { baseVersion: syncVersion, progress: snapshot() });
+      if (mySession !== sessionId) return false;
       if (result.status === 200 && result.data.ok) {
         syncVersion = result.data.version;
         try { localStorage.setItem(versionKey(), String(syncVersion)); } catch (e) {}
@@ -404,6 +445,7 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     }
     for (let waited = 0; busy && waited < 3000; waited += 100) await sleep(100);
     busy = true;
+    const mySession = sessionId;
     let response, data = {};
     try {
       response = await fetch(API + "/api/player/" + path, {
@@ -418,6 +460,7 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     } finally {
       busy = false;
     }
+    if (mySession !== sessionId) return { error: "You switched wallets. Please try again." };
     if (response.status === 429) return { error: "Too many actions. Wait a moment." };
     if (!response.ok || !data.ok) return { error: data.error || "Action failed. Please try again." };
     syncVersion = data.version;
@@ -478,6 +521,7 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     try {
       for (let waited = 0; busy && waited < 3000; waited += 100) await sleep(100);
       busy = true;
+      const mySession = sessionId;
       let response, data = {};
       try {
         response = await fetch(API + "/api/player/mine", {
@@ -489,6 +533,7 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
       } finally {
         busy = false;
       }
+      if (mySession !== sessionId) { log.textContent = "You switched wallets. Please mine again."; return; }
       if (response.status === 429) { log.textContent = "Mining too fast. Wait a moment."; return; }
       if (!response.ok || !data.ok) { log.textContent = data.error || "Mining failed. Please try again."; return; }
       state.miners = { ...state.miners, ...data.miners };
@@ -510,16 +555,22 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
   };
 
   window.savoSyncProgress = async function (sessionToken, walletAddress) {
-    token = sessionToken; wallet = walletAddress; syncVersion = null;
+    if (wallet !== walletAddress || activeStorageKey !== walletStorageKey(walletAddress)) {
+      window.savoBeginWalletSession(walletAddress);
+    }
+    const mySession = sessionId;
+    token = sessionToken; syncVersion = null;
     try {
+      // Keep a copy of guest progress the first time each wallet signs in. It stays in this browser only.
       const presyncKey = "savoLegendsV2_presync_" + walletAddress;
-      const raw = localStorage.getItem("savoLegendsV2");
+      const raw = localStorage.getItem(GUEST_STORAGE_KEY);
       if (raw && !localStorage.getItem(presyncKey)) {
         localStorage.setItem(presyncKey, JSON.stringify({ createdAt: new Date().toISOString(), raw }));
       }
       if (typeof window.savoRenderBackups === "function") window.savoRenderBackups();
     } catch (e) {}
     const result = await request("GET");
+    if (mySession !== sessionId) return "cancelled";
     if (result.status !== 200 || !result.data.ok) throw new Error(result.data.error || "Progress could not be loaded.");
     const serverVersion = Number(result.data.version) || 0;
     const serverProgress = result.data.progress;
@@ -528,49 +579,22 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
 
     syncVersion = serverVersion;
 
-    // A backup was restored from the Local backups panel: keep a copy of the
-    // server progress in this browser, then save the restored progress to the server.
-    let pendingRestore = null;
-    try { pendingRestore = JSON.parse(localStorage.getItem("savoLegendsV2_pendingRestore") || "null"); } catch (e) {}
-    if (pendingRestore && pendingRestore.wallet !== walletAddress) {
-      // The restore belongs to another wallet: never upload it here. Pause sync
-      // and leave local progress untouched until that wallet signs in.
-      syncVersion = null;
-      return "restore-other-wallet";
-    }
-    try { localStorage.setItem("savoLegendsV2_lastWallet", walletAddress); } catch (e) {}
-    if (pendingRestore) {
-      if (serverProgress) {
-        try {
-          const serverCopyKey = "savoLegendsV2_serverBeforeRestore_" + walletAddress;
-          let keep = true;
-          const existing = JSON.parse(localStorage.getItem(serverCopyKey) || "null");
-          if (existing && typeof existing.raw === "string" && score(JSON.parse(existing.raw)) > score(serverProgress)) keep = false;
-          if (keep) localStorage.setItem(serverCopyKey, JSON.stringify({ createdAt: new Date().toISOString(), version: serverVersion, raw: JSON.stringify(serverProgress) }));
-        } catch (e) {}
-        if (typeof window.savoRenderBackups === "function") window.savoRenderBackups();
-      }
-      const restoreResult = await uploadAndReconcile();
-      if (restoreResult === "uploaded") {
-        try { localStorage.removeItem("savoLegendsV2_pendingRestore"); } catch (e) {}
-        return "restored";
-      }
-      return restoreResult;
-    }
+    // Only this wallet's own local progress is ever uploaded. Guest progress and
+    // other wallets' progress live under different keys and are never sent here.
     if (!serverProgress) {
       if (!hasProgress()) return "empty";
       return await uploadAndReconcile();
     }
-    if (lastSynced === serverVersion) {
+    if (lastSynced === serverVersion && walletHadLocal) {
+      // Local changes made by this wallet since its last sync.
       if (JSON.stringify(snapshot()) === JSON.stringify(snapshotOf(serverProgress))) return "in-sync";
       return await uploadAndReconcile();
     }
-    if (!hasProgress() || score(serverProgress) >= score(snapshot())) {
-      applyServer(serverProgress);
-      try { localStorage.setItem(versionKey(), String(serverVersion)); } catch (e) {}
-      return "loaded";
-    }
-    return await uploadAndReconcile();
+    // The server has newer progress for this wallet: the server wins. Uploading
+    // here could lower values, because the server keeps the smaller value of each field.
+    applyServer(serverProgress);
+    try { localStorage.setItem(versionKey(), String(serverVersion)); } catch (e) {}
+    return "loaded";
   };
 })();
 function addCrystals(amount){const quantity=Math.max(0,Math.floor(Number(amount)||0));state.miners.crystal=Math.max(0,Number(state.miners.crystal)||0)+quantity;state.crystals=state.miners.crystal;}
@@ -995,6 +1019,12 @@ btn.addEventListener("click", async () => {
       throw new Error("Klever Wallet did not return an account address.");
     }
 
+    const activeWallet = typeof window.savoActiveWallet === "function" ? window.savoActiveWallet() : null;
+    if (activeWallet && activeWallet !== address) {
+      window.savoEndWalletSession();
+      signInBtn.textContent = "Sign in with Klever Wallet";
+      authStatusEl.textContent = "Wallet changed. Sign in again to load this wallet's progress.";
+    }
     connectedWalletAddress = address;
     signInBtn.disabled = false;
     statusEl.textContent = "Wallet connected: " + address;
@@ -1026,6 +1056,7 @@ signInBtn.addEventListener("click", async () => {
     authStatusEl.textContent = "Connect Klever Wallet first.";
     return;
   }
+  const signingWallet = connectedWalletAddress;
   const wallet = window.kleverWeb;
   if (!wallet || typeof wallet.signMessage !== "function") {
     authStatusEl.textContent = "Message signing is available in the Klever Wallet in-app browser. Open SAVO LEGENDS there and try again.";
@@ -1039,7 +1070,7 @@ signInBtn.addEventListener("click", async () => {
     const challengeResponse = await fetch(AUTH_API + "/api/auth/challenge", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Accept": "application/json" },
-      body: JSON.stringify({ walletAddress: connectedWalletAddress })
+      body: JSON.stringify({ walletAddress: signingWallet })
     });
     const challenge = await challengeResponse.json();
     if (!challengeResponse.ok || !challenge.ok || typeof challenge.message !== "string") {
@@ -1057,7 +1088,7 @@ signInBtn.addEventListener("click", async () => {
       method: "POST",
       headers: { "Content-Type": "application/json", "Accept": "application/json" },
       body: JSON.stringify({
-        walletAddress: connectedWalletAddress,
+        walletAddress: signingWallet,
         nonce: challenge.nonce,
         signature
       })
@@ -1067,6 +1098,12 @@ signInBtn.addEventListener("click", async () => {
       throw new Error(result.error || "Wallet signature verification failed.");
     }
 
+    if (connectedWalletAddress !== signingWallet) {
+      throw new Error("The wallet changed during sign-in. Please sign in again.");
+    }
+    // Stop the previous wallet's sync and load only this wallet's local progress
+    // before any profile or progress data is applied.
+    window.savoBeginWalletSession(signingWallet);
     sessionStorage.setItem("savoPlayerSession", result.token);
 
     authStatusEl.textContent = "Login verified. Loading your server profile...";
@@ -1091,15 +1128,14 @@ signInBtn.addEventListener("click", async () => {
     authStatusEl.textContent = "Wallet authenticated.";
     signInBtn.textContent = "Klever Wallet Authenticated";
     try {
-      const syncResult = await window.savoSyncProgress(result.token, connectedWalletAddress);
+      const syncResult = await window.savoSyncProgress(result.token, signingWallet);
       const syncNotes = {
         loaded: " Your saved progress was loaded from the server.",
         uploaded: " Your progress was saved to the server.",
         "in-sync": " Your progress is in sync with the server.",
         empty: " Your progress will now be saved automatically.",
         "upload-failed": " Progress could not be saved to the server yet.",
-        restored: " Your restored backup was saved to the server.",
-        "restore-other-wallet": " A restored backup is waiting for a different wallet. Sign in with that wallet to save it. Progress sync is paused."
+        cancelled: " You switched wallets before progress loaded. Sign in again."
       };
       authStatusEl.textContent += syncNotes[syncResult] || "";
     } catch (syncError) {
@@ -1117,10 +1153,19 @@ signInBtn.addEventListener("click", async () => {
 
 
 
-// ---- SAVO LEGENDS: restore local progress backups ----
+// ---- SAVO LEGENDS: local progress backups (download only) ----
+// Backups are never uploaded to the server. The server keeps the smaller value of
+// each field on upload, so uploading a backup could only lower progress, never restore it.
 (function () {
-  const MAIN_KEY = "savoLegendsV2";
-  const BEFORE_RESTORE_KEY = "savoLegendsV2_beforeRestore";
+  const PREFIXES = [
+    ["savoLegendsV2_presync_", "Guest progress before first sign-in"],
+    ["savoLegendsV2_preSyncBackup_", "Before last server load"],
+    ["savoLegendsV2_serverBeforeRestore_", "Server progress before restore"]
+  ];
+  const SINGLE_KEYS = {
+    "savoLegendsV2_beforeRestore": "Before last restore",
+    "savoLegendsV2_preSyncBackup": "Before last server load (older version)"
+  };
 
   function readBackups() {
     const list = [];
@@ -1130,16 +1175,18 @@ signInBtn.addEventListener("click", async () => {
         if (!key) continue;
         const value = localStorage.getItem(key);
         if (!value) continue;
-        if (key.indexOf("savoLegendsV2_presync_") === 0 || key.indexOf("savoLegendsV2_serverBeforeRestore_") === 0 || key === BEFORE_RESTORE_KEY) {
-          try {
-            const parsed = JSON.parse(value);
-            if (parsed && typeof parsed.raw === "string") {
-              list.push({ key, label: key === BEFORE_RESTORE_KEY ? "Before last restore" : key.indexOf("savoLegendsV2_serverBeforeRestore_") === 0 ? "Server progress before restore · " + key.slice(34, 42) + "…" : "First sign-in · " + key.slice(22, 30) + "…", createdAt: parsed.createdAt || "", raw: parsed.raw });
-            }
-          } catch (e) {}
-        } else if (key === "savoLegendsV2_preSyncBackup") {
-          list.push({ key, label: "Before last server load", createdAt: "", raw: value });
+        let label = SINGLE_KEYS[key] || null, owner = "";
+        for (const [prefix, text] of PREFIXES) {
+          if (key.indexOf(prefix) === 0) { label = text; owner = key.slice(prefix.length); }
         }
+        if (!label) continue;
+        let raw = value, createdAt = "";
+        try {
+          const parsed = JSON.parse(value);
+          if (parsed && typeof parsed.raw === "string") { raw = parsed.raw; createdAt = parsed.createdAt || ""; }
+        } catch (e) { continue; }
+        if (owner) label += " · " + owner.slice(0, 8) + "…" + owner.slice(-4);
+        list.push({ key, label, createdAt, raw });
       }
     } catch (e) {}
     return list;
@@ -1153,22 +1200,15 @@ signInBtn.addEventListener("click", async () => {
     } catch (e) { return "Unreadable backup"; }
   }
 
-  function restore(backup) {
-    try { JSON.parse(backup.raw); } catch (e) { alert("This backup is damaged and cannot be restored."); return; }
-    let targetWallet = null;
-    try { targetWallet = localStorage.getItem("savoLegendsV2_lastWallet"); } catch (e) {}
-    if (!targetWallet) { alert("Sign in with your Klever Wallet once before restoring a backup."); return; }
-    if (!confirm("Restore this backup?\n\n" + summary(backup.raw) + "\n\nIt will be saved to wallet " + targetWallet.slice(0, 10) + "…" + targetWallet.slice(-6) + " the next time you sign in with that wallet. It will never be uploaded to a different wallet.\n\nYour current local progress and the server progress are backed up first so you can undo this.")) return;
-    try {
-      const current = localStorage.getItem(MAIN_KEY);
-      if (current) localStorage.setItem(BEFORE_RESTORE_KEY, JSON.stringify({ createdAt: new Date().toISOString(), raw: current }));
-      localStorage.setItem(MAIN_KEY, backup.raw);
-      localStorage.setItem("savoLegendsV2_pendingRestore", JSON.stringify({ createdAt: new Date().toISOString(), from: backup.key, wallet: targetWallet }));
-    } catch (e) {
-      alert("The backup could not be restored: browser storage is unavailable.");
-      return;
-    }
-    location.reload();
+  function download(backup) {
+    const blob = new Blob([JSON.stringify({ key: backup.key, createdAt: backup.createdAt, progress: JSON.parse(backup.raw) }, null, 2)], { type: "application/json" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "savo-backup-" + backup.key.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 60) + ".json";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
   }
 
   function render() {
@@ -1194,8 +1234,8 @@ signInBtn.addEventListener("click", async () => {
       const btn = document.createElement("button");
       btn.className = "btn";
       btn.type = "button";
-      btn.textContent = "Restore";
-      btn.onclick = function () { restore(backup); };
+      btn.textContent = "Download";
+      btn.onclick = function () { try { download(backup); } catch (e) { console.warn("Backup download failed", e); } };
       row.appendChild(info);
       row.appendChild(btn);
       root.appendChild(row);
