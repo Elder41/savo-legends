@@ -174,6 +174,9 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
       <b>Local backups</b>
       <p class="muted">Copies of your progress saved in this browser. You can download them as files. They are never sent to the server.</p>
       <div id="localBackups"></div>
+      <p class="muted" style="margin-top:12px">Progress from before wallet sign-in stays as guest progress. You can link it once to a signed-in wallet that has no saved progress yet. It is never written over existing server progress.</p>
+      <button class="btn" type="button" id="claimGuestBtn">Link guest progress to signed-in wallet</button>
+      <p class="muted" id="claimGuestStatus"></p>
     </div>
   </section>
 
@@ -594,6 +597,52 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     try { localStorage.setItem(versionKey(), String(serverVersion)); } catch (e) {}
     return "loaded";
   };
+
+  // Link guest progress (savoLegendsV2) to the signed-in wallet. Only on the player's request,
+  // only once per browser, and only when that wallet has no progress on the server yet,
+  // so nothing saved on the server can be overwritten or lowered.
+  function shortWallet(w) { return w.slice(0, 8) + "…" + w.slice(-4); }
+  window.savoClaimGuestProgress = async function () {
+    if (!token || syncVersion === null || !wallet) return "Sign in with Klever Wallet first.";
+    let raw = null, claimedBy = null;
+    try { raw = localStorage.getItem(GUEST_STORAGE_KEY); claimedBy = localStorage.getItem("savoLegendsV2_guestClaimedBy"); } catch (e) {}
+    if (claimedBy) return "This guest progress was already linked to wallet " + shortWallet(claimedBy) + ".";
+    const guest = loadStoredState(GUEST_STORAGE_KEY);
+    if (!raw || JSON.stringify(snapshotOf(guest)) === initialJson) return "There is no guest progress in this browser.";
+    const mySession = sessionId, target = wallet;
+    const fresh = await request("GET");
+    if (mySession !== sessionId) return "You switched wallets. Nothing was changed.";
+    if (fresh.status !== 200 || !fresh.data.ok) return "Could not check the server. Nothing was changed.";
+    if (fresh.data.progress) return "This wallet already has saved progress, so nothing was changed. You can still download the guest progress from Local backups.";
+    if (!confirm("Link guest progress to wallet " + shortWallet(target) + "?\n\nThis can be done only once in this browser. The server may limit very high values on a first save.")) return "Cancelled. Nothing was changed.";
+    if (mySession !== sessionId) return "You switched wallets. Nothing was changed.";
+    const previous = state;
+    try { localStorage.setItem("savoLegendsV2_beforeClaim_" + target, JSON.stringify({ createdAt: new Date().toISOString(), raw: JSON.stringify(previous) })); } catch (e) {}
+    state = guest;
+    if (typeof minerState !== "undefined") minerState = state.miners;
+    syncVersion = Number(fresh.data.version) || 0;
+    const result = await uploadAndReconcile();
+    if (mySession !== sessionId) return "You switched wallets. Please check your progress.";
+    if (result === "uploaded") {
+      try { localStorage.setItem("savoLegendsV2_guestClaimedBy", target); } catch (e) {}
+      originalSave();
+      renderHeroes(); update(); updateMiner();
+      return "Guest progress linked to wallet " + shortWallet(target) + ".";
+    }
+    state = previous;
+    if (typeof minerState !== "undefined") minerState = state.miners;
+    originalSave();
+    renderHeroes(); update(); updateMiner();
+    return "Guest progress could not be saved. Nothing was changed.";
+  };
+  const claimBtn = document.getElementById("claimGuestBtn");
+  if (claimBtn) claimBtn.addEventListener("click", async function () {
+    const out = document.getElementById("claimGuestStatus");
+    claimBtn.disabled = true;
+    try { out.textContent = await window.savoClaimGuestProgress(); }
+    catch (e) { out.textContent = "Something went wrong. Nothing was linked."; console.warn(e); }
+    finally { claimBtn.disabled = false; }
+  });
 })();
 function addCrystals(amount){const quantity=Math.max(0,Math.floor(Number(amount)||0));state.miners.crystal=Math.max(0,Number(state.miners.crystal)||0)+quantity;state.crystals=state.miners.crystal;}
 function update(){
@@ -1161,7 +1210,8 @@ signInBtn.addEventListener("click", async () => {
   const PREFIXES = [
     ["savoLegendsV2_presync_", "Guest progress before first sign-in"],
     ["savoLegendsV2_preSyncBackup_", "Before last server load"],
-    ["savoLegendsV2_serverBeforeRestore_", "Server progress before restore"]
+    ["savoLegendsV2_serverBeforeRestore_", "Server progress before restore"],
+    ["savoLegendsV2_beforeClaim_", "Wallet progress before linking guest progress"]
   ];
   const SINGLE_KEYS = {
     "savoLegendsV2": "Guest progress (not linked to any wallet)",
