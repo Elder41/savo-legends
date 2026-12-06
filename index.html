@@ -305,8 +305,6 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
   let token = null, wallet = null, syncVersion = null, timer = null, busy = false;
   // Increases every time the signed-in wallet changes, so late answers for an old wallet are ignored.
   let sessionId = 0;
-  // True only if this browser already had progress saved for the wallet before this sign-in.
-  let walletHadLocal = false;
 
   function stopSync() {
     clearTimeout(timer);
@@ -322,7 +320,6 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
   // Stop syncing the previous wallet and load only this wallet's local progress.
   window.savoBeginWalletSession = function (walletAddress) {
     stopSync();
-    try { walletHadLocal = localStorage.getItem(walletStorageKey(walletAddress)) !== null; } catch (e) { walletHadLocal = false; }
     useStoredState(walletStorageKey(walletAddress));
     wallet = walletAddress;
   };
@@ -406,7 +403,7 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
   }
 
   async function upload() {
-    if (!token || syncVersion === null) return false;
+    if (!token || syncVersion === null || !wallet) return false;
     if (busy) { clearTimeout(timer); timer = setTimeout(upload, 1000); return false; }
     busy = true;
     const mySession = sessionId;
@@ -424,7 +421,7 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
       console.warn("Progress sync failed", e);
       return false;
     } finally {
-      busy = false;
+      if (mySession === sessionId) busy = false;
     }
   }
 
@@ -443,9 +440,11 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     if (!token || syncVersion === null) {
       return { error: "Sign in with Klever Wallet to do this. Rewards are now calculated by the server." };
     }
-    for (let waited = 0; busy && waited < 3000; waited += 100) await sleep(100);
-    busy = true;
     const mySession = sessionId;
+    for (let waited = 0; busy && waited < 3000; waited += 100) await sleep(100);
+    // Never send an action started by one wallet with another wallet's session.
+    if (mySession !== sessionId || !token) return { error: "You switched wallets. Please try again." };
+    busy = true;
     let response, data = {};
     try {
       response = await fetch(API + "/api/player/" + path, {
@@ -458,7 +457,7 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     } catch (e) {
       return { error: "Connection problem. Please try again." };
     } finally {
-      busy = false;
+      if (mySession === sessionId) busy = false;
     }
     if (mySession !== sessionId) return { error: "You switched wallets. Please try again." };
     if (response.status === 429) return { error: "Too many actions. Wait a moment." };
@@ -518,10 +517,11 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     }
     if (mining) return;
     mining = true;
+    const mySession = sessionId;
     try {
       for (let waited = 0; busy && waited < 3000; waited += 100) await sleep(100);
+      if (mySession !== sessionId || !token) { log.textContent = "You switched wallets. Please mine again."; return; }
       busy = true;
-      const mySession = sessionId;
       let response, data = {};
       try {
         response = await fetch(API + "/api/player/mine", {
@@ -531,7 +531,7 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
         });
         try { data = await response.json(); } catch (e) {}
       } finally {
-        busy = false;
+        if (mySession === sessionId) busy = false;
       }
       if (mySession !== sessionId) { log.textContent = "You switched wallets. Please mine again."; return; }
       if (response.status === 429) { log.textContent = "Mining too fast. Wait a moment."; return; }
@@ -574,8 +574,6 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     if (result.status !== 200 || !result.data.ok) throw new Error(result.data.error || "Progress could not be loaded.");
     const serverVersion = Number(result.data.version) || 0;
     const serverProgress = result.data.progress;
-    let lastSynced = 0;
-    try { lastSynced = Number(localStorage.getItem(versionKey()) || 0); } catch (e) {}
 
     syncVersion = serverVersion;
 
@@ -585,13 +583,13 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
       if (!hasProgress()) return "empty";
       return await uploadAndReconcile();
     }
-    if (lastSynced === serverVersion && walletHadLocal) {
-      // Local changes made by this wallet since its last sync.
-      if (JSON.stringify(snapshot()) === JSON.stringify(snapshotOf(serverProgress))) return "in-sync";
-      return await uploadAndReconcile();
+    // The server already has progress for this wallet: the server always wins at sign-in.
+    // Local data is never uploaded over it, because an upload can only lower values
+    // (the server keeps the smaller value of each field). The local copy is backed up first.
+    if (JSON.stringify(snapshot()) === JSON.stringify(snapshotOf(serverProgress))) {
+      try { localStorage.setItem(versionKey(), String(serverVersion)); } catch (e) {}
+      return "in-sync";
     }
-    // The server has newer progress for this wallet: the server wins. Uploading
-    // here could lower values, because the server keeps the smaller value of each field.
     applyServer(serverProgress);
     try { localStorage.setItem(versionKey(), String(serverVersion)); } catch (e) {}
     return "loaded";
@@ -1123,6 +1121,9 @@ signInBtn.addEventListener("click", async () => {
     if (typeof window.savoApplyPlayerProfile !== "function") {
       throw new Error("The game profile connector is unavailable.");
     }
+    if (connectedWalletAddress !== signingWallet || window.savoActiveWallet() !== signingWallet) {
+      throw new Error("The wallet changed during sign-in. Please sign in again.");
+    }
     const profileLoad = window.savoApplyPlayerProfile(playerData.profile, playerData.inventory);
 
     authStatusEl.textContent = "Wallet authenticated.";
@@ -1163,6 +1164,7 @@ signInBtn.addEventListener("click", async () => {
     ["savoLegendsV2_serverBeforeRestore_", "Server progress before restore"]
   ];
   const SINGLE_KEYS = {
+    "savoLegendsV2": "Guest progress (not linked to any wallet)",
     "savoLegendsV2_beforeRestore": "Before last restore",
     "savoLegendsV2_preSyncBackup": "Before last server load (older version)"
   };
