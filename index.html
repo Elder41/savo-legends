@@ -1099,6 +1099,14 @@ btn.addEventListener("click", async () => {
     }
 
     const activeWallet = typeof window.savoActiveWallet === "function" ? window.savoActiveWallet() : null;
+    if (activeWallet && activeWallet !== address && window.savoIsClaiming && window.savoIsClaiming()) {
+      // Never switch wallets while guest progress is being linked. Keep the current wallet
+      // connected and ask the player to switch again once the link has finished.
+      statusEl.textContent = "Wallet connected: " + connectedWalletAddress;
+      authStatusEl.textContent = "Guest progress is still being linked to " + activeWallet.slice(0, 8) + "…" + activeWallet.slice(-4) + ". Wait for it to finish, then connect the other wallet.";
+      btn.textContent = "Klever Wallet Connected";
+      return;
+    }
     if (activeWallet && activeWallet !== address) {
       window.savoEndWalletSession();
       authenticatedWallet = null;
@@ -1136,7 +1144,8 @@ btn.addEventListener("click", async () => {
         console.warn("SAVO LEGENDS will sign out after the guest link finishes:", endError);
         authStatusEl.textContent = "Wallet connection failed. Signing out after the guest progress link finishes...";
         (async () => {
-          for (let waited = 0; window.savoIsClaiming() && waited < 60000; waited += 250) {
+          // The lock is released in a finally block when the link's server requests finish or fail, so wait without a fixed time limit.
+          while (window.savoIsClaiming()) {
             await new Promise(resolve => setTimeout(resolve, 250));
           }
           if (connectedWalletAddress || !window.savoActiveWallet() || window.savoIsClaiming()) return;
