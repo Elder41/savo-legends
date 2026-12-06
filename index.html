@@ -320,6 +320,7 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     token = null; wallet = null; syncVersion = null; busy = false; acceptedVersion = 0;
     // A battle registered by the previous wallet must not count for the next one.
     battleRegistered = false;
+    mining = false; miningSession = -1;
     sessionId++;
   }
   function useStoredState(key) {
@@ -419,15 +420,35 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     if (typeof showHero === "function") { try { showHero(); } catch (e) {} }
   }
 
+  // Every player request (progress, actions, mining) gives up after 15 seconds. A request that
+  // hangs is aborted and handled exactly like a network error, so no lock stays held for minutes.
+  const REQUEST_TIMEOUT_MS = 15000;
+  async function fetchJsonWithTimeout(url, options) {
+    const controller = new AbortController();
+    const limit = Number(window.__savoTestRequestTimeoutMs) || REQUEST_TIMEOUT_MS; // test hook only
+    const timer = setTimeout(() => controller.abort(), limit);
+    try {
+      const response = await fetch(url, { ...options, signal: controller.signal });
+      let data = {};
+      try { data = await response.json(); } catch (e) {
+        if (controller.signal.aborted) throw new Error("Request timed out.");
+      }
+      return { response, data };
+    } catch (e) {
+      if (controller.signal.aborted) throw new Error("Request timed out.");
+      throw e;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function request(method, body) {
-    const response = await fetch(API + "/api/player/progress", {
+    const { response, data } = await fetchJsonWithTimeout(API + "/api/player/progress", {
       method,
       headers: { "Accept": "application/json", "Content-Type": "application/json", "Authorization": "Bearer " + token },
       cache: "no-store",
       body: body ? JSON.stringify(body) : undefined
     });
-    let data = {};
-    try { data = await response.json(); } catch (e) {}
     return { status: response.status, data };
   }
 
@@ -512,7 +533,9 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
   };
 
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-  let mining = false;
+  // `mining` belongs to the session that set it: a request still pending for an old wallet
+  // never blocks or releases mining for the next wallet.
+  let mining = false, miningSession = -1;
   async function serverAction(path, body) {
     if (!token || syncVersion === null) {
       return { error: "Sign in with Klever Wallet to do this. Rewards are now calculated by the server." };
@@ -525,13 +548,12 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     busy = true;
     let response, data = {};
     try {
-      response = await fetch(API + "/api/player/" + path, {
+      ({ response, data } = await fetchJsonWithTimeout(API + "/api/player/" + path, {
         method: "POST",
         headers: { "Accept": "application/json", "Content-Type": "application/json", "Authorization": "Bearer " + token },
         body: JSON.stringify(body || {}),
         cache: "no-store"
-      });
-      try { data = await response.json(); } catch (e) {}
+      }));
     } catch (e) {
       return { error: "Connection problem. Please try again." };
     } finally {
@@ -600,22 +622,21 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
       log.textContent = "Sign in with Klever Wallet to mine. Mining rewards are now calculated by the server.";
       return;
     }
-    if (mining) return;
+    if (mining && miningSession === sessionId) return;
     if (claiming) { log.textContent = "Guest progress is being linked. Please wait a moment."; return; }
-    mining = true;
     const mySession = sessionId;
+    mining = true; miningSession = mySession;
     try {
       for (let waited = 0; busy && waited < 3000; waited += 100) await sleep(100);
       if (mySession !== sessionId || !token) { log.textContent = "You switched wallets. Please mine again."; return; }
       busy = true;
       let response, data = {};
       try {
-        response = await fetch(API + "/api/player/mine", {
+        ({ response, data } = await fetchJsonWithTimeout(API + "/api/player/mine", {
           method: "POST",
           headers: { "Accept": "application/json", "Authorization": "Bearer " + token },
           cache: "no-store"
-        });
-        try { data = await response.json(); } catch (e) {}
+        }));
       } finally {
         if (mySession === sessionId) busy = false;
       }
@@ -648,7 +669,7 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
       console.warn("Server mining failed", error);
       log.textContent = "Mining failed. Check your connection and try again.";
     } finally {
-      mining = false;
+      if (miningSession === mySession) mining = false;
     }
   };
 
