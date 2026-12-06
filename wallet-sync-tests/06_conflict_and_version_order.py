@@ -160,6 +160,52 @@ with sync_playwright() as p:
     ok("late A 409 after switch: B progress and version untouched", pg.evaluate("state.level") == 2 and pg.evaluate("state.miners.stone") == 5 and pg.evaluate(bkey) == "2")
     ok("late A 409 after switch: no extra GET or PUT for B", [x for x in seen if x[0] in ("PUT",)].__len__() == 1)
     pg.close()
+
+    # 7. Malformed miningStats / miners in mining answers never contaminate local progress
+    def mine_answer(version, miners=None, stats=None, drops=None):
+        body = {"ok": True, "version": version,
+                "miners": miners if miners is not None else {"stone": 110, "copper": 0, "iron": 0, "crystal": 0, "pickaxe": 1},
+                "miningStats": stats, "drops": drops if drops is not None else {"stone": 10, "copper": 0, "iron": 0, "crystal": 0}}
+        return ("POST", "mine", 200, body)
+    good_stats = {"actions": 1, "total": 10}
+    bad_cases = [
+        ("string", {"stats": "abc"}),
+        ("array", {"stats": [5, 5]}),
+        ("null", {"stats": None, "_null": True}),
+        ("text numbers", {"stats": {"actions": "5", "total": 10}}),
+        ("negative", {"stats": {"actions": -1, "total": 10}}),
+        ("decimal", {"stats": {"actions": 1.5, "total": 10}}),
+        ("missing total", {"stats": {"actions": 1}}),
+        ("bad miners", {"stats": good_stats, "miners": {"stone": "x", "copper": 0, "iron": 0, "crystal": 0, "pickaxe": 1}}),
+        ("bad drops", {"stats": good_stats, "drops": {"stone": None}}),
+    ]
+    for name, case in bad_cases:
+        pg = fresh_page()
+        signed_in(pg, 5, P(level=4, stone=100, miningStats={"actions": 2, "total": 20}))
+        body = mine_answer(6, miners=case.get("miners"), stats=case["stats"], drops=case.get("drops"))
+        if case.get("_null"): body[3]["miningStats"] = None
+        q(body, ("GET", "progress", 200, {"ok": True, "progress": P(level=4, stone=110, miningStats={"actions": 3, "total": 30}), "version": 6}))
+        pg.evaluate("savoServerMine()"); pg.wait_for_timeout(500)
+        stats = pg.evaluate("state.miningStats"); local = pg.evaluate(f"JSON.parse(localStorage.getItem('savoLegendsV2:wallet:{A}')).miningStats")
+        ok(f"malformed mining answer ({name}): not merged; server progress re-read",
+           stats == {"actions": 3, "total": 30} and local == {"actions": 3, "total": 30} and pg.evaluate("state.miners.stone") == 110 and pg.evaluate(vkey) == "6"
+           and "could not be read" in pg.evaluate("document.getElementById('mineLog').textContent"))
+        pg.close()
+    # extra keys are dropped from a valid answer
+    pg = fresh_page()
+    signed_in(pg, 5, P(level=4, stone=100))
+    q(mine_answer(6, stats={"actions": 1, "total": 10, "evil": "x"}, miners={"stone": 110, "copper": 0, "iron": 0, "crystal": 0, "pickaxe": 1, "evil": 1}))
+    pg.evaluate("savoServerMine()"); pg.wait_for_timeout(300)
+    ok("valid mining answer applied; unknown keys dropped", pg.evaluate("state.miningStats") == {"actions": 1, "total": 10}
+       and "evil" not in pg.evaluate("Object.keys(state.miners)") and pg.evaluate("state.miners.stone") == 110 and pg.evaluate(vkey) == "6")
+    pg.close()
+    # malformed miningStats inside server progress (reconcile / applyServer) keeps the local stats
+    pg = fresh_page()
+    signed_in(pg, 5, P(level=4, miningStats={"actions": 2, "total": 20}))
+    q(("PUT", "progress", 409, {"ok": False, "version": 7, "progress": P(level=6, miningStats="abc")}))
+    pg.evaluate("state.potions = 0; save()"); pg.wait_for_timeout(3500)
+    ok("server progress with malformed miningStats: rest applied, local stats kept", pg.evaluate("state.level") == 6 and pg.evaluate("state.miningStats") == {"actions": 2, "total": 20})
+    pg.close()
     b.close()
 print(f"{sum(results)}/{len(results)} passed")
 sys.exit(0 if all(results) else 1)
