@@ -337,6 +337,7 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     try { sessionStorage.removeItem("savoPlayerSession"); } catch (e) {}
     if (activeStorageKey !== GUEST_STORAGE_KEY) useStoredState(GUEST_STORAGE_KEY);
   };
+  window.savoIsClaiming = function () { return claiming; };
   window.savoActiveWallet = function () {
     return activeStorageKey === GUEST_STORAGE_KEY ? null : activeStorageKey.slice(walletStorageKey("").length);
   };
@@ -1130,7 +1131,21 @@ btn.addEventListener("click", async () => {
         signInBtn.textContent = "Sign in with Klever Wallet";
         authStatusEl.textContent = "Signed out because the wallet connection failed. Connect and sign in again.";
       } catch (endError) {
-        console.warn("SAVO LEGENDS could not end the session yet:", endError);
+        // Guest progress is being linked right now. Finish that first, then sign out,
+        // unless a wallet was connected again in the meantime.
+        console.warn("SAVO LEGENDS will sign out after the guest link finishes:", endError);
+        authStatusEl.textContent = "Wallet connection failed. Signing out after the guest progress link finishes...";
+        (async () => {
+          for (let waited = 0; window.savoIsClaiming() && waited < 60000; waited += 250) {
+            await new Promise(resolve => setTimeout(resolve, 250));
+          }
+          if (connectedWalletAddress || !window.savoActiveWallet() || window.savoIsClaiming()) return;
+          window.savoEndWalletSession();
+          authenticatedWallet = null;
+          signInBtn.textContent = "Sign in with Klever Wallet";
+          signInBtn.disabled = true;
+          authStatusEl.textContent = "Signed out because the wallet connection failed. Connect and sign in again.";
+        })();
       }
     }
     connectedWalletAddress = null;
