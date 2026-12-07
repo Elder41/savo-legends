@@ -34,6 +34,9 @@ WHEEL_TEST_WALLETS = "klv1egf0ls9utkgxxn2avnuvq5nzau5jzdd483340eaq3zkjgxvdjrvqxv
 # Daily missions and mining XP TEST MODE: only this wallet (requested by the owner on 2026-12-07).
 # Needs migration 0006 in D1; without it missions stay off. DAILY_MISSIONS_ENABLED is NOT set.
 DAILY_MISSIONS_TEST_WALLETS = "klv1egf0ls9utkgxxn2avnuvq5nzau5jzdd483340eaq3zkjgxvdjrvqxvc4zg"
+# New materials (Purple Crystals, Gold Ore, Rare Gems) TEST MODE: only this wallet (owner, 2026-12-07).
+# NEW_MATERIALS_ENABLED is NOT set.
+NEW_MATERIALS_TEST_WALLETS = "klv1egf0ls9utkgxxn2avnuvq5nzau5jzdd483340eaq3zkjgxvdjrvqxvc4zg"
 
 # SAVO Lucky Wheel. Everything below is OFF: no WHEEL_* variable is set, so the wheel, its payouts
 # and its cron work do nothing. Turning it on needs the owner's written authorization, in this order
