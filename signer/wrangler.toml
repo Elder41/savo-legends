@@ -20,8 +20,8 @@ tag = "v1"
 new_sqlite_classes = ["RewardSigner"]
 
 [vars]
-# Public address of the DEDICATED rewards wallet (set when the owner creates it).
-REWARD_WALLET_ADDRESS = ""
+# Public address of the DEDICATED rewards wallet (given by the owner on 2026-12-07; created only for prizes).
+REWARD_WALLET_ADDRESS = "klv1zaqzl590ucyrjhv3k4vk3t890zd5ecc4084w7d022sne7fy775fqx92wst"
 KLEVER_CHAIN_ID = "108"
 # SAVO (3 decimals: 1 SAVO = 1000 units). Defaults in code: 100 SAVO per payout, 1,000 SAVO per day.
 # KLV and NFTs stay OFF until these are set (0 = off):
