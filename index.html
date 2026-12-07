@@ -1154,11 +1154,19 @@ function findAccount(payload) {
   return value;
 }
 
+// Returns a short note for the status line, or "" when balances were read normally.
 async function loadBalances(address) {
   const response = await fetch(
     API_BASE + "/v1.0/address/" + encodeURIComponent(address) + "/overview",
     { headers: { "Accept": "application/json" } }
   );
+  // A wallet that has never received KLV or tokens does not exist yet on the Klever
+  // blockchain, so the API answers 404. Its balances are simply zero, not an error.
+  if (response.status === 404) {
+    klvEl.textContent = "0 KLV";
+    savoEl.textContent = "0 SAVO";
+    return "New wallet · no on-chain balance yet";
+  }
   if (!response.ok) throw new Error("Balance API returned HTTP " + response.status);
 
   const payload = await response.json();
@@ -1190,6 +1198,7 @@ async function loadBalances(address) {
     savoEl.textContent =
       (rawSavo / Math.pow(10, precision)).toLocaleString("en-US") + " SAVO";
   }
+  return "";
 }
 
 btn.addEventListener("click", async () => {
@@ -1227,11 +1236,14 @@ btn.addEventListener("click", async () => {
     btn.textContent = "Klever Wallet Connected";
 
     try {
-      await loadBalances(address);
+      const balanceNote = await loadBalances(address);
+      if (balanceNote) statusEl.textContent = "Wallet connected: " + address + " · " + balanceNote;
     } catch (balanceError) {
       setBalancesUnavailable("Unavailable");
+      // Show the reason (for example "HTTP 500" or a network error) so it can be reported.
+      const reason = balanceError && balanceError.message ? balanceError.message.replace("Balance API returned ", "") : "network error";
       statusEl.textContent =
-        "Wallet connected: " + address + " · Balance lookup failed";
+        "Wallet connected: " + address + " · Balance lookup failed (" + reason + ")";
       console.error("SAVO LEGENDS balance lookup:", balanceError);
     }
   } catch (error) {
