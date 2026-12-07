@@ -1081,13 +1081,16 @@ function shopPendingSave(list){const k=shopPendingKey();if(!k)return;try{list.le
 async function loadShop(){
   const board=$("shopBoard");if(!board)return;
   try{
-    const response=await fetch(CHAT_API+"/api/shop/products",{headers:{"Accept":"application/json"},cache:"no-store"});
+    // The session is sent so wallets in the shop's test list see it open.
+    const token=marketToken();
+    const response=await fetch(CHAT_API+"/api/shop/products",{headers:token?{"Accept":"application/json","Authorization":"Bearer "+token}:{"Accept":"application/json"},cache:"no-store"});
     const data=await response.json();
     if(!response.ok||!data.ok)throw new Error(data.error||"Shop unavailable");
     shopEnabled=!!data.enabled;
     if(data.mining&&Number(data.mining.bonusMax)>=1&&Number.isSafeInteger(data.mining.dailyCap)){miningRules={bonusMax:Number(data.mining.bonusMax),dailyCap:data.mining.dailyCap};renderPickaxeBonus();
       $("shopBonusInfo").textContent="Bonus per mining action = 1 + log10(1 + pickaxes), up to ×"+miningRules.bonusMax+". Extra materials from the bonus are limited to "+miningRules.dailyCap+" per day; after that you keep mining at your normal rate. 10 pickaxes ≈ ×2.04 · 100 ≈ ×3.00 · 1,000 = ×4.00.";}
-    $("shopState").textContent=shopEnabled?"Open":"Closed";
+    $("shopState").textContent=shopEnabled?(data.testMode?"Test mode":"Open"):"Closed";
+    if(shopEnabled&&data.testMode)$("shopStatus").textContent="Test mode: the shop is open only for this wallet. Payments are real KLV.";
     if(!shopEnabled)$("shopStatus").textContent="The shop is not open yet. Prices will be announced soon.";
     board.textContent="";
     data.products.forEach(prod=>{
