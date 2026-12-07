@@ -179,7 +179,31 @@ body:has(#city:not(.hidden))>header{display:none}
 .wrap:has(#city:not(.hidden))>.stats,.wrap:has(#city:not(.hidden))>nav.tabs{display:none}
 @media(max-width:700px){.wrap:has(#city:not(.hidden)){padding:0 6px 20px}.kingdom-home{min-height:calc(100svh - 28px)}}
 </style>
-</head>
+<style id="kingdom-home-hud-v2">
+.kh-top-hud{padding-right:0;justify-content:flex-start}
+.kh-profile{display:flex;align-items:center;gap:7px;padding:4px 8px 4px 4px;border:2px solid #e9bf63;border-radius:14px;background:#100c27ed;min-width:125px;box-shadow:0 4px 12px #09051c88}
+.kh-avatar{width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:linear-gradient(145deg,#633ca2,#17102c);border:2px solid #f3c96b;font-size:22px}
+.kh-player-info{display:flex;flex-direction:column;gap:2px;min-width:65px;color:#fff;font-size:11px;line-height:1.1}.kh-player-info small{color:#f4d17a;font-size:10px}
+.kh-xp-track{height:5px;width:76px;background:#31224b;border-radius:8px;overflow:hidden}.kh-xp-track i{display:block;width:0;height:100%;background:linear-gradient(90deg,#b36aff,#ffe17c)}
+.kh-icon-btn{border:2px solid #9d71e9;border-radius:12px;background:#100c27ed;color:#fff;padding:7px 9px;font-size:15px;cursor:pointer}
+.kh-currency{margin-left:auto;white-space:nowrap}
+.kh-left{top:20%}.kh-right{top:20%}
+.kh-feature{position:relative}.kh-feature strong{display:block;color:#ffe18b;font-size:15px}
+.kh-feature #lwOpen{margin-top:4px;padding:4px 8px;border:1px solid #f3c96b;border-radius:8px;background:#28134b;color:#fff;font-weight:800;cursor:pointer}
+.kh-chat-bubble{position:absolute;z-index:4;left:1.7%;bottom:3%;width:44px;height:44px;border:2px solid #9d71e9;border-radius:50%;background:#100c27ed;color:#fff;font-size:21px;box-shadow:0 0 15px #8f50ff77;cursor:pointer}
+.kh-bottom{left:17%;right:19%;bottom:2%;gap:6px}
+.kh-bottom button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:54px;padding:5px 3px;font-size:17px}
+.kh-bottom button span{font-size:clamp(9px,1vw,12px)}
+@media(max-width:700px){
+ .kh-top-hud{top:2%;gap:3px}.kh-profile{min-width:94px;gap:4px;padding:3px}.kh-avatar{width:29px;height:29px;font-size:18px}.kh-player-info{font-size:9px}.kh-player-info small{font-size:9px}.kh-xp-track{width:53px;height:4px}
+ .kh-currency{font-size:9px;padding:5px 4px;margin-left:auto}.kh-icon-btn,.kh-account{padding:4px 5px;font-size:12px}
+ .kh-left{top:19%}.kh-right{top:19%;width:27%}
+ .kh-nav{width:86px;min-height:36px;font-size:9px}.kh-feature{min-height:63px}
+ .kh-bottom{left:14%;right:3%;bottom:2%;gap:4px}.kh-bottom button{min-height:50px;font-size:15px}.kh-bottom button span{font-size:9px}
+ .kh-chat-bubble{left:2%;bottom:3%;width:38px;height:38px;font-size:18px}
+}
+@media(max-width:390px){.kh-profile{min-width:84px}.kh-currency{font-size:8px}.kh-icon-btn,.kh-account{padding:3px}.kh-nav{width:78px}.kh-bottom{left:13%;right:2%}}
+</style></head>
 <body>
 <header><h1>SAVO LEGENDS</h1><p>One kingdom · Two adventures · Shared player world</p></header>
 <div class="wrap">
@@ -289,9 +313,13 @@ body:has(#city:not(.hidden))>header{display:none}
       </svg>
       <div class="kh-brand"><span class="kh-gem">◆</span><strong>SAVO LEGENDS</strong><small>THE KINGDOM CAMP</small></div>
       <div class="kh-top-hud">
-        <span class="kh-player">🛡️ <b id="khLevel">Level 1</b></span>
+        <div class="kh-profile">
+          <span class="kh-avatar" id="khAvatar">🧙</span>
+          <span class="kh-player-info"><b id="khPlayerName">Aventurero</b><small>Lv. <strong id="khLevel">1</strong></small><span class="kh-xp-track"><i id="khXpFill"></i></span></span>
+        </div>
         <span class="kh-currency">💜 SAVO <b id="khSavo">Wallet</b></span>
         <span class="kh-currency">🟢 KLV <b id="khKlv">Wallet</b></span>
+        <button type="button" class="kh-icon-btn" data-go="campfire" aria-label="Mensajes">✉️</button>
         <button type="button" class="kh-account" data-go="account" aria-label="Wallet and account">⚙</button>
       </div>
       <div class="kh-side kh-left" aria-label="Game navigation">
@@ -302,17 +330,20 @@ body:has(#city:not(.hidden))>header{display:none}
         <button type="button" class="kh-nav" data-go="inventory">🎒 <span>Inventario</span></button>
         <button type="button" class="kh-nav" data-go="market">🏪 <span>Mercado</span></button>
         <button type="button" class="kh-nav" data-go="rewards">🎉 <span>Eventos</span></button>
+        <button type="button" class="kh-nav" data-go="rewards">🏆 <span>Ranking</span></button>
       </div>
       <div class="kh-side kh-right">
-        <button type="button" class="kh-feature" data-go="chests"><b>Cofres SAVO</b><span>¡Gana SAVO y recompensas!</span> 💎</button>
-        <button type="button" class="kh-feature" data-go="battle"><b>Torneos KLV</b><span>Compite y gana KLV</span> 🏆</button>
-        <div class="kh-feature" id="lwEntry"><b>Ruleta SAVO</b><span>¡Giros diarios y premios!</span> 💜<button type="button" id="lwOpen">Girar premio</button></div>
+        <button type="button" class="kh-feature kh-chest" data-go="chests"><b>🎁 Cofres SAVO</b><span>¡Gana SAVO y recompensas!</span><strong id="khChestCount">—</strong></button>
+        <button type="button" class="kh-feature" data-go="battle"><b>🏆 Torneos KLV</b><span>Compite y gana KLV</span></button>
+        <div class="kh-feature" id="lwEntry"><b>🎡 Ruleta SAVO</b><span>¡Giros diarios y premios!</span><button type="button" id="lwOpen">Girar premio</button></div>
       </div>
+      <button type="button" class="kh-chat-bubble" data-go="campfire" aria-label="Abrir Campfire Chat">💬</button>
       <div class="kh-bottom">
-        <button type="button" data-go="heroes">🛡️ Héroes</button>
-        <button type="button" data-go="miners">⛏️ Minería</button>
-        <button type="button" data-go="market">🤝 Comercio</button>
-        <button type="button" data-go="rewards">🏆 Logros</button><button type="button" data-go="campfire">🔥 Chat</button>
+        <button type="button" data-go="miners">⚒️ <span>Crafteo</span></button>
+        <button type="button" data-go="heroes">⬆️ <span>Mejoras</span></button>
+        <button type="button" data-go="market">🤝 <span>Comercio</span></button>
+        <button type="button" data-go="campfire">🚩 <span>Clan</span></button>
+        <button type="button" data-go="rewards">🏆 <span>Logros</span></button>
       </div>
     </div>
     <div class="kingdom-home-caption"><b>Bienvenido al Reino SAVO.</b> Explora, mina cristales, reúne a tu comunidad junto al fuego y vuelve aquí cuando quieras.</div>
@@ -1185,6 +1216,11 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
 function addCrystals(amount){const quantity=Math.max(0,Math.floor(Number(amount)||0));state.miners.crystal=Math.max(0,Number(state.miners.crystal)||0)+quantity;state.crystals=state.miners.crystal;}
 function update(){
   $("level").textContent=state.level;$("xp").textContent=state.xp+" / 100";$("wins").textContent=state.wins;
+  const khLevel=document.getElementById("khLevel");if(khLevel)khLevel.textContent=state.level;
+  const khXp=document.getElementById("khXpFill");if(khXp)khXp.style.width=Math.max(0,Math.min(100,Number(state.xp)||0))+"%";
+  const khName=document.getElementById("khPlayerName");if(khName){let n="Aventurero";try{n=localStorage.getItem("savoLegendsChatName")||n;}catch(e){}khName.textContent=n;}
+  const khAvatar=document.getElementById("khAvatar");if(khAvatar){const e=document.getElementById("playerEmoji");if(e)khAvatar.textContent=e.textContent||"🧙";}
+  const khChests=document.getElementById("khChestCount");if(khChests)khChests.textContent=Object.values(state.chests||{}).reduce((a,b)=>a+Math.max(0,Number(b)||0),0)+" disponibles";
   for(const key of ["crystals","potions","materials","shards","relics"])$(key).textContent=key==="crystals"?(state.miners.crystal||0):(state[key]||0);
   for(const key of Object.keys(state.chests)){$(key+"Count").textContent=state.chests[key];document.querySelector('[data-chest="'+key+'"]').disabled=state.chests[key]<=0;}
   $("totalChests").textContent=Object.values(state.chests).reduce((sum,count)=>sum+Number(count||0),0);
