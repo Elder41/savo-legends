@@ -100,7 +100,7 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
       <textarea id="chatInput" maxlength="500" rows="3" placeholder="Say hello to the community..." required style="width:100%;margin:6px 0 10px;padding:12px;border-radius:10px;border:1px solid var(--line);background:#100d20;color:var(--text);font:inherit;resize:vertical"></textarea>
       <div class="row"><span class="notice">Maximum 500 characters</span><button class="btn primary" id="chatSend" type="submit">Send message</button></div>
     </form>
-    <p class="notice">Prototype chat: player names are not verified against wallet ownership. Do not share private keys, recovery phrases, or personal information.</p>
+    <p class="notice">Sign in with Klever Wallet to chat. Each message shows a short tag of the wallet that sent it (✓), and a name used by one wallet cannot be used by another. Never share private keys, recovery phrases, or personal information.</p>
   </section>
 
   <section id="heroes" class="panel">
@@ -342,6 +342,8 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     if (activeStorageKey !== GUEST_STORAGE_KEY) useStoredState(GUEST_STORAGE_KEY);
   };
   window.savoIsClaiming = function () { return claiming; };
+  // Current player session token (null when signed out), used by Campfire Chat.
+  window.savoSessionToken = function () { return token; };
   window.savoActiveWallet = function () {
     return activeStorageKey === GUEST_STORAGE_KEY ? null : activeStorageKey.slice(walletStorageKey("").length);
   };
@@ -989,7 +991,9 @@ function addChatMessage(item) {
   const heading = document.createElement("div");
   heading.style.cssText = "font-size:11px;color:var(--gold);font-weight:700;margin-bottom:4px";
   const date = item.created_at ? new Date(item.created_at) : new Date();
-  heading.textContent = String(item.display_name || "Player") + " · " + (isNaN(date.getTime()) ? "" : date.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}));
+  // Verified messages show a short wallet tag; older messages sent without sign-in are marked.
+  const who = item.verified && item.wallet_tag ? " ✓ " + String(item.wallet_tag) : " · unverified";
+  heading.textContent = String(item.display_name || "Player") + who + " · " + (isNaN(date.getTime()) ? "" : date.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}));
   const body = document.createElement("div");
   body.style.cssText = "font-size:13px;white-space:pre-wrap;color:var(--text)";
   body.textContent = String(item.message || "");
@@ -1031,6 +1035,11 @@ chatFormEl.addEventListener("submit", async event => {
   const displayName = chatNameEl.value.trim().slice(0,24) || "Player";
   const message = chatInputEl.value.trim();
   if (!message) return;
+  const sessionToken = typeof window.savoSessionToken === "function" ? window.savoSessionToken() : null;
+  if (!sessionToken) {
+    chatStatusEl.textContent = "Sign in with Klever Wallet to chat.";
+    return;
+  }
   const sendButton = $("chatSend");
   sendButton.disabled = true;
   chatStatusEl.textContent = "Sending...";
@@ -1038,7 +1047,7 @@ chatFormEl.addEventListener("submit", async event => {
     try { localStorage.setItem("savoLegendsChatName", displayName); } catch(e) {}
     const response = await fetch(CHAT_API + "/api/messages", {
       method:"POST",
-      headers:{"Content-Type":"application/json","Accept":"application/json"},
+      headers:{"Content-Type":"application/json","Accept":"application/json","Authorization":"Bearer " + sessionToken},
       body:JSON.stringify({displayName, message})
     });
     const data = await response.json();
