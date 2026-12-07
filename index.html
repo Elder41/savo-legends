@@ -173,6 +173,12 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
 @media(max-width:390px){.kh-nav{width:76px;font-size:9px}.kh-right{width:29%}.kh-feature{min-height:58px}.kh-brand strong{font-size:14px}}
 @media(prefers-reduced-motion:reduce){.kingdom-home *{animation:none!important;transition:none!important}}
 </style>
+<style id="kingdom-home-fullscreen-css">
+body:has(#city:not(.hidden))>header{display:none}
+.wrap:has(#city:not(.hidden)){max-width:1220px;padding:8px 10px 24px}
+.wrap:has(#city:not(.hidden))>.stats,.wrap:has(#city:not(.hidden))>nav.tabs{display:none}
+@media(max-width:700px){.wrap:has(#city:not(.hidden)){padding:0 6px 20px}.kingdom-home{min-height:calc(100svh - 28px)}}
+</style>
 </head>
 <body>
 <header><h1>SAVO LEGENDS</h1><p>One kingdom · Two adventures · Shared player world</p></header>
@@ -284,8 +290,8 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
       <div class="kh-brand"><span class="kh-gem">◆</span><strong>SAVO LEGENDS</strong><small>THE KINGDOM CAMP</small></div>
       <div class="kh-top-hud">
         <span class="kh-player">🛡️ <b id="khLevel">Level 1</b></span>
-        <span class="kh-currency">💜 SAVO <b id="khSavo">—</b></span>
-        <span class="kh-currency">🟢 KLV <b id="khKlv">—</b></span>
+        <span class="kh-currency">💜 SAVO <b id="khSavo">Wallet</b></span>
+        <span class="kh-currency">🟢 KLV <b id="khKlv">Wallet</b></span>
         <button type="button" class="kh-account" data-go="account" aria-label="Wallet and account">⚙</button>
       </div>
       <div class="kh-side kh-left" aria-label="Game navigation">
