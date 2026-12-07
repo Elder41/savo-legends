@@ -142,6 +142,17 @@ function decodeBase64Url(value) {
   return Uint8Array.from(atob(padded), char => char.charCodeAt(0));
 }
 
+// Short public tag for a wallet, shown next to chat names (for example "klv1x6…du7s").
+function walletTag(address) {
+  if (!address || typeof address !== "string") return null;
+  return address.slice(0, 6) + "…" + address.slice(-4);
+}
+function withWalletTag(row) {
+  if (!row) return row;
+  const { wallet_address, ...rest } = row;
+  return { ...rest, wallet_tag: walletTag(wallet_address), verified: !!wallet_address };
+}
+
 async function verifyPlayerSession(request, env) {
   // Fail closed until a secure wallet-signature login flow issues these sessions.
   if (!env.PLAYER_SESSION_SECRET) return null;
@@ -986,18 +997,24 @@ export default {
         const after = Math.max(0, Number(url.searchParams.get("after") || 0));
         const result = after > 0
           ? await env.DB.prepare(
-              "SELECT id, display_name, message, created_at FROM savo_chat_messages WHERE room_key = ? AND id > ? ORDER BY id ASC LIMIT 100"
+              "SELECT id, display_name, wallet_address, message, created_at FROM savo_chat_messages WHERE room_key = ? AND id > ? ORDER BY id ASC LIMIT 100"
             ).bind("campfire-main", after).all()
           : await env.DB.prepare(
-              "SELECT id, display_name, message, created_at FROM (SELECT id, display_name, message, created_at FROM savo_chat_messages WHERE room_key = ? ORDER BY id DESC LIMIT 50) ORDER BY id ASC"
+              "SELECT id, display_name, wallet_address, message, created_at FROM (SELECT id, display_name, wallet_address, message, created_at FROM savo_chat_messages WHERE room_key = ? ORDER BY id DESC LIMIT 50) ORDER BY id ASC"
             ).bind("campfire-main").all();
 
-        return json(request, { ok: true, messages: result.results || [] });
+        // The full wallet address is never sent to other players, only a short tag.
+        return json(request, { ok: true, messages: (result.results || []).map(withWalletTag) });
       }
 
       if (url.pathname === "/api/messages" && request.method === "POST") {
         const contentLength = Number(request.headers.get("Content-Length") || 0);
         if (contentLength > 4096) return json(request, { ok: false, error: "Request too large." }, 413);
+
+        // Only signed-in players can post, and the message is bound to the wallet that signed in.
+        const session = await verifyPlayerSession(request, env);
+        if (!session) return json(request, { ok: false, error: "Sign in with Klever Wallet to chat." }, 401);
+        const wallet = session.walletAddress;
 
         const limit = await checkChatRateLimit(env.DB, request);
         if (!limit.allowed) {
@@ -1017,17 +1034,25 @@ export default {
         if (message.length > 500) return json(request, { ok: false, error: "Message is too long (500 characters maximum)." }, 400);
         if (!displayName) return json(request, { ok: false, error: "Enter a player name." }, 400);
 
-        // walletAddress is deliberately not accepted as proof of identity.
-        // Wallet ownership must be verified with a cryptographic signature before it is trusted.
+        // A name belongs to the first wallet that used it in verified messages. Older messages
+        // without a wallet (sent before sign-in was required) do not reserve any name.
+        const owner = await env.DB.prepare(
+          "SELECT wallet_address FROM savo_chat_messages WHERE lower(display_name) = lower(?) AND wallet_address IS NOT NULL AND wallet_address <> ? LIMIT 1"
+        ).bind(displayName, wallet).first();
+        if (owner) {
+          return json(request, { ok: false, error: "That player name is already used by another wallet. Choose a different name." }, 409);
+        }
+
+        // The wallet comes only from the verified session, never from the request body.
         const inserted = await env.DB.prepare(
-          "INSERT INTO savo_chat_messages (room_key, display_name, wallet_address, message) VALUES (?, ?, NULL, ?)"
-        ).bind("campfire-main", displayName, message).run();
+          "INSERT INTO savo_chat_messages (room_key, display_name, wallet_address, message) VALUES (?, ?, ?, ?)"
+        ).bind("campfire-main", displayName, wallet, message).run();
 
         const id = Number(inserted.meta?.last_row_id || 0);
         const saved = await env.DB.prepare(
-          "SELECT id, display_name, message, created_at FROM savo_chat_messages WHERE id = ?"
+          "SELECT id, display_name, wallet_address, message, created_at FROM savo_chat_messages WHERE id = ?"
         ).bind(id).first();
-        return json(request, { ok: true, message: saved }, 201);
+        return json(request, { ok: true, message: withWalletTag(saved) }, 201);
       }
 
       return json(request, { ok: false, error: "Not found." }, 404);
