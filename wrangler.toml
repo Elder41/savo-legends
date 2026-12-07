@@ -10,6 +10,12 @@ migrations_dir = "worker/migrations"
 
 [vars]
 APP_ORIGIN = "https://elder41.github.io"
+# Public address that receives the KLV market fee (never a seed or private key).
+KLV_FEE_WALLET = "klv1ltm53p8dx0v0wa9akl6xtfzl2l65j50lzx4aram4yvcnsc7nz4ks5etfxr"
+# Fee in basis points: 300 = 3%.
+KLV_FEE_BPS = "300"
+# Minimum KLV offer price in units (1 KLV = 1000000): 10 KLV, so the price stays above Klever's network fee.
+KLV_MIN_PRICE_UNITS = "10000000"
 
 [observability]
 enabled = true

@@ -124,6 +124,53 @@ async function ensureSchema(db) {
   await db.prepare(`
     CREATE TABLE IF NOT EXISTS market_guard (ok INTEGER NOT NULL CHECK (ok = 1))
   `).run();
+
+  // KLV market: materials held by the server, paid in KLV directly from the buyer's wallet to the
+  // seller (and the fee to the game's fee wallet). The game never holds KLV.
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS klv_offers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      seller_wallet TEXT NOT NULL,
+      give_item TEXT NOT NULL,
+      give_amount INTEGER NOT NULL CHECK (give_amount > 0),
+      price_units INTEGER NOT NULL CHECK (price_units > 0),
+      status TEXT NOT NULL DEFAULT 'open',
+      buyer_wallet TEXT,
+      tx_hash TEXT,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      closed_at TEXT
+    )
+  `).run();
+  await db.prepare(`
+    CREATE INDEX IF NOT EXISTS idx_klv_offers_status ON klv_offers(status, id)
+  `).run();
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS klv_reservations (
+      id TEXT PRIMARY KEY,
+      offer_id INTEGER NOT NULL,
+      buyer_wallet TEXT NOT NULL,
+      seller_wallet TEXT NOT NULL,
+      seller_units INTEGER NOT NULL,
+      fee_wallet TEXT NOT NULL,
+      fee_units INTEGER NOT NULL,
+      created_at INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active'
+    )
+  `).run();
+  await db.prepare(`
+    CREATE INDEX IF NOT EXISTS idx_klv_reservations_offer ON klv_reservations(offer_id, status, expires_at)
+  `).run();
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS klv_payments (
+      tx_hash TEXT PRIMARY KEY,
+      reservation_id TEXT NOT NULL,
+      offer_id INTEGER NOT NULL,
+      buyer_wallet TEXT NOT NULL,
+      status TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `).run();
 }
 
 async function hashClientIp(ip) {
@@ -965,6 +1012,303 @@ async function handleMarketAction(request, env, action) {
   return json(request, { ok: false, error: "The market is busy. Please try again." }, 409);
 }
 
+// ---- KLV market ------------------------------------------------------------------------------
+// A seller lists materials for a KLV price; the server holds the materials. A buyer reserves the
+// offer, then signs ONE Klever transaction with two KLV transfers: the price minus the fee to the
+// seller and the fee to the game's fee wallet. The server checks the confirmed transaction on the
+// Klever API before it delivers the materials. The game never holds KLV or private keys.
+const KLV_ITEMS = ["stone", "copper", "iron"];
+const KLV_UNITS = 1000000; // KLV has 6 decimals
+const KLV_MAX_PRICE_UNITS = 1000000 * KLV_UNITS;
+const KLV_RESERVATION_SECONDS = 10 * 60;
+// After a reservation expires, nobody else can reserve for this long, so a buyer who paid at the
+// last moment still has time for the confirmation to arrive.
+const KLV_RESERVATION_GRACE_SECONDS = 5 * 60;
+const KLV_MAX_ACTIVE_RESERVATIONS = 2;
+const KLV_TX_HASH = /^[0-9a-f]{64}$/;
+
+function klvConfig(env) {
+  const feeWallet = typeof env.KLV_FEE_WALLET === "string" ? env.KLV_FEE_WALLET.trim() : "";
+  const bps = env.KLV_FEE_BPS === undefined || env.KLV_FEE_BPS === "" ? 300 : Number(env.KLV_FEE_BPS);
+  const minUnits = env.KLV_MIN_PRICE_UNITS === undefined || env.KLV_MIN_PRICE_UNITS === "" ? KLV_UNITS : Number(env.KLV_MIN_PRICE_UNITS);
+  const enabled = !!decodeKleverAddress(feeWallet) && Number.isInteger(bps) && bps >= 0 && bps <= 2000 &&
+    Number.isInteger(minUnits) && minUnits >= 1;
+  return { enabled, feeWallet, bps, minUnits, api: (env.KLEVER_API || "https://api.mainnet.klever.org").replace(/\/+$/, "") };
+}
+// Fee rounds down so the buyer never pays more than the shown percentage.
+function klvSplit(priceUnits, bps) {
+  const fee = Math.floor(priceUnits * bps / 10000);
+  return { fee, seller: priceUnits - fee };
+}
+function formatKlv(units) {
+  const whole = Math.floor(units / KLV_UNITS), frac = String(units % KLV_UNITS).padStart(6, "0").replace(/0+$/, "");
+  return frac ? whole + "." + frac : String(whole);
+}
+// "12", "12.5" or 12.5 -> units. Up to 6 decimals.
+function parseKlvUnits(value) {
+  const text = typeof value === "number" ? String(value) : typeof value === "string" ? value.trim() : "";
+  const m = text.match(/^(\d{1,7})(?:\.(\d{1,6}))?$/);
+  if (!m) return null;
+  const units = Number(m[1]) * KLV_UNITS + Number((m[2] || "").padEnd(6, "0"));
+  return Number.isSafeInteger(units) && units > 0 && units <= KLV_MAX_PRICE_UNITS ? units : null;
+}
+function randomId() {
+  const b = new Uint8Array(12);
+  crypto.getRandomValues(b);
+  return Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
+}
+function nowSeconds() { return Math.floor(Date.now() / 1000); }
+
+// The reservation that currently blocks the offer (not yet expired, or still in its grace time).
+async function liveReservation(db, offerId, now) {
+  return db.prepare(
+    "SELECT * FROM klv_reservations WHERE offer_id = ? AND status = 'active' AND expires_at + ? > ? ORDER BY created_at DESC LIMIT 1"
+  ).bind(offerId, KLV_RESERVATION_GRACE_SECONDS, now).first();
+}
+function publicReservation(r, now) {
+  return {
+    id: r.id,
+    offerId: r.offer_id,
+    memo: "SAVO:" + r.id,
+    expiresAt: r.expires_at,
+    secondsLeft: Math.max(0, r.expires_at - now),
+    payments: [
+      { receiver: r.seller_wallet, units: r.seller_units, klv: formatKlv(r.seller_units), role: "seller" },
+      { receiver: r.fee_wallet, units: r.fee_units, klv: formatKlv(r.fee_units), role: "fee" }
+    ].filter(p => p.units > 0)
+  };
+}
+
+async function handleKlvMarketList(request, env) {
+  const cfg = klvConfig(env);
+  const session = await verifyPlayerSession(request, env);
+  const viewer = session ? session.walletAddress : null;
+  const now = nowSeconds();
+  const rows = (await env.DB.prepare(
+    "SELECT id, seller_wallet, give_item, give_amount, price_units, created_at FROM klv_offers WHERE status = 'open' ORDER BY id DESC LIMIT 100"
+  ).all()).results || [];
+  const offers = [];
+  for (const row of rows) {
+    const live = await liveReservation(env.DB, row.id, now);
+    const split = klvSplit(row.price_units, cfg.bps);
+    offers.push({
+      id: row.id,
+      seller_tag: walletTag(row.seller_wallet),
+      mine: !!viewer && row.seller_wallet === viewer,
+      give_item: row.give_item,
+      give_amount: row.give_amount,
+      price_klv: formatKlv(row.price_units),
+      seller_klv: formatKlv(split.seller),
+      fee_klv: formatKlv(split.fee),
+      reserved: !!live,
+      reserved_by_me: !!live && !!viewer && live.buyer_wallet === viewer,
+      reservation: live && viewer && live.buyer_wallet === viewer ? publicReservation(live, now) : null,
+      created_at: row.created_at
+    });
+  }
+  return json(request, {
+    ok: true, enabled: cfg.enabled, feePercent: cfg.bps / 100, minPriceKlv: formatKlv(cfg.minUnits),
+    reservationMinutes: KLV_RESERVATION_SECONDS / 60, offers
+  });
+}
+
+// Reads a Klever transaction. Returns { found: false } while it is not indexed yet.
+async function fetchKleverTransaction(cfg, hash) {
+  const response = await fetch(cfg.api + "/v1.0/transaction/" + hash, { headers: { Accept: "application/json" } });
+  if (response.status === 404) return { found: false };
+  let body = null;
+  try { body = await response.json(); } catch {}
+  const tx = body && body.data && body.data.transaction;
+  if (!response.ok || !tx) {
+    if (response.status >= 500 || response.status === 400 || (body && /not found/i.test(String(body.error || "")))) return { found: false };
+    throw new Error("Klever API error " + response.status);
+  }
+  return { found: true, tx };
+}
+function decodeTxData(entry) {
+  const out = [String(entry)];
+  try { if (/^[A-Za-z0-9+/=_-]+$/.test(entry)) out.push(new TextDecoder().decode(decodeBase64Url(String(entry).replace(/=+$/, "")))); } catch {}
+  if (/^(?:[0-9a-fA-F]{2})+$/.test(entry)) {
+    const bytes = new Uint8Array(entry.length / 2);
+    for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(entry.slice(i * 2, i * 2 + 2), 16);
+    out.push(new TextDecoder().decode(bytes));
+  }
+  return out;
+}
+// Checks that the transaction is exactly the payment the reservation asked for.
+function checkKlvPayment(tx, reservation) {
+  if (tx.status !== "success" || (tx.resultCode && tx.resultCode !== "Ok")) return "The payment failed on the blockchain.";
+  if (tx.sender !== reservation.buyer_wallet) return "The payment was not sent from your signed-in wallet.";
+  const ts = Number(tx.timestamp);
+  if (!Number.isFinite(ts) || ts < reservation.created_at - 60) return "This payment is older than the reservation.";
+  const contracts = Array.isArray(tx.contract) ? tx.contract : [];
+  const expected = [
+    { to: reservation.seller_wallet, units: reservation.seller_units },
+    { to: reservation.fee_wallet, units: reservation.fee_units }
+  ].filter(p => p.units > 0);
+  if (contracts.length !== expected.length) return "The payment does not match the offer.";
+  const left = [...expected];
+  for (const c of contracts) {
+    const p = c && c.parameter;
+    if (!p || Number(c.type) !== 0 || p.assetId !== "KLV") return "The payment does not match the offer.";
+    const i = left.findIndex(e => e.to === p.toAddress && Number(p.amount) === e.units);
+    if (i === -1) return "The payment does not match the offer.";
+    left.splice(i, 1);
+  }
+  // The memo is optional, but a memo for a different reservation is refused.
+  const memos = (Array.isArray(tx.data) ? tx.data : []).flatMap(decodeTxData).filter(t => t.startsWith("SAVO:"));
+  if (memos.length && !memos.includes("SAVO:" + reservation.id)) return "This payment belongs to a different reservation.";
+  return null;
+}
+
+async function handleKlvMarketAction(request, env, action) {
+  if (!env.PLAYER_SESSION_SECRET) return json(request, { ok: false, error: "Player sign-in is not enabled yet." }, 503);
+  const cfg = klvConfig(env);
+  if (!cfg.enabled) return json(request, { ok: false, error: "KLV trading is not open yet." }, 503);
+  const session = await verifyPlayerSession(request, env);
+  if (!session) return json(request, { ok: false, error: "Sign in with Klever Wallet to trade." }, 401);
+  const wallet = session.walletAddress;
+  const limit = await checkChatRateLimit(env.DB, request, "action", 60);
+  if (!limit.allowed) return json(request, { ok: false, error: "Too many actions. Wait a moment." }, 429);
+
+  let body = {};
+  const text = await request.text();
+  if (text.length > 1024) return json(request, { ok: false, error: "Request too large." }, 413);
+  if (text) { try { body = JSON.parse(text); } catch { return json(request, { ok: false, error: "Invalid JSON body." }, 400); } }
+  const db = env.DB;
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const now = nowSeconds();
+
+    if (action === "create") {
+      const mine = await readProgressRow(db, wallet);
+      if (!mine) return json(request, { ok: false, error: "Sync your progress first." }, 409);
+      const item = body.giveItem, amount = marketInt(body.giveAmount), units = parseKlvUnits(body.priceKlv);
+      if (!KLV_ITEMS.includes(item)) return json(request, { ok: false, error: "Only stone, copper and iron can be sold for KLV." }, 400);
+      if (!amount) return json(request, { ok: false, error: "Amounts must be whole numbers from 1 to 1,000,000." }, 400);
+      if (!units) return json(request, { ok: false, error: "Enter a KLV price (up to 6 decimals)." }, 400);
+      if (units < cfg.minUnits) return json(request, { ok: false, error: "The minimum price is " + formatKlv(cfg.minUnits) + " KLV." }, 400);
+      if (wallet === cfg.feeWallet) return json(request, { ok: false, error: "The fee wallet cannot sell for KLV." }, 409);
+      if (itemCount(mine.progress, item) < amount) return json(request, { ok: false, error: "You do not have enough " + item + "." }, 409);
+      const progress = mine.progress;
+      addItem(progress, item, -amount);
+      const results = await runGuardedBatch(db, [
+        guardStatement(db, "(SELECT version FROM player_progress WHERE wallet_address = ?) = ?", wallet, mine.version),
+        guardStatement(db, "(SELECT COUNT(*) FROM klv_offers WHERE seller_wallet = ? AND status = 'open') < ?", wallet, MARKET_MAX_OPEN_PER_WALLET),
+        db.prepare("INSERT INTO klv_offers (seller_wallet, give_item, give_amount, price_units) VALUES (?, ?, ?, ?)").bind(wallet, item, amount, units),
+        updateProgressStatement(db, wallet, progress)
+      ]);
+      if (!results) {
+        const open = await db.prepare("SELECT COUNT(*) AS n FROM klv_offers WHERE seller_wallet = ? AND status = 'open'").bind(wallet).first();
+        if (open && open.n >= MARKET_MAX_OPEN_PER_WALLET) return json(request, { ok: false, error: "You can have up to 10 open KLV offers." }, 409);
+        continue;
+      }
+      const offerId = Number(results[2].meta && results[2].meta.last_row_id);
+      return json(request, { ok: true, result: { offerId }, version: mine.version + 1, progress });
+    }
+
+    if (action === "confirm") {
+      const reservationId = typeof body.reservationId === "string" ? body.reservationId : "";
+      const txHash = typeof body.txHash === "string" ? body.txHash.trim().toLowerCase() : "";
+      if (!/^[0-9a-f]{24}$/.test(reservationId) || !KLV_TX_HASH.test(txHash)) return json(request, { ok: false, error: "Invalid payment details." }, 400);
+      const reservation = await db.prepare("SELECT * FROM klv_reservations WHERE id = ?").bind(reservationId).first();
+      if (!reservation || reservation.buyer_wallet !== wallet) return json(request, { ok: false, error: "Unknown reservation." }, 404);
+      const used = await db.prepare("SELECT * FROM klv_payments WHERE tx_hash = ?").bind(txHash).first();
+      if (used) {
+        if (used.reservation_id === reservationId && used.status === "delivered") {
+          const mine = await readProgressRow(db, wallet);
+          return json(request, { ok: true, result: { offerId: reservation.offer_id, alreadyDelivered: true }, version: mine && mine.version, progress: mine && mine.progress });
+        }
+        return json(request, { ok: false, error: "This payment was already used." }, 409);
+      }
+      let lookup;
+      try { lookup = await fetchKleverTransaction(cfg, txHash); }
+      catch { return json(request, { ok: false, pending: true, error: "Could not reach the Klever network. Trying again…" }, 202); }
+      if (!lookup.found) return json(request, { ok: false, pending: true, error: "Waiting for the blockchain to confirm the payment…" }, 202);
+      const problem = checkKlvPayment(lookup.tx, reservation);
+      if (problem) return json(request, { ok: false, error: problem }, 409);
+
+      const offer = await db.prepare("SELECT * FROM klv_offers WHERE id = ?").bind(reservation.offer_id).first();
+      const live = await liveReservation(db, reservation.offer_id, now);
+      const deliverable = offer && offer.status === "open" && (!live || live.id === reservationId);
+      if (!deliverable) {
+        // Paid, but the offer went to someone else first. Recorded for a manual refund.
+        await db.prepare("INSERT OR IGNORE INTO klv_payments (tx_hash, reservation_id, offer_id, buyer_wallet, status) VALUES (?, ?, ?, ?, 'refund_needed')")
+          .bind(txHash, reservationId, reservation.offer_id, wallet).run();
+        return json(request, { ok: false, error: "Your payment arrived after this offer was closed. It has been recorded; please contact SAVO support with transaction " + txHash + "." }, 409);
+      }
+      const mine = await readProgressRow(db, wallet);
+      if (!mine) return json(request, { ok: false, error: "Sync your progress first." }, 409);
+      const progress = mine.progress;
+      addItem(progress, offer.give_item, offer.give_amount);
+      const results = await runGuardedBatch(db, [
+        guardStatement(db, "EXISTS (SELECT 1 FROM klv_offers WHERE id = ? AND status = 'open')", offer.id),
+        guardStatement(db, "NOT EXISTS (SELECT 1 FROM klv_payments WHERE tx_hash = ?)", txHash),
+        guardStatement(db, "NOT EXISTS (SELECT 1 FROM klv_reservations WHERE offer_id = ? AND status = 'active' AND id <> ? AND expires_at + ? > ?)", offer.id, reservationId, KLV_RESERVATION_GRACE_SECONDS, now),
+        guardStatement(db, "(SELECT version FROM player_progress WHERE wallet_address = ?) = ?", wallet, mine.version),
+        db.prepare("UPDATE klv_offers SET status = 'sold', buyer_wallet = ?, tx_hash = ?, closed_at = CURRENT_TIMESTAMP WHERE id = ?").bind(wallet, txHash, offer.id),
+        db.prepare("UPDATE klv_reservations SET status = CASE WHEN id = ? THEN 'paid' ELSE 'closed' END WHERE offer_id = ? AND status = 'active'").bind(reservationId, offer.id),
+        db.prepare("INSERT INTO klv_payments (tx_hash, reservation_id, offer_id, buyer_wallet, status) VALUES (?, ?, ?, ?, 'delivered')").bind(txHash, reservationId, offer.id, wallet),
+        updateProgressStatement(db, wallet, progress)
+      ]);
+      if (!results) continue;
+      return json(request, { ok: true, result: { offerId: offer.id, received: { [offer.give_item]: offer.give_amount }, txHash }, version: mine.version + 1, progress });
+    }
+
+    const offerId = Number(body.offerId);
+    if (!Number.isInteger(offerId) || offerId < 1) return json(request, { ok: false, error: "Unknown offer." }, 400);
+    const offer = await db.prepare("SELECT * FROM klv_offers WHERE id = ?").bind(offerId).first();
+    if (!offer || offer.status !== "open") return json(request, { ok: false, error: "This offer is no longer available." }, 409);
+    const live = await liveReservation(db, offerId, now);
+
+    if (action === "cancel") {
+      if (offer.seller_wallet !== wallet) return json(request, { ok: false, error: "Only the seller can cancel this offer." }, 403);
+      if (live) return json(request, { ok: false, error: "A buyer is paying for this offer right now. Try again in a few minutes." }, 409);
+      const mine = await readProgressRow(db, wallet);
+      if (!mine) return json(request, { ok: false, error: "Sync your progress first." }, 409);
+      const progress = mine.progress;
+      addItem(progress, offer.give_item, offer.give_amount);
+      const results = await runGuardedBatch(db, [
+        guardStatement(db, "EXISTS (SELECT 1 FROM klv_offers WHERE id = ? AND status = 'open' AND seller_wallet = ?)", offerId, wallet),
+        guardStatement(db, "NOT EXISTS (SELECT 1 FROM klv_reservations WHERE offer_id = ? AND status = 'active' AND expires_at + ? > ?)", offerId, KLV_RESERVATION_GRACE_SECONDS, now),
+        guardStatement(db, "(SELECT version FROM player_progress WHERE wallet_address = ?) = ?", wallet, mine.version),
+        db.prepare("UPDATE klv_offers SET status = 'cancelled', closed_at = CURRENT_TIMESTAMP WHERE id = ?").bind(offerId),
+        updateProgressStatement(db, wallet, progress)
+      ]);
+      if (!results) continue;
+      return json(request, { ok: true, result: { offerId, returned: { [offer.give_item]: offer.give_amount } }, version: mine.version + 1, progress });
+    }
+
+    if (action === "reserve") {
+      if (offer.seller_wallet === wallet) return json(request, { ok: false, error: "You cannot buy your own offer." }, 409);
+      if (live) {
+        if (live.buyer_wallet === wallet && live.expires_at > now) return json(request, { ok: true, result: { reservation: publicReservation(live, now) } });
+        if (live.buyer_wallet === wallet) return json(request, { ok: false, error: "Your reservation expired. If you already paid, wait for the confirmation; otherwise try again in a few minutes." }, 409);
+        return json(request, { ok: false, error: "Another player is paying for this offer. Try again in a few minutes." }, 409);
+      }
+      if (!(await readProgressRow(db, wallet))) return json(request, { ok: false, error: "Sync your progress first." }, 409);
+      const split = klvSplit(offer.price_units, cfg.bps);
+      const id = randomId();
+      const results = await runGuardedBatch(db, [
+        guardStatement(db, "EXISTS (SELECT 1 FROM klv_offers WHERE id = ? AND status = 'open')", offerId),
+        guardStatement(db, "NOT EXISTS (SELECT 1 FROM klv_reservations WHERE offer_id = ? AND status = 'active' AND expires_at + ? > ?)", offerId, KLV_RESERVATION_GRACE_SECONDS, now),
+        guardStatement(db, "(SELECT COUNT(*) FROM klv_reservations WHERE buyer_wallet = ? AND status = 'active' AND expires_at > ?) < ?", wallet, now, KLV_MAX_ACTIVE_RESERVATIONS),
+        db.prepare("INSERT INTO klv_reservations (id, offer_id, buyer_wallet, seller_wallet, seller_units, fee_wallet, fee_units, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+          .bind(id, offerId, wallet, offer.seller_wallet, split.seller, cfg.feeWallet, split.fee, now, now + KLV_RESERVATION_SECONDS)
+      ]);
+      if (!results) {
+        const n = await db.prepare("SELECT COUNT(*) AS n FROM klv_reservations WHERE buyer_wallet = ? AND status = 'active' AND expires_at > ?").bind(wallet, now).first();
+        if (n && n.n >= KLV_MAX_ACTIVE_RESERVATIONS) return json(request, { ok: false, error: "Finish or wait for your other reservations first." }, 409);
+        continue;
+      }
+      const reservation = await db.prepare("SELECT * FROM klv_reservations WHERE id = ?").bind(id).first();
+      return json(request, { ok: true, result: { reservation: publicReservation(reservation, now) } });
+    }
+    return json(request, { ok: false, error: "Unknown action." }, 404);
+  }
+  return json(request, { ok: false, error: "The market is busy. Please try again." }, 409);
+}
+
 async function handlePlayerProgress(request, env) {
   if (!env.PLAYER_SESSION_SECRET) {
     return json(request, { ok: false, error: "Player sign-in is not enabled yet." }, 503);
@@ -1179,6 +1523,12 @@ export default {
         return await handleMarketAction(request, env, url.pathname.slice("/api/player/market/".length));
       }
 
+      if (url.pathname === "/api/market/klv-offers" && request.method === "GET") {
+        return await handleKlvMarketList(request, env);
+      }
+      if (["/api/player/klv-market/create", "/api/player/klv-market/reserve", "/api/player/klv-market/confirm", "/api/player/klv-market/cancel"].includes(url.pathname) && request.method === "POST") {
+        return await handleKlvMarketAction(request, env, url.pathname.slice("/api/player/klv-market/".length));
+      }
       if (url.pathname.startsWith("/api/player/") && request.method === "POST") {
         const action = url.pathname.slice("/api/player/".length);
         if (Object.prototype.hasOwnProperty.call(ACTIONS, action)) return await handlePlayerAction(request, env, action);
