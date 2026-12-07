@@ -787,6 +787,15 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     async klvMarket(action, body) {
       return await serverAction("klv-market/" + action, body);
     },
+    // Miner rankings (read only, public; with a session the answer includes the player's own rank).
+    async rankings() {
+      try {
+        const headers = { "Accept": "application/json" };
+        if (token) headers.Authorization = "Bearer " + token;
+        const { response, data } = await fetchJsonWithTimeout(API + "/api/rankings/miners", { headers, cache: "no-store" });
+        return response.ok && data && data.ok ? data : null;
+      } catch (e) { return null; }
+    },
     // Shop: order or confirm a pickaxe pack.
     async shop(action, body) {
       return await serverAction("shop/" + action, body);
@@ -2084,7 +2093,7 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
   el("smBtnShop").addEventListener("click", () => goTab("shop"));
   el("smBtnDaily").addEventListener("click", () => goTab("rewards"));
   el("smBtnForge").addEventListener("click", () => { const f = el("forgeButton"); if (f) f.scrollIntoView({ behavior: "smooth", block: "center" }); });
-  el("smBtnRanks").addEventListener("click", () => toast("Rankings arrive in a coming update."));
+  el("smBtnRanks").addEventListener("click", () => { if (window.savoRankings) window.savoRankings.open(); });
   el("smBtnEvents").addEventListener("click", () => toast("Events arrive in a coming update."));
   document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener("click", () => { if (b.dataset.tab !== "miners") stopAuto(); else setTimeout(() => { layout(); render(); cycleRefresh(); }, 0); }));
 
@@ -2863,6 +2872,40 @@ signInBtn.addEventListener("click", async () => {
   const sync = window.savoSyncProgress;
   if (typeof sync === "function") window.savoSyncProgress = async function () { const out = await sync.apply(this, arguments); refresh(); return out; };
   window.savoDailyMissions = { refresh, get state() { return st; } };
+})();
+</script>
+<div class="lwSheet hidden" id="rkSheet" role="dialog" aria-modal="true" aria-labelledby="rkTitle">
+  <div>
+    <div class="lwTop"><h3 id="rkTitle">🏆 Top miners</h3><button type="button" class="lwIcon" id="rkClose" aria-label="Close">×</button></div>
+    <div class="lwFine">Ranked by mining actions (each tap on MINE). Pickaxes, bonuses, cycles and purchases do not change your position.</div>
+    <div id="rkList"></div>
+    <div id="rkMe" class="lwFine"></div>
+  </div>
+</div>
+<script>
+// Miner rankings sheet, opened by the mine's Ranks button.
+(function () {
+  const $ = id => document.getElementById(id);
+  const esc = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmt = n => Number(n || 0).toLocaleString("en-US");
+  async function open() {
+    $("rkSheet").classList.remove("hidden");
+    $("rkList").innerHTML = '<div class="lwOdds"><span>Loading…</span></div>';
+    $("rkMe").textContent = "";
+    const d = window.savoServer && await window.savoServer.rankings();
+    if (!d) { $("rkList").innerHTML = '<div class="lwOdds"><span>Could not load the rankings. Try again.</span></div>'; return; }
+    const medal = r => r === 1 ? "🥇" : r === 2 ? "🥈" : r === 3 ? "🥉" : "#" + r;
+    $("rkList").innerHTML = d.top.length ? d.top.map(x => '<div class="lwOdds"' + (x.mine ? ' style="color:#7ff0b8"' : "") + "><span>" + esc(medal(x.rank)) + " " + esc(x.tag) + (x.mine ? " (you)" : "") +
+      ' <small style="color:#a99bb8">Lv ' + esc(x.level) + "</small></span><b>" + esc(fmt(x.actions)) + "</b></div>").join("")
+      : '<div class="lwOdds"><span>No miners yet. Be the first!</span></div>';
+    if (d.me) $("rkMe").textContent = d.me.rank ? "Your position: #" + d.me.rank + " with " + fmt(d.me.actions) + " mining actions." : "Mine to enter the ranking.";
+    else $("rkMe").textContent = "Sign in with Klever Wallet to see your position.";
+  }
+  const close = () => $("rkSheet").classList.add("hidden");
+  $("rkClose").addEventListener("click", close);
+  $("rkSheet").addEventListener("click", e => { if (e.target === $("rkSheet")) close(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("rkSheet").classList.contains("hidden")) close(); });
+  window.savoRankings = { open, close };
 })();
 </script>
 </body></html>
