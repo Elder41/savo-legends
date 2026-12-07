@@ -13,3 +13,9 @@ APP_ORIGIN = "https://elder41.github.io"
 
 [observability]
 enabled = true
+
+# Preview builds of non-main branches run `npx wrangler preview`, which requires this block.
+# It points preview versions at the separate preview D1 database, never at production.
+[[previews.d1_databases]]
+binding = "DB"
+database_id = "30573b06-d21c-4bf4-9b0b-d644d90731cb"
