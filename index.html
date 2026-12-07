@@ -85,6 +85,57 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
 @keyframes sm-sel{0%,100%{box-shadow:0 0 14px var(--c)}50%{box-shadow:0 0 34px var(--c),0 0 0 6px rgba(243,201,107,.35)}}
 @media (prefers-reduced-motion:reduce){.smw *{animation:none!important;transition:none!important}}
 </style>
+<style id="savo-lucky-wheel-css">
+.lwEntry{display:flex;align-items:center;gap:14px;margin:12px 0;padding:14px;border-radius:18px;border:2px solid #f3c96b;background:linear-gradient(135deg,#4a2a8c,#241045 60%,#3a1d78);color:#fbf8ff;overflow:hidden}
+.lwEntry svg{flex:0 0 96px;animation:lwTurn 12s linear infinite}
+.lwEntry b{display:block;font-family:Fredoka,system-ui,sans-serif;font-size:21px;color:#f3c96b;line-height:24px}
+.lwEntry span{display:block;font-size:13px;color:#e6d8ff;margin-top:3px}
+.lwEntry button{margin-top:10px;width:100%;min-height:46px;border-radius:14px;border:0;background:linear-gradient(#fff1c2,#f3c96b 50%,#b8801c);color:#2a0e33;font-family:Fredoka,system-ui,sans-serif;font-weight:700;font-size:18px;cursor:pointer}
+.lw{position:fixed;inset:0;z-index:1000;overflow-y:auto;background:radial-gradient(circle at 50% 30%,#4a2a8c,#241045 50%,#0c0618);color:#fff8ef;font-family:Inter,system-ui,sans-serif;-webkit-overflow-scrolling:touch}
+.lw.hidden,.lwEntry.hidden,.lwSheet.hidden,.lwModal.hidden{display:none}
+.lwIn{max-width:430px;margin:0 auto;padding:12px 14px 28px;box-sizing:border-box}
+.lwTop{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.lwIcon{width:48px;height:48px;flex:0 0 48px;border-radius:14px;background:rgba(12,6,24,.8);border:2px solid #9167e8;color:#fff8ef;font-size:22px;font-weight:700;cursor:pointer}
+.lwIcon.gold{border-color:#f3c96b;color:#f3c96b}
+.lwTitle{text-align:center;background:linear-gradient(#5b33a8,#3a1d78);border:2px solid #f3c96b;border-radius:14px;padding:5px 12px}
+.lwTitle b{display:block;font-family:Fredoka,system-ui,sans-serif;font-size:20px;color:#f3c96b;line-height:22px}
+.lwTitle small{font-size:11px;color:#e6d8ff}
+.lwPool{margin-top:12px;background:rgba(12,6,24,.78);border:1px solid #5b33a8;border-radius:14px;padding:8px 12px;font-size:12px;color:#e6d8ff}
+.lwPool .r{display:flex;justify-content:space-between;gap:8px}
+.lwPool .r b{color:#f3c96b}
+.lwBar{height:8px;border-radius:99px;background:#1a0d30;margin:5px 0 6px;overflow:hidden}
+.lwBar i{display:block;height:100%;background:linear-gradient(90deg,#9167e8,#f3c96b)}
+.lwWheelBox{position:relative;width:min(300px,78vw);aspect-ratio:1;margin:22px auto 8px}
+.lwWheelBox>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.lwRot{position:absolute;inset:0}
+.lwRot svg{width:100%;height:100%}
+.lwSpin{display:block;width:100%;min-height:64px;margin-top:14px;border-radius:20px;border:4px solid #5b33a8;background:radial-gradient(circle at 40% 30%,#fff1c2,#f3c96b 50%,#b8801c);color:#2a0e33;font-family:Fredoka,system-ui,sans-serif;font-weight:700;font-size:24px;cursor:pointer}
+.lwSpin:disabled{background:#2a1747;color:#a99bb8;cursor:default}
+.lwSpin.go{animation:lwPulse 2s ease-in-out infinite}
+.lwNote{text-align:center;font-size:12px;color:#c9b8ec;margin-top:8px;min-height:16px}
+.lwHist{margin-top:14px;background:rgba(12,6,24,.85);border:1px solid #5b33a8;border-radius:18px;padding:12px 14px}
+.lwHist h3{margin:0 0 4px;font-family:Fredoka,system-ui,sans-serif;font-size:16px;color:#f3c96b}
+.lwRow{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;padding:8px 0;border-top:1px solid #241045}
+.lwRow small{display:block;color:#a99bb8;font-size:11px}
+.lwChip{flex:0 0 auto;font-size:11px;padding:3px 8px;border-radius:99px;background:#241045;color:#e6d8ff;text-decoration:none;white-space:nowrap}
+.lwChip.paid{background:#123b2a;color:#7ff0b8}
+.lwChip.review{background:#3b1220;color:#ffb3c4}
+.lwSheet{position:fixed;inset:0;z-index:1001;background:rgba(6,3,12,.7);display:flex;align-items:flex-end;justify-content:center}
+.lwSheet>div{width:100%;max-width:430px;max-height:80vh;overflow-y:auto;background:#1a0d30;border-top:2px solid #f3c96b;border-radius:22px 22px 0 0;padding:16px;box-sizing:border-box}
+.lwSheet h3{margin:0;font-family:Fredoka,system-ui,sans-serif;font-size:20px;color:#f3c96b}
+.lwOdds{display:flex;justify-content:space-between;font-size:14px;padding:7px 0;border-top:1px solid #2a1747}
+.lwOdds b{color:#f3c96b}
+.lwFine{font-size:11px;color:#a99bb8;margin-top:8px;line-height:1.5}
+.lwModal{position:fixed;inset:0;z-index:1002;background:rgba(6,3,12,.72);display:flex;align-items:center;justify-content:center;padding:16px}
+.lwModal>div{width:100%;max-width:310px;background:linear-gradient(#3a1d78,#1a0d30);border:3px solid #f3c96b;border-radius:24px;padding:22px;text-align:center;animation:lwPop .45s ease-out}
+.lwModal .big{font-family:Fredoka,system-ui,sans-serif;font-weight:700;font-size:32px;color:#f3c96b;margin:6px 0;word-break:break-word}
+.lwModal p{font-size:13px;color:#e6d8ff;margin:6px 0}
+.lwModal button{margin-top:14px;width:100%;min-height:52px;border-radius:16px;border:0;background:linear-gradient(#fff1c2,#f3c96b 50%,#b8801c);color:#2a0e33;font-family:Fredoka,system-ui,sans-serif;font-weight:700;font-size:20px;cursor:pointer}
+@keyframes lwTurn{to{transform:rotate(360deg)}}
+@keyframes lwPulse{0%,100%{box-shadow:0 0 0 0 rgba(243,201,107,.6)}50%{box-shadow:0 0 0 12px rgba(243,201,107,0)}}
+@keyframes lwPop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.06);opacity:1}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.lwEntry svg,.lwSpin.go,.lwModal>div{animation:none}}
+</style>
 </head>
 <body>
 <header><h1>SAVO LEGENDS</h1><p>One kingdom · Two adventures · Shared player world</p></header>
@@ -117,6 +168,18 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
   <section id="city" class="panel">
     <h2 class="title">🏰 The Kingdom of SAVO</h2>
     <p class="muted">One city connects both adventures. Choose a building to enter its activity.</p>
+    <div class="lwEntry hidden" id="lwEntry">
+      <svg width="96" height="96" viewBox="0 0 120 120" aria-hidden="true">
+        <circle cx="60" cy="60" r="58" fill="#f3c96b"/><circle cx="60" cy="60" r="52" fill="#2a1747"/>
+        <path d="M60 60 L60 8 A52 52 0 0 1 96.8 23.2Z" fill="#5b33a8"/><path d="M60 60 L96.8 23.2 A52 52 0 0 1 112 60Z" fill="#3a1d78"/>
+        <path d="M60 60 L112 60 A52 52 0 0 1 96.8 96.8Z" fill="#5b33a8"/><path d="M60 60 L96.8 96.8 A52 52 0 0 1 60 112Z" fill="#3a1d78"/>
+        <path d="M60 60 L60 112 A52 52 0 0 1 23.2 96.8Z" fill="#5b33a8"/><path d="M60 60 L23.2 96.8 A52 52 0 0 1 8 60Z" fill="#3a1d78"/>
+        <path d="M60 60 L8 60 A52 52 0 0 1 23.2 23.2Z" fill="#5b33a8"/><path d="M60 60 L23.2 23.2 A52 52 0 0 1 60 8Z" fill="#3a1d78"/>
+        <circle cx="60" cy="60" r="13" fill="#f3c96b"/><text x="60" y="65.5" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="900" font-size="14" fill="#5b33a8">S</text>
+      </svg>
+      <div style="flex:1;min-width:0"><b>SAVO Lucky Wheel</b><span>Crystals, SAVO, KLV and NFT prizes. 1 free spin every day.</span>
+        <button type="button" id="lwOpen">Spin now</button></div>
+    </div>
     <div class="grid">
       <button class="hero" data-go="heroes"><div class="emoji">🛡️</div><b>Hero Citadel</b><span class="muted">Heroes, missions and adventure</span></button>
       <button class="hero" data-go="miners"><div class="emoji">⛏️</div><b>Crystal Mine</b><span class="muted">Mine ores and gather materials</span></button>
@@ -708,6 +771,19 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     // Shop: order or confirm a pickaxe pack.
     async shop(action, body) {
       return await serverAction("shop/" + action, body);
+    },
+    // SAVO Lucky Wheel. The server decides the prize; the request carries nothing else.
+    async wheelSpin() {
+      return await serverAction("wheel/spin", {});
+    },
+    // Wheel status (slices, odds, pools, and this player's history when signed in). Read only.
+    async wheelStatus() {
+      try {
+        const headers = { "Accept": "application/json" };
+        if (token) headers.Authorization = "Bearer " + token;
+        const { response, data } = await fetchJsonWithTimeout(API + "/api/wheel/status", { headers, cache: "no-store" });
+        return response.ok && data && data.ok ? data : null;
+      } catch (e) { return null; }
     },
     async battleStart() {
       if (battleRegistered || !token || syncVersion === null) return;
@@ -2367,6 +2443,266 @@ signInBtn.addEventListener("click", async () => {
   }
 
   window.savoRenderBackups();
+})();
+</script>
+<!-- SAVO Lucky Wheel. Hidden unless the server says the wheel is open for this player. -->
+<div id="lwScreen" class="lw hidden" role="dialog" aria-modal="true" aria-labelledby="lwTitleText">
+  <div class="lwIn">
+    <div class="lwTop">
+      <button type="button" class="lwIcon" id="lwBack" aria-label="Back to the city">‹</button>
+      <div class="lwTitle"><b id="lwTitleText">SAVO Lucky Wheel</b><small>1 free spin every day</small></div>
+      <button type="button" class="lwIcon gold" id="lwInfo" aria-label="Prizes and chances">i</button>
+    </div>
+    <div class="lwPool" id="lwPools"></div>
+    <div class="lwWheelBox">
+      <svg viewBox="0 0 300 300" aria-hidden="true">
+        <defs>
+          <linearGradient id="lwGoldG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1c2"/><stop offset=".5" stop-color="#f3c96b"/><stop offset="1" stop-color="#b8801c"/></linearGradient>
+          <linearGradient id="lwAquaG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d6fdff"/><stop offset=".5" stop-color="#3fd6e8"/><stop offset="1" stop-color="#16708f"/></linearGradient>
+          <radialGradient id="lwHaloG" cx=".5" cy=".5" r=".5"><stop offset=".7" stop-color="#f3c96b" stop-opacity=".5"/><stop offset="1" stop-color="#f3c96b" stop-opacity="0"/></radialGradient>
+        </defs>
+        <circle cx="150" cy="150" r="172" fill="url(#lwHaloG)"/>
+        <circle cx="150" cy="150" r="148" fill="url(#lwGoldG)"/>
+        <circle cx="150" cy="150" r="136" fill="#5b33a8"/>
+        <circle cx="150" cy="150" r="132" fill="#2a1747"/>
+      </svg>
+      <div class="lwRot" id="lwRot"></div>
+      <svg viewBox="0 0 300 300" aria-hidden="true">
+        <circle cx="150" cy="150" r="26" fill="url(#lwGoldG)" stroke="#8a5a14" stroke-width="2"/>
+        <circle cx="150" cy="150" r="17" fill="#5b33a8"/>
+        <text x="150" y="157" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="900" font-size="20" fill="#f3c96b">S</text>
+        <path d="M150 34 L136 -6 Q150 -18 164 -6Z" fill="url(#lwGoldG)" stroke="#8a5a14" stroke-width="2"/>
+        <circle cx="150" cy="-2" r="6" fill="#9167e8"/>
+      </svg>
+    </div>
+    <button type="button" class="lwSpin" id="lwSpinBtn" disabled>…</button>
+    <div class="lwNote" id="lwNote" aria-live="polite"></div>
+    <div class="lwHist"><h3>Reward history</h3><div id="lwHistory"></div></div>
+  </div>
+  <div class="lwSheet hidden" id="lwOddsSheet" role="dialog" aria-modal="true" aria-labelledby="lwOddsTitle">
+    <div>
+      <div class="lwTop"><h3 id="lwOddsTitle">Prizes &amp; chances</h3><button type="button" class="lwIcon" id="lwOddsClose" aria-label="Close">×</button></div>
+      <div id="lwOddsList"></div>
+      <div class="lwFine" id="lwOddsFine"></div>
+    </div>
+  </div>
+  <div class="lwModal hidden" id="lwWin" role="dialog" aria-modal="true" aria-labelledby="lwWinText">
+    <div>
+      <div style="font-family:Fredoka,system-ui,sans-serif;font-weight:700;font-size:16px;color:#e6d8ff">You won</div>
+      <div class="big" id="lwWinText"></div>
+      <p id="lwWinNote"></p>
+      <p id="lwWinPay"></p>
+      <button type="button" id="lwWinOk">Great!</button>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const esc = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  let st = null, rot = 0, spinning = false, drawnKeys = "", pollTimer = null, tickTimer = null, loading = null;
+  const reduced = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // ---- the wheel, drawn from the slices the server publishes ----
+  function point(r, deg) { const a = deg * Math.PI / 180; return [150 + r * Math.sin(a), 150 - r * Math.cos(a)]; }
+  function icon(s) {
+    if (s.kind === "savo") return '<circle r="11" fill="url(#lwGoldG)" stroke="#8a5a14" stroke-width="1.5"/><text y="4.5" text-anchor="middle" font-size="12" font-weight="900" fill="#5b33a8" font-family="system-ui,sans-serif">S</text>';
+    if (s.kind === "klv") return '<circle r="11" fill="url(#lwAquaG)" stroke="#16708f" stroke-width="1.5"/><text y="4.5" text-anchor="middle" font-size="11" font-weight="900" fill="#0c3a4a" font-family="system-ui,sans-serif">K</text>';
+    if (s.kind === "nft") return '<path d="M0 -12 L3.5 -4 L12 -3.5 L5.5 2 L7.5 11 L0 6 L-7.5 11 L-5.5 2 L-12 -3.5 L-3.5 -4Z" fill="#ff9be0" stroke="#fff" stroke-width="1"/>';
+    if (/chest/.test(s.key)) return '<rect x="-12" y="-5" width="24" height="15" rx="3" fill="' + (/rare/.test(s.key) ? "#3f6ad6" : "#8a5a2e") + '"/><rect x="-12" y="-10" width="24" height="7" rx="3" fill="' + (/rare/.test(s.key) ? "#5a86f0" : "#a8703a") + '"/><rect x="-3" y="-4" width="6" height="7" rx="1" fill="#f3c96b"/>';
+    if (/stone/.test(s.key)) return '<path d="M-12 8 Q-13 -2 -5 -7 Q2 -11 9 -5 Q14 1 11 8Z" fill="#a99bb8"/>';
+    if (/pickaxe/.test(s.key)) return '<g transform="rotate(-35)"><rect x="-1.6" y="-4" width="3.2" height="20" rx="1.6" fill="#9a6331"/><path d="M0 -8 Q11 -10 16 -2 Q9 -5 0 -3Z" fill="#d7e1ee"/><path d="M0 -8 Q-11 -10 -16 -2 Q-9 -5 0 -3Z" fill="#d7e1ee"/></g>';
+    return '<polygon points="0,-12 10,-4 6,10 -6,10 -10,-4" fill="url(#lwAquaG)"/>';
+  }
+  function labelLines(s) {
+    const t = String(s.label);
+    if (s.kind === "nft") return ["NFT", "Prize"];
+    const i = t.indexOf(" ");
+    if (i < 0) return [t, ""];
+    const a = t.slice(0, i), b = t.slice(i + 1);
+    return [a, b.charAt(0).toUpperCase() + b.slice(1)];
+  }
+  function drawWheel(slices) {
+    const keys = slices.map(s => s.key).join(",");
+    if (keys === drawnKeys) return;
+    drawnKeys = keys;
+    const n = slices.length, seg = 360 / n;
+    let out = '<svg viewBox="0 0 300 300" aria-hidden="true">';
+    slices.forEach((s, i) => {
+      const a0 = i * seg - seg / 2, a1 = i * seg + seg / 2;
+      const [x0, y0] = point(128, a0), [x1, y1] = point(128, a1);
+      out += '<path class="lwSlice" d="M150 150 L' + x0.toFixed(1) + " " + y0.toFixed(1) + " A128 128 0 0 1 " + x1.toFixed(1) + " " + y1.toFixed(1) + 'Z" fill="' + (i % 2 ? "#3a1d78" : "#4a2a8c") + '" stroke="#f3c96b" stroke-width="2"/>';
+      const [ix, iy] = point(110, i * seg), [tx, ty] = point(80, i * seg);
+      const [l1, l2] = labelLines(s);
+      out += '<g transform="translate(' + ix.toFixed(1) + " " + iy.toFixed(1) + ") rotate(" + (i * seg).toFixed(1) + ')">' + icon(s) + "</g>";
+      out += '<g transform="translate(' + tx.toFixed(1) + " " + ty.toFixed(1) + ") rotate(" + (i * seg).toFixed(1) + ')"><text text-anchor="middle" font-family="system-ui,sans-serif" font-weight="900" font-size="' + (n > 8 ? 11 : 12) + '" fill="#fff8ef">' + esc(l1) + '</text><text y="11" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="700" font-size="' + (n > 8 ? 8 : 9) + '" fill="#e6d8ff">' + esc(l2) + "</text></g>";
+    });
+    out += "</svg>";
+    $("lwRot").innerHTML = out;
+  }
+
+  // ---- screen ----
+  function countdown(at) {
+    const left = Math.max(0, at - Math.floor(Date.now() / 1000));
+    const h = Math.floor(left / 3600), m = Math.floor(left % 3600 / 60), s = left % 60;
+    return String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+  }
+  function ago(at) {
+    const d = Math.max(0, Math.floor(Date.now() / 1000) - at);
+    if (d < 60) return "Just now";
+    if (d < 3600) return Math.floor(d / 60) + " min ago";
+    if (d < 86400) return Math.floor(d / 3600) + " h ago";
+    const days = Math.floor(d / 86400);
+    return days === 1 ? "Yesterday" : days + " days ago";
+  }
+  function bar(label, used, total, left, unit) {
+    const pct = Number(total) > 0 ? Math.max(0, Math.min(100, Number(left) / Number(total) * 100)) : 0;
+    return '<div class="r"><span>' + esc(label) + "</span><span><b>" + esc(left) + "</b> / " + esc(total) + " " + esc(unit) + " left</span></div>" +
+      '<div class="lwBar"><i style="width:' + pct.toFixed(1) + '%"></i></div>';
+  }
+  function chip(h) {
+    if (!h.payout) return '<span class="lwChip">In inventory</span>';
+    if (h.payout.status === "paid" && h.payout.explorer && /^https:\/\/kleverscan\.org\/transaction\/[0-9a-f]{64}$/.test(h.payout.explorer)) {
+      return '<a class="lwChip paid" href="' + esc(h.payout.explorer) + '" target="_blank" rel="noopener">Paid ✓ View</a>';
+    }
+    if (h.payout.status === "review") return '<span class="lwChip review">Under review</span>';
+    return '<span class="lwChip">Sending…</span>';
+  }
+  function render() {
+    if (!st) return;
+    const p = st.pools;
+    let pools = bar("Today's SAVO prize pool", p.savo.used, p.savo.total, p.savo.left, "SAVO");
+    if (p.klv) pools += bar("Today's KLV prize pool", p.klv.used, p.klv.total, p.klv.left, "KLV");
+    if (p.nft) pools += '<div class="r"><span>NFT prizes available</span><span><b>' + esc(p.nft.available.length) + "</b> · " + esc(p.nft.wonToday) + "/" + esc(p.nft.dailyLimit) + " won today</span></div>";
+    if (!st.payouts.automatic) pools += '<div style="margin-top:4px">Automatic payouts are not active yet. On-chain prizes are saved and sent later.</div>';
+    else if (st.payouts.paused) pools += '<div style="margin-top:4px">Payouts are paused for a safety check. Your prizes are saved.</div>';
+    $("lwPools").innerHTML = pools;
+    drawWheel(st.slices);
+
+    const btn = $("lwSpinBtn"), me = st.me;
+    btn.classList.remove("go");
+    let note = "";
+    if (spinning) { btn.disabled = true; btn.textContent = "Spinning…"; }
+    else if (!me) { btn.disabled = true; btn.textContent = "Sign in to spin"; note = "Sign in with Klever Wallet to use your free daily spin."; }
+    else if (!me.synced) { btn.disabled = true; btn.textContent = "Sync first"; note = "Sync your progress first, then spin."; }
+    else if (!me.canSpin) { btn.disabled = true; btn.textContent = "Come back tomorrow"; note = "Next free spin in " + countdown(me.nextSpinAt); }
+    else { btn.disabled = false; btn.textContent = "SPIN · free"; btn.classList.add("go"); note = "1 free spin today · no purchase needed"; }
+    if (me && !me.onchainPrizesUnlocked) note += (note ? " · " : "") + "SAVO, KLV and NFT prizes unlock after " + st.rules.minMineActions + " mining actions (you: " + me.mineActions + ").";
+    if (!$("lwNote").dataset.msg) $("lwNote").textContent = note;
+
+    const hist = me ? me.history : [];
+    $("lwHistory").innerHTML = hist.length ? hist.slice(0, 10).map(h =>
+      '<div class="lwRow"><span>' + esc(h.label) + "<small>" + esc(ago(h.at)) + (h.note ? " · " + esc(h.note) : "") + "</small></span>" + chip(h) + "</div>"
+    ).join("") : '<div class="lwRow"><span>' + (me ? "No spins yet." : "Sign in to see your rewards.") + "</span></div>";
+
+    $("lwOddsList").innerHTML = st.slices.map(s => '<div class="lwOdds"><span>' + esc(s.label) +
+      (s.fallback ? '<small style="display:block;color:#a99bb8;font-size:11px">' + esc(s.fallback) + " if its pool is used up</small>" : "") +
+      "</span><b>" + esc(s.chance) + "%</b></div>").join("");
+    $("lwOddsFine").textContent = "Free to play: one spin every day, no purchase needed. The game server decides every prize with the chances above. " +
+      "Daily pools: " + p.savo.total + " SAVO" + (p.klv ? ", " + p.klv.total + " KLV" : "") + (p.nft ? ", up to " + p.nft.dailyLimit + " NFT" : "") + ". " +
+      "When a pool is used up, its slice gives the crystals shown. NFT prizes appear only while the rewards wallet holds them on the Klever blockchain. " +
+      "SAVO, KLV and NFT prizes are sent to the Klever Wallet you signed in with.";
+
+    const pending = hist.some(h => h.payout && h.payout.status === "pending");
+    clearTimeout(pollTimer);
+    if (pending && !$("lwScreen").classList.contains("hidden")) pollTimer = setTimeout(refresh, 10000);
+  }
+  async function refresh() {
+    const srv = window.savoServer;
+    if (!srv || typeof srv.wheelStatus !== "function") return;
+    if (loading) return loading;
+    loading = (async () => {
+      const s = await srv.wheelStatus();
+      st = s && s.open && Array.isArray(s.slices) && s.slices.length ? s : null;
+      $("lwEntry").classList.toggle("hidden", !st);
+      if (!st) { if (!$("lwScreen").classList.contains("hidden")) close(); return; }
+      if (!spinning) render();
+    })();
+    try { await loading; } finally { loading = null; }
+  }
+  function open() {
+    $("lwScreen").classList.remove("hidden");
+    document.body.style.overflow = "hidden";
+    $("lwNote").dataset.msg = "";
+    render();
+    refresh();
+    clearInterval(tickTimer);
+    tickTimer = setInterval(() => { if (st && st.me && !st.me.canSpin && !spinning && !$("lwNote").dataset.msg) $("lwNote").textContent = "Next free spin in " + countdown(st.me.nextSpinAt); }, 1000);
+  }
+  function close() {
+    $("lwScreen").classList.add("hidden");
+    $("lwOddsSheet").classList.add("hidden");
+    document.body.style.overflow = "";
+    clearInterval(tickTimer); clearTimeout(pollTimer);
+  }
+  function showWin(res) {
+    $("lwWinText").textContent = res.label;
+    $("lwWinNote").textContent = res.note || "";
+    let pay = "Added to your inventory.";
+    if (res.kind !== "game") pay = res.payout && res.payout.automatic
+      ? "It is being sent automatically to your Klever Wallet. The transaction will appear in your reward history."
+      : "Saved. It will be sent automatically to your Klever Wallet as soon as payouts are active.";
+    $("lwWinPay").textContent = pay;
+    $("lwWin").classList.remove("hidden");
+    $("lwWinOk").focus();
+  }
+  async function spin() {
+    if (spinning || !st || !st.me || !st.me.canSpin) return;
+    spinning = true;
+    $("lwNote").dataset.msg = "";
+    render();
+    const r = await window.savoServer.wheelSpin();
+    if (r.error) {
+      spinning = false;
+      $("lwNote").dataset.msg = "1";
+      $("lwNote").textContent = r.error;
+      setTimeout(() => { $("lwNote").dataset.msg = ""; }, 6000);
+      await refresh();
+      return;
+    }
+    const res = r.data.result;
+    const i = st.slices.findIndex(s => s.key === res.slice);
+    const dur = reduced() || i < 0 ? 0 : 4200;
+    if (i >= 0) {
+      const seg = 360 / st.slices.length;
+      rot = rot - (rot % 360) + 360 + 360 * 6 + ((360 - i * seg) % 360);
+      const el = $("lwRot");
+      el.style.transition = dur ? "transform 4.2s cubic-bezier(.12,.6,.1,1)" : "none";
+      el.style.transform = "rotate(" + rot + "deg)";
+    }
+    setTimeout(async () => {
+      spinning = false;
+      showWin(res);
+      await refresh();
+    }, dur + 100);
+  }
+
+  // ---- wiring ----
+  $("lwSpinBtn").addEventListener("click", spin);
+  $("lwBack").addEventListener("click", close);
+  $("lwInfo").addEventListener("click", () => $("lwOddsSheet").classList.remove("hidden"));
+  $("lwOddsClose").addEventListener("click", () => $("lwOddsSheet").classList.add("hidden"));
+  $("lwOddsSheet").addEventListener("click", e => { if (e.target === $("lwOddsSheet")) $("lwOddsSheet").classList.add("hidden"); });
+  $("lwWinOk").addEventListener("click", () => $("lwWin").classList.add("hidden"));
+  $("lwOpen").addEventListener("click", open);
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape" || $("lwScreen").classList.contains("hidden")) return;
+    if (!$("lwWin").classList.contains("hidden")) $("lwWin").classList.add("hidden");
+    else if (!$("lwOddsSheet").classList.contains("hidden")) $("lwOddsSheet").classList.add("hidden");
+    else close();
+  });
+  document.querySelectorAll('[data-tab="city"]').forEach(b => b.addEventListener("click", () => refresh()));
+  // After sign-in (or a wallet switch) the history and the spin button belong to the new wallet.
+  const sync = window.savoSyncProgress;
+  if (typeof sync === "function") {
+    window.savoSyncProgress = async function () {
+      const out = await sync.apply(this, arguments);
+      refresh();
+      return out;
+    };
+  }
+  window.savoLuckyWheel = { refresh, open, close, get state() { return st; } };
+  setTimeout(refresh, 800);
 })();
 </script>
 </body></html>
