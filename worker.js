@@ -1426,8 +1426,15 @@ function shopConfig(env) {
     const u = prices && prices[id] !== undefined ? parseKlvUnits(String(prices[id])) : null;
     if (u) units[id] = u;
   }
-  const enabled = env.SHOP_ENABLED === "true" && !!decodeKleverAddress(receiver);
-  return { enabled, receiver, units, api: (env.KLEVER_API || "https://api.mainnet.klever.org").replace(/\/+$/, "") };
+  const receiverOk = !!decodeKleverAddress(receiver);
+  // Test mode: with SHOP_ENABLED off, the shop works ONLY for the wallets in SHOP_TEST_WALLETS
+  // (comma-separated klv1 addresses). Everyone else sees it closed.
+  const testWallets = (typeof env.SHOP_TEST_WALLETS === "string" ? env.SHOP_TEST_WALLETS : "")
+    .split(",").map(w => w.trim()).filter(w => decodeKleverAddress(w));
+  const enabled = env.SHOP_ENABLED === "true" && receiverOk;
+  const testMode = !enabled && receiverOk && testWallets.length > 0;
+  const openFor = wallet => enabled || (testMode && !!wallet && testWallets.includes(wallet));
+  return { enabled, testMode, openFor, receiver, units, api: (env.KLEVER_API || "https://api.mainnet.klever.org").replace(/\/+$/, "") };
 }
 async function paymentHashUsed(db, txHash) {
   const a = await db.prepare("SELECT 1 AS x FROM used_payments WHERE tx_hash = ?").bind(txHash).first();
@@ -1461,22 +1468,29 @@ function checkShopPayment(tx, order) {
 
 async function handleShopProducts(request, env) {
   const cfg = shopConfig(env);
+  let open = cfg.enabled;
+  if (!open && cfg.testMode) {
+    const session = env.PLAYER_SESSION_SECRET ? await verifyPlayerSession(request, env) : null;
+    open = cfg.openFor(session && session.walletAddress);
+  }
+  // Prices are only shown to someone who can buy.
   const products = Object.entries(SHOP_PRODUCTS).map(([id, p]) => ({
     id, name: p.name, pickaxes: p.pickaxes,
-    price_klv: cfg.units[id] ? formatKlv(cfg.units[id]) : null,
-    available: cfg.enabled && !!cfg.units[id]
+    price_klv: open && cfg.units[id] ? formatKlv(cfg.units[id]) : null,
+    available: open && !!cfg.units[id]
   }));
   const bonus = miningBonusConfig(env);
-  return json(request, { ok: true, enabled: cfg.enabled, products, mining: { bonusMax: bonus.max, dailyCap: bonus.dailyCap, formula: "min(max, 1 + log10(1 + pickaxes))" } });
+  return json(request, { ok: true, enabled: open, testMode: open && !cfg.enabled, products, mining: { bonusMax: bonus.max, dailyCap: bonus.dailyCap, formula: "min(max, 1 + log10(1 + pickaxes))" } });
 }
 
 async function handleShopAction(request, env, action) {
   if (!env.PLAYER_SESSION_SECRET) return json(request, { ok: false, error: "Player sign-in is not enabled yet." }, 503);
   const cfg = shopConfig(env);
-  if (!cfg.enabled) return json(request, { ok: false, error: "The shop is not open yet." }, 503);
+  if (!cfg.enabled && !cfg.testMode) return json(request, { ok: false, error: "The shop is not open yet." }, 503);
   const session = await verifyPlayerSession(request, env);
-  if (!session) return json(request, { ok: false, error: "Sign in with Klever Wallet to buy." }, 401);
+  if (!session) return json(request, { ok: false, error: cfg.enabled ? "Sign in with Klever Wallet to buy." : "The shop is not open yet." }, cfg.enabled ? 401 : 503);
   const wallet = session.walletAddress;
+  if (!cfg.openFor(wallet)) return json(request, { ok: false, error: "The shop is not open yet." }, 503);
   const limit = await checkChatRateLimit(env.DB, request, "action", 60);
   if (!limit.allowed) return json(request, { ok: false, error: "Too many actions. Wait a moment." }, 429);
   let body = {};
