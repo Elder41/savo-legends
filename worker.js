@@ -161,6 +161,34 @@ async function ensureSchema(db) {
   await db.prepare(`
     CREATE INDEX IF NOT EXISTS idx_klv_reservations_offer ON klv_reservations(offer_id, status, expires_at)
   `).run();
+  // Every blockchain transaction accepted by ANY payment system (KLV market, shop, ...). A hash
+  // can be recorded here only once, so one payment can never be claimed twice anywhere.
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS used_payments (
+      tx_hash TEXT PRIMARY KEY,
+      source TEXT NOT NULL,
+      reference TEXT NOT NULL,
+      wallet TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `).run();
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS shop_orders (
+      id TEXT PRIMARY KEY,
+      wallet TEXT NOT NULL,
+      product TEXT NOT NULL,
+      price_units INTEGER NOT NULL,
+      receiver TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      tx_hash TEXT,
+      created_at INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL,
+      delivered_at TEXT
+    )
+  `).run();
+  await db.prepare(`
+    CREATE INDEX IF NOT EXISTS idx_shop_orders_wallet ON shop_orders(wallet, status)
+  `).run();
   await db.prepare(`
     CREATE TABLE IF NOT EXISTS klv_payments (
       tx_hash TEXT PRIMARY KEY,
@@ -577,6 +605,13 @@ function sanitizeProgress(raw) {
   const miners = raw.miners || {};
   for (const k of ["stone", "copper", "iron", "crystal"]) out.miners[k] = progressInt(miners[k], big);
   out.miners.pickaxe = Math.max(1, Math.min(4, progressInt(miners.pickaxe, 4)));
+  // Number of pickaxes owned (bought or earned). Independent of the pickaxe level above.
+  out.miners.pickaxeCount = progressInt(miners.pickaxeCount, big);
+  const bonus = raw.miningBonus || {};
+  out.miningBonus = {
+    day: typeof bonus.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(bonus.day) ? bonus.day : "",
+    extra: progressInt(bonus.extra, big)
+  };
   const heroLevels = raw.heroLevels || {};
   for (const name of PROGRESS_HEROES) out.heroLevels[name] = Math.max(1, Math.min(10, progressInt(heroLevels[name], 10)));
   const stats = raw.miningStats || {};
@@ -621,6 +656,9 @@ function enforceServerAuthority(next, prev) {
   }
   next.crystals = next.miners.crystal;
   next.miners.pickaxe = prev.miners.pickaxe;
+  // Pickaxe count and the daily bonus counter only change through server actions.
+  next.miners.pickaxeCount = prev.miners.pickaxeCount;
+  next.miningBonus = { ...prev.miningBonus };
 
   // Level, XP, wins and hero levels only change through server actions, never through a
   // progress upload: an upload can neither raise them (no free progression) nor lower them
@@ -662,6 +700,8 @@ function capInitialProgress(next) {
   next.miners.crystal = Math.min(next.miners.crystal, c.crystals);
   next.crystals = next.miners.crystal;
   next.miners.pickaxe = Math.min(next.miners.pickaxe, c.pickaxe);
+  next.miners.pickaxeCount = 0;
+  next.miningBonus = { day: "", extra: 0 };
   for (const name of PROGRESS_HEROES) next.heroLevels[name] = Math.min(next.heroLevels[name], c.hero);
   next.miningStats.actions = 0;
   next.miningStats.total = 0;
@@ -685,6 +725,43 @@ function rollMiningDrops(pickaxe) {
   return { stone, copper, iron, crystal };
 }
 
+// Mining bonus from the number of pickaxes (Phase 2, option A). Server-side only.
+//   multiplier = min(MINING_BONUS_MAX, 1 + log10(1 + pickaxeCount))
+// The bonus adds extra stone, copper and iron (never crystals) on top of the normal roll. The
+// extra material a player can get from the bonus is capped per UTC day (MINING_BONUS_DAILY_CAP);
+// after that, mining continues at the normal rate for the pickaxe level.
+function miningBonusConfig(env) {
+  const max = env && env.MINING_BONUS_MAX !== undefined && env.MINING_BONUS_MAX !== "" ? Number(env.MINING_BONUS_MAX) : 4;
+  const cap = env && env.MINING_BONUS_DAILY_CAP !== undefined && env.MINING_BONUS_DAILY_CAP !== "" ? Number(env.MINING_BONUS_DAILY_CAP) : 1000;
+  return {
+    max: Number.isFinite(max) && max >= 1 && max <= 10 ? max : 4,
+    dailyCap: Number.isSafeInteger(cap) && cap >= 0 && cap <= 1000000 ? cap : 1000
+  };
+}
+function miningMultiplier(count, max) {
+  return Math.min(max, 1 + Math.log10(1 + Math.max(0, count)));
+}
+function utcDay(nowMs) { return new Date(nowMs).toISOString().slice(0, 10); }
+// Returns the extra drops and updates progress.miningBonus. Fractions round up or down at random
+// with the right odds, so the average matches the multiplier exactly.
+function applyMiningBonus(progress, drops, cfg, nowMs) {
+  const extra = { stone: 0, copper: 0, iron: 0 };
+  const day = utcDay(nowMs);
+  if (progress.miningBonus.day !== day) progress.miningBonus = { day, extra: 0 };
+  const mult = miningMultiplier(progress.miners.pickaxeCount, cfg.max);
+  let budget = Math.max(0, cfg.dailyCap - progress.miningBonus.extra);
+  if (mult <= 1 || budget <= 0) return { extra, multiplier: mult, capped: budget <= 0 && mult > 1 };
+  for (const k of ["stone", "copper", "iron"]) {
+    const exact = drops[k] * (mult - 1);
+    let n = Math.floor(exact) + (randomFloat() < exact - Math.floor(exact) ? 1 : 0);
+    n = Math.min(n, budget);
+    extra[k] = n;
+    budget -= n;
+  }
+  progress.miningBonus.extra += extra.stone + extra.copper + extra.iron;
+  return { extra, multiplier: mult, capped: progress.miningBonus.extra >= cfg.dailyCap };
+}
+
 async function handlePlayerMine(request, env) {
   if (!env.PLAYER_SESSION_SECRET) {
     return json(request, { ok: false, error: "Player sign-in is not enabled yet." }, 503);
@@ -704,7 +781,14 @@ async function handlePlayerMine(request, env) {
     try { progress = row ? sanitizeProgress(JSON.parse(row.progress_json)) : null; } catch {}
     if (!progress) return json(request, { ok: false, error: "Sync your progress first." }, 409);
 
-    const drops = rollMiningDrops(progress.miners.pickaxe);
+    const base = rollMiningDrops(progress.miners.pickaxe);
+    const bonus = applyMiningBonus(progress, base, miningBonusConfig(env), Date.now());
+    const drops = {
+      stone: base.stone + bonus.extra.stone,
+      copper: base.copper + bonus.extra.copper,
+      iron: base.iron + bonus.extra.iron,
+      crystal: base.crystal
+    };
     progress.miners.stone += drops.stone;
     progress.miners.copper += drops.copper;
     progress.miners.iron += drops.iron;
@@ -720,6 +804,13 @@ async function handlePlayerMine(request, env) {
       return json(request, {
         ok: true,
         drops,
+        bonus: {
+          multiplier: Math.round(bonus.multiplier * 100) / 100,
+          extra: bonus.extra,
+          todayExtra: progress.miningBonus.extra,
+          dailyCap: miningBonusConfig(env).dailyCap,
+          capped: bonus.capped
+        },
         version: row.version + 1,
         miners: progress.miners,
         miningStats: progress.miningStats
@@ -1214,6 +1305,7 @@ async function handleKlvMarketAction(request, env, action) {
       const reservation = await db.prepare("SELECT * FROM klv_reservations WHERE id = ?").bind(reservationId).first();
       if (!reservation || reservation.buyer_wallet !== wallet) return json(request, { ok: false, error: "Unknown reservation." }, 404);
       const used = await db.prepare("SELECT * FROM klv_payments WHERE tx_hash = ?").bind(txHash).first();
+      if (!used && await paymentHashUsed(db, txHash)) return json(request, { ok: false, error: "This payment was already used." }, 409);
       if (used) {
         if (used.reservation_id === reservationId && used.status === "delivered") {
           const mine = await readProgressRow(db, wallet);
@@ -1233,8 +1325,11 @@ async function handleKlvMarketAction(request, env, action) {
       const deliverable = offer && offer.status === "open" && (!live || live.id === reservationId);
       if (!deliverable) {
         // Paid, but the offer went to someone else first. Recorded for a manual refund.
-        await db.prepare("INSERT OR IGNORE INTO klv_payments (tx_hash, reservation_id, offer_id, buyer_wallet, status) VALUES (?, ?, ?, ?, 'refund_needed')")
-          .bind(txHash, reservationId, reservation.offer_id, wallet).run();
+        await db.batch([
+          db.prepare("INSERT OR IGNORE INTO klv_payments (tx_hash, reservation_id, offer_id, buyer_wallet, status) VALUES (?, ?, ?, ?, 'refund_needed')")
+            .bind(txHash, reservationId, reservation.offer_id, wallet),
+          db.prepare("INSERT OR IGNORE INTO used_payments (tx_hash, source, reference, wallet) VALUES (?, 'klv-market-refund', ?, ?)").bind(txHash, reservationId, wallet)
+        ]);
         return json(request, { ok: false, error: "Your payment arrived after this offer was closed. It has been recorded; please contact SAVO support with transaction " + txHash + "." }, 409);
       }
       const mine = await readProgressRow(db, wallet);
@@ -1244,11 +1339,13 @@ async function handleKlvMarketAction(request, env, action) {
       const results = await runGuardedBatch(db, [
         guardStatement(db, "EXISTS (SELECT 1 FROM klv_offers WHERE id = ? AND status = 'open')", offer.id),
         guardStatement(db, "NOT EXISTS (SELECT 1 FROM klv_payments WHERE tx_hash = ?)", txHash),
+        guardStatement(db, "NOT EXISTS (SELECT 1 FROM used_payments WHERE tx_hash = ?)", txHash),
         guardStatement(db, "NOT EXISTS (SELECT 1 FROM klv_reservations WHERE offer_id = ? AND status = 'active' AND id <> ? AND expires_at + ? > ?)", offer.id, reservationId, KLV_RESERVATION_GRACE_SECONDS, now),
         guardStatement(db, "(SELECT version FROM player_progress WHERE wallet_address = ?) = ?", wallet, mine.version),
         db.prepare("UPDATE klv_offers SET status = 'sold', buyer_wallet = ?, tx_hash = ?, closed_at = CURRENT_TIMESTAMP WHERE id = ?").bind(wallet, txHash, offer.id),
         db.prepare("UPDATE klv_reservations SET status = CASE WHEN id = ? THEN 'paid' ELSE 'closed' END WHERE offer_id = ? AND status = 'active'").bind(reservationId, offer.id),
         db.prepare("INSERT INTO klv_payments (tx_hash, reservation_id, offer_id, buyer_wallet, status) VALUES (?, ?, ?, ?, 'delivered')").bind(txHash, reservationId, offer.id, wallet),
+        db.prepare("INSERT INTO used_payments (tx_hash, source, reference, wallet) VALUES (?, 'klv-market', ?, ?)").bind(txHash, reservationId, wallet),
         updateProgressStatement(db, wallet, progress)
       ]);
       if (!results) continue;
@@ -1307,6 +1404,157 @@ async function handleKlvMarketAction(request, env, action) {
     return json(request, { ok: false, error: "Unknown action." }, 404);
   }
   return json(request, { ok: false, error: "The market is busy. Please try again." }, 409);
+}
+
+// ---- Shop (Phase 2): pickaxe packs paid in KLV to SHOP_RECEIVER_WALLET --------------------------
+// Off unless SHOP_ENABLED is "true", SHOP_RECEIVER_WALLET is a valid klv1 address and the product
+// has a price in SHOP_PRICES (JSON, KLV per product, e.g. {"pickaxes_10":"125"}).
+const SHOP_PRODUCTS = {
+  pickaxes_10: { name: "10 pickaxes", pickaxes: 10 },
+  pickaxes_100: { name: "100 pickaxes", pickaxes: 100 },
+  pickaxes_1000: { name: "1,000 pickaxes", pickaxes: 1000 }
+};
+const SHOP_ORDER_SECONDS = 10 * 60;
+const SHOP_MAX_PENDING_ORDERS = 5;
+
+function shopConfig(env) {
+  const receiver = typeof env.SHOP_RECEIVER_WALLET === "string" ? env.SHOP_RECEIVER_WALLET.trim() : "";
+  let prices = {};
+  try { prices = env.SHOP_PRICES ? JSON.parse(env.SHOP_PRICES) : {}; } catch { prices = {}; }
+  const units = {};
+  for (const id of Object.keys(SHOP_PRODUCTS)) {
+    const u = prices && prices[id] !== undefined ? parseKlvUnits(String(prices[id])) : null;
+    if (u) units[id] = u;
+  }
+  const enabled = env.SHOP_ENABLED === "true" && !!decodeKleverAddress(receiver);
+  return { enabled, receiver, units, api: (env.KLEVER_API || "https://api.mainnet.klever.org").replace(/\/+$/, "") };
+}
+async function paymentHashUsed(db, txHash) {
+  const a = await db.prepare("SELECT 1 AS x FROM used_payments WHERE tx_hash = ?").bind(txHash).first();
+  if (a) return true;
+  const b = await db.prepare("SELECT 1 AS x FROM klv_payments WHERE tx_hash = ?").bind(txHash).first();
+  return !!b;
+}
+function publicOrder(o, now) {
+  return {
+    id: o.id, product: o.product, memo: "SAVO:" + o.id, receiver: o.receiver,
+    units: o.price_units, klv: formatKlv(o.price_units),
+    expiresAt: o.expires_at, secondsLeft: Math.max(0, o.expires_at - now), status: o.status
+  };
+}
+// The memo is REQUIRED for shop orders: the transaction must carry exactly this order's reference.
+function checkShopPayment(tx, order) {
+  if (tx.status !== "success" || (tx.resultCode && tx.resultCode !== "Ok")) return "The payment failed on the blockchain.";
+  if (tx.sender !== order.wallet) return "The payment was not sent from your signed-in wallet.";
+  const ts = Number(tx.timestamp);
+  if (!Number.isFinite(ts) || ts < order.created_at - 60) return "This payment is older than the order.";
+  const contracts = Array.isArray(tx.contract) ? tx.contract : [];
+  if (contracts.length !== 1) return "The payment does not match the order.";
+  const c = contracts[0], p = c && c.parameter;
+  if (!p || Number(c.type) !== 0 || p.assetId !== "KLV" || p.toAddress !== order.receiver || Number(p.amount) !== order.price_units) {
+    return "The payment does not match the order.";
+  }
+  const memos = (Array.isArray(tx.data) ? tx.data : []).flatMap(decodeTxData);
+  if (!memos.includes("SAVO:" + order.id)) return "The payment does not carry this order's reference.";
+  return null;
+}
+
+async function handleShopProducts(request, env) {
+  const cfg = shopConfig(env);
+  const products = Object.entries(SHOP_PRODUCTS).map(([id, p]) => ({
+    id, name: p.name, pickaxes: p.pickaxes,
+    price_klv: cfg.units[id] ? formatKlv(cfg.units[id]) : null,
+    available: cfg.enabled && !!cfg.units[id]
+  }));
+  const bonus = miningBonusConfig(env);
+  return json(request, { ok: true, enabled: cfg.enabled, products, mining: { bonusMax: bonus.max, dailyCap: bonus.dailyCap, formula: "min(max, 1 + log10(1 + pickaxes))" } });
+}
+
+async function handleShopAction(request, env, action) {
+  if (!env.PLAYER_SESSION_SECRET) return json(request, { ok: false, error: "Player sign-in is not enabled yet." }, 503);
+  const cfg = shopConfig(env);
+  if (!cfg.enabled) return json(request, { ok: false, error: "The shop is not open yet." }, 503);
+  const session = await verifyPlayerSession(request, env);
+  if (!session) return json(request, { ok: false, error: "Sign in with Klever Wallet to buy." }, 401);
+  const wallet = session.walletAddress;
+  const limit = await checkChatRateLimit(env.DB, request, "action", 60);
+  if (!limit.allowed) return json(request, { ok: false, error: "Too many actions. Wait a moment." }, 429);
+  let body = {};
+  const text = await request.text();
+  if (text.length > 1024) return json(request, { ok: false, error: "Request too large." }, 413);
+  if (text) { try { body = JSON.parse(text); } catch { return json(request, { ok: false, error: "Invalid JSON body." }, 400); } }
+  const db = env.DB;
+  const now = nowSeconds();
+
+  if (action === "order") {
+    const product = body.product;
+    if (!Object.prototype.hasOwnProperty.call(SHOP_PRODUCTS, product) || !cfg.units[product]) return json(request, { ok: false, error: "This product is not for sale." }, 400);
+    if (wallet === cfg.receiver) return json(request, { ok: false, error: "The shop wallet cannot buy from the shop." }, 409);
+    if (!(await readProgressRow(db, wallet))) return json(request, { ok: false, error: "Sync your progress first." }, 409);
+    const id = randomId();
+    const results = await runGuardedBatch(db, [
+      guardStatement(db, "(SELECT COUNT(*) FROM shop_orders WHERE wallet = ? AND status = 'pending' AND expires_at > ?) < ?", wallet, now, SHOP_MAX_PENDING_ORDERS),
+      db.prepare("INSERT INTO shop_orders (id, wallet, product, price_units, receiver, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .bind(id, wallet, product, cfg.units[product], cfg.receiver, now, now + SHOP_ORDER_SECONDS)
+    ]);
+    if (!results) return json(request, { ok: false, error: "Finish or wait for your other orders first." }, 409);
+    const order = await db.prepare("SELECT * FROM shop_orders WHERE id = ?").bind(id).first();
+    return json(request, { ok: true, result: { order: publicOrder(order, now) } });
+  }
+
+  if (action === "confirm") {
+    const orderId = typeof body.orderId === "string" ? body.orderId : "";
+    const txHash = typeof body.txHash === "string" ? body.txHash.trim().toLowerCase() : "";
+    if (!/^[0-9a-f]{24}$/.test(orderId) || !KLV_TX_HASH.test(txHash)) return json(request, { ok: false, error: "Invalid payment details." }, 400);
+    const order = await db.prepare("SELECT * FROM shop_orders WHERE id = ?").bind(orderId).first();
+    if (!order || order.wallet !== wallet) return json(request, { ok: false, error: "Unknown order." }, 404);
+    if (order.status === "delivered") {
+      if (order.tx_hash === txHash) {
+        const mine = await readProgressRow(db, wallet);
+        return json(request, { ok: true, result: { orderId, alreadyDelivered: true }, version: mine && mine.version, progress: mine && mine.progress });
+      }
+      return json(request, { ok: false, error: "This order was already paid with another transaction." }, 409);
+    }
+    if (await paymentHashUsed(db, txHash)) return json(request, { ok: false, error: "This payment was already used." }, 409);
+    let lookup;
+    try { lookup = await fetchKleverTransaction(cfg, txHash); }
+    catch { return json(request, { ok: false, pending: true, error: "Could not reach the Klever network. Trying again…" }, 202); }
+    if (!lookup.found) return json(request, { ok: false, pending: true, error: "Waiting for the blockchain to confirm the payment…" }, 202);
+    const problem = checkShopPayment(lookup.tx, order);
+    if (problem) return json(request, { ok: false, error: problem }, 409);
+
+    // A valid payment is delivered even if the order expired meanwhile: the player paid for it.
+    const product = SHOP_PRODUCTS[order.product];
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const mine = await readProgressRow(db, wallet);
+      if (!mine) return json(request, { ok: false, error: "Sync your progress first." }, 409);
+      const progress = mine.progress;
+      progress.miners.pickaxeCount += product.pickaxes;
+      const results = await runGuardedBatch(db, [
+        guardStatement(db, "EXISTS (SELECT 1 FROM shop_orders WHERE id = ? AND wallet = ? AND status = 'pending')", orderId, wallet),
+        guardStatement(db, "NOT EXISTS (SELECT 1 FROM used_payments WHERE tx_hash = ?)", txHash),
+        guardStatement(db, "NOT EXISTS (SELECT 1 FROM klv_payments WHERE tx_hash = ?)", txHash),
+        guardStatement(db, "(SELECT version FROM player_progress WHERE wallet_address = ?) = ?", wallet, mine.version),
+        db.prepare("UPDATE shop_orders SET status = 'delivered', tx_hash = ?, delivered_at = CURRENT_TIMESTAMP WHERE id = ?").bind(txHash, orderId),
+        db.prepare("INSERT INTO used_payments (tx_hash, source, reference, wallet) VALUES (?, 'shop', ?, ?)").bind(txHash, orderId, wallet),
+        updateProgressStatement(db, wallet, progress)
+      ]);
+      if (results) {
+        return json(request, { ok: true, result: { orderId, product: order.product, received: { pickaxes: product.pickaxes }, txHash }, version: mine.version + 1, progress });
+      }
+      const again = await db.prepare("SELECT status, tx_hash FROM shop_orders WHERE id = ?").bind(orderId).first();
+      if (again && again.status === "delivered") {
+        if (again.tx_hash === txHash) {
+          const now2 = await readProgressRow(db, wallet);
+          return json(request, { ok: true, result: { orderId, alreadyDelivered: true }, version: now2 && now2.version, progress: now2 && now2.progress });
+        }
+        return json(request, { ok: false, error: "This order was already paid with another transaction." }, 409);
+      }
+      if (await paymentHashUsed(db, txHash)) return json(request, { ok: false, error: "This payment was already used." }, 409);
+    }
+    return json(request, { ok: false, error: "The shop is busy. Please try again." }, 409);
+  }
+  return json(request, { ok: false, error: "Unknown action." }, 404);
 }
 
 async function handlePlayerProgress(request, env) {
@@ -1523,6 +1771,12 @@ export default {
         return await handleMarketAction(request, env, url.pathname.slice("/api/player/market/".length));
       }
 
+      if (url.pathname === "/api/shop/products" && request.method === "GET") {
+        return await handleShopProducts(request, env);
+      }
+      if (["/api/player/shop/order", "/api/player/shop/confirm"].includes(url.pathname) && request.method === "POST") {
+        return await handleShopAction(request, env, url.pathname.slice("/api/player/shop/".length));
+      }
       if (url.pathname === "/api/market/klv-offers" && request.method === "GET") {
         return await handleKlvMarketList(request, env);
       }
