@@ -386,3 +386,54 @@ test("a daily cap of 0 turns the bonus off", async () => {
   const m = await mine(db, B, { ...ENV, MINING_BONUS_DAILY_CAP: "0" });
   assert.deepEqual(m.data.bonus.extra, { stone: 0, copper: 0, iron: 0 });
 });
+
+// ---------- test mode: the shop works only for SHOP_TEST_WALLETS ----------
+const CHARSET = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+function validAddress(seed) {
+  const bytes = [...Array(32)].map((_, i) => (seed * 31 + i * 7) & 255);
+  const words = []; let acc = 0, bits = 0;
+  for (const b of bytes) { acc = (acc << 8) | b; bits += 8; while (bits >= 5) { bits -= 5; words.push((acc >> bits) & 31); } }
+  if (bits) words.push((acc << (5 - bits)) & 31);
+  const G = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
+  const pm = v => { let c = 1; for (const x of v) { const t = c >>> 25; c = ((c & 0x1ffffff) << 5) ^ x; for (let i = 0; i < 5; i++) if ((t >>> i) & 1) c ^= G[i]; } return c >>> 0; };
+  const hrp = [..."klv"].map(c => c.charCodeAt(0) >> 5).concat([0], [..."klv"].map(c => c.charCodeAt(0) & 31));
+  const p = pm([...hrp, ...words, 0, 0, 0, 0, 0, 0]) ^ 1;
+  return "klv1" + [...words, ...[0, 1, 2, 3, 4, 5].map(i => (p >> (5 * (5 - i))) & 31)].map(w => CHARSET[w]).join("");
+}
+const T1 = validAddress(1), T2 = validAddress(2), OUT = validAddress(3);
+const TEST_ENV = { ...ENV, SHOP_ENABLED: undefined, SHOP_TEST_WALLETS: T1 + ", " + T2 + ",not-an-address" };
+
+test("test mode: only SHOP_TEST_WALLETS can see prices, order and confirm", async () => {
+  const db = fresh(); seed(db, T1, {}); seed(db, T2, {}); seed(db, OUT, {});
+  const anon = (await call(db, null, "GET", "/api/shop/products", undefined, TEST_ENV)).data;
+  assert.equal(anon.enabled, false);
+  assert.ok(anon.products.every(p => p.price_klv === null && !p.available), "no prices for visitors");
+  const outsider = (await call(db, OUT, "GET", "/api/shop/products", undefined, TEST_ENV)).data;
+  assert.equal(outsider.enabled, false);
+  assert.ok(outsider.products.every(p => p.price_klv === null));
+  const tester = (await call(db, T1, "GET", "/api/shop/products", undefined, TEST_ENV)).data;
+  assert.equal(tester.enabled, true);
+  assert.equal(tester.testMode, true);
+  assert.equal(tester.products[0].price_klv, "125");
+
+  assert.equal((await order(db, OUT, "pickaxes_10", TEST_ENV)).status, 503, "outsider cannot order");
+  assert.equal((await order(db, null, "pickaxes_10", TEST_ENV)).status, 503, "visitor cannot order");
+  const r = await order(db, T2, "pickaxes_10", TEST_ENV);
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const o = r.data.result.order;
+  const tx = pay(T2, [{ receiver: o.receiver, units: o.units }], { data: memo(o) });
+  const c = await call(db, T2, "POST", "/api/player/shop/confirm", { orderId: o.id, txHash: tx }, TEST_ENV);
+  assert.equal(c.status, 200, JSON.stringify(c.data));
+  assert.equal(progressOf(db, T2).miners.pickaxeCount, 10);
+  assert.equal(db.sqlite.prepare("SELECT source FROM used_payments WHERE tx_hash = ?").get(tx).source, "shop");
+  // An outsider holding an order id and a hash still cannot confirm.
+  assert.equal((await call(db, OUT, "POST", "/api/player/shop/confirm", { orderId: o.id, txHash: tx }, TEST_ENV)).status, 503);
+});
+
+test("test mode needs a valid shop wallet and at least one valid test wallet; SHOP_ENABLED opens it to all", async () => {
+  const db = fresh(); seed(db, T1, {}); seed(db, OUT, {});
+  assert.equal((await order(db, T1, "pickaxes_10", { ...TEST_ENV, SHOP_RECEIVER_WALLET: undefined })).status, 503);
+  assert.equal((await order(db, T1, "pickaxes_10", { ...TEST_ENV, SHOP_TEST_WALLETS: "klv1bad, nope" })).status, 503);
+  assert.equal((await order(db, T1, "pickaxes_10", { ...TEST_ENV, SHOP_TEST_WALLETS: "" })).status, 503);
+  assert.equal((await order(db, OUT, "pickaxes_10", { ...TEST_ENV, SHOP_ENABLED: "true" })).status, 200);
+});
