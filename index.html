@@ -90,6 +90,12 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
 @keyframes sm-dash{to{stroke-dashoffset:-28}}
 @keyframes sm-sel{0%,100%{box-shadow:0 0 14px var(--c)}50%{box-shadow:0 0 34px var(--c),0 0 0 6px rgba(243,201,107,.35)}}
 @media (prefers-reduced-motion:reduce){.smw *{animation:none!important;transition:none!important}}
+.dm{margin-bottom:14px}.dm.hidden{display:none}
+.dmRow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid rgba(255,255,255,.08)}
+.dmRow:first-of-type{border-top:0}.dmMain{flex:1;min-width:0}.dmMain b{display:block}.dmMain small{color:#c9b8ec}
+.dmBar{height:7px;border-radius:99px;background:#1a0d30;margin-top:6px;overflow:hidden}.dmBar i{display:block;height:100%;background:linear-gradient(90deg,#9167e8,#f3c96b)}
+.dmBtn{flex:0 0 auto;min-width:86px;min-height:42px;border-radius:12px;border:0;font-weight:800;cursor:pointer;background:linear-gradient(#fff1c2,#f3c96b 50%,#b8801c);color:#2a0e33}
+.dmBtn:disabled{background:#2a1747;color:#a99bb8;cursor:default}
 </style>
 <style id="savo-lucky-wheel-css">
 .lwEntry{display:flex;align-items:center;gap:14px;margin:12px 0;padding:14px;border-radius:18px;border:2px solid #f3c96b;background:linear-gradient(135deg,#4a2a8c,#241045 60%,#3a1d78);color:#fbf8ff;overflow:hidden}
@@ -211,7 +217,7 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
       <div class="item"><div class="emoji">💎</div><b id="oreCrystal">0</b><span class="muted">Crystals</span></div>
     </div>
     <div class="card" style="margin-top:12px">
-      <div class="row"><h3 class="title">Crystal Mine</h3><span class="tag" id="pickaxeLevel">Wooden Pickaxe · Lv. 1</span></div>
+      <div class="row"><h3 class="title">Crystal Mine</h3><span class="tag" id="pickaxeLevel">Bronze Pickaxe · Lv. 1</span></div>
       <p class="muted">Each mining action uses your pickaxe and gathers a random amount of ore.</p>
       <button class="btn primary" id="mineButton" type="button">⛏️ Mine for materials</button>
       <div class="muted" id="pickaxeBonus" style="margin-top:8px">Pickaxes owned: 0 · no mining bonus yet.</div>
@@ -224,7 +230,7 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
     </div>
     <div class="card" style="margin-top:12px">
       <h3 class="title">Royal Forge</h3>
-      <p class="muted" id="forgeRecipe">Upgrade to Copper Pickaxe: 12 stone + 6 copper.</p>
+      <p class="muted" id="forgeRecipe">Upgrade to Silver Pickaxe: 12 stone + 6 copper.</p>
       <button class="btn" id="forgeButton" type="button">⚒️ Craft / Upgrade Pickaxe</button>
       <div class="log" id="forgeLog" role="status">Better pickaxes increase the amount of ore you collect.</div>
     </div>
@@ -285,6 +291,12 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
 
   <section id="rewards" class="panel hidden">
     <h2 class="title">Rewards Center</h2>
+    <div class="card dm hidden" id="dmPanel">
+      <div class="row"><h3 class="title">📅 Daily missions</h3><span class="tag" id="dmReset">Resets daily</span></div>
+      <p class="muted" id="dmInfo">Complete missions every day for game rewards. Progress is counted by the game server.</p>
+      <div id="dmList"></div>
+      <div class="log" id="dmStatus" role="status"></div>
+    </div>
     <div class="grid">
       <div class="item"><div class="emoji">💜</div><b>SAVO</b><span class="muted">Planned regular game reward</span></div>
       <div class="item"><div class="emoji">🟢</div><b>KLV</b><span class="muted">Planned tournament and event prize</span></div>
@@ -311,7 +323,7 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
       <div class="item"><div class="emoji">🪨</div><b id="invStone">0</b><span class="muted">Mine Stone</span></div>
       <div class="item"><div class="emoji">🟠</div><b id="invCopper">0</b><span class="muted">Mine Copper</span></div>
       <div class="item"><div class="emoji">⛓️</div><b id="invIron">0</b><span class="muted">Mine Iron</span></div>
-      <div class="item"><div class="emoji">⛏️</div><b id="invPickaxe">Wooden</b><span class="muted">Mining Tool</span></div>
+      <div class="item"><div class="emoji">⛏️</div><b id="invPickaxe">Bronze</b><span class="muted">Mining Tool</span></div>
       <div class="item"><div class="emoji">🧰</div><b id="invPickaxeCount">0</b><span class="muted">Pickaxes owned</span></div>
     </div>
     <div class="log" id="inventorySummary">Open chests to collect items. Your latest drops will appear here.</div>
@@ -778,6 +790,19 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     async shop(action, body) {
       return await serverAction("shop/" + action, body);
     },
+    // Daily missions (Stage 2): the server counts progress and pays game rewards once a day.
+    async missionClaim(mission) {
+      return await serverAction("missions/claim", { mission });
+    },
+    async missions() {
+      if (!token) return null;
+      try {
+        const { response, data } = await fetchJsonWithTimeout(API + "/api/player/missions", {
+          headers: { "Accept": "application/json", "Authorization": "Bearer " + token }, cache: "no-store"
+        });
+        return response.ok && data && data.ok ? data : null;
+      } catch (e) { return null; }
+    },
     // SAVO Lucky Wheel. The server decides the prize; the request carries nothing else.
     async wheelSpin() {
       return await serverAction("wheel/spin", {});
@@ -1029,7 +1054,7 @@ function update(){
   $("totalChests").textContent=Object.values(state.chests).reduce((sum,count)=>sum+Number(count||0),0);
   $("inventorySummary").textContent=state.lastDrops||"Open chests to collect items.";
   for(const key of ["stone","copper","iron"])$("inv"+key[0].toUpperCase()+key.slice(1)).textContent=state.miners[key]||0;
-  $("invPickaxe").textContent=["Wooden","Copper","Iron","Crystal"][state.miners.pickaxe-1]+" Lv."+state.miners.pickaxe;
+  $("invPickaxe").textContent=["Bronze","Silver","Gold","Diamond"][state.miners.pickaxe-1]+" Lv."+state.miners.pickaxe;
   $("invPickaxeCount").textContent=state.miners.pickaxeCount||0;
   if(typeof showHero==="function")showHero();
   if(typeof renderMarketplace==="function")renderMarketplace();
@@ -1579,7 +1604,7 @@ const minerDefault={stone:0,copper:0,iron:0,crystal:0,pickaxe:1};
 // Migrate earlier mining progress into the shared SAVO LEGENDS player inventory once.
 try{const legacyMiner=JSON.parse(localStorage.getItem("savoMinersLocal")||"null");if(legacyMiner){for(const k of ["stone","copper","iron","crystal"])state.miners[k]=Math.max(state.miners[k]||0,Number(legacyMiner[k]||0));state.miners.pickaxe=Math.max(state.miners.pickaxe||1,Number(legacyMiner.pickaxe||1));localStorage.removeItem("savoMinersLocal");save();}}catch(e){}
 let minerState=state.miners;
-const pickaxes=[{name:"Wooden",stone:0,copper:0,iron:0,crystal:0,mult:1},{name:"Copper",stone:12,copper:6,iron:0,crystal:0,mult:2},{name:"Iron",stone:20,copper:12,iron:8,crystal:0,mult:3},{name:"Crystal",stone:30,copper:20,iron:15,crystal:8,mult:5}];
+const pickaxes=[{name:"Bronze",stone:0,copper:0,iron:0,crystal:0,mult:1},{name:"Silver",stone:12,copper:6,iron:0,crystal:0,mult:2},{name:"Gold",stone:20,copper:12,iron:8,crystal:0,mult:3},{name:"Diamond",stone:30,copper:20,iron:15,crystal:8,mult:5}];
 function saveMiner(){state.miners=minerState;save();update();}
 function updateMiningJournal(){
   const stats=state.miningStats||{actions:0,total:0};
@@ -1658,12 +1683,12 @@ updateMiner();
       sky: ["#140820", "#3a1342", "#2a0e33", "#12061d"], heart: ["#ffb3d1", "#c03a8a", "#3a1342"], wall: "#2c0f33",
       ledge: ["#5a2550", "#2a0e2c"], ground: ["#2a0e2c", "#4a1b45", "#5e2554"], rock: ["#6a3a63", "#3a1b3c"], rockHi: "#8a5384",
       left: "ruby", right: "amethyst", vein: "ruby", stream: "#ff4f8b", bar: "#ff4f8b", rays: false },
-    { name: "Amethyst Cavern", short: "3 · Amethyst", ores: "Iron, crystal", playable: false, req: "Needs Mining Lv 10 · iron pickaxe",
+    { name: "Amethyst Cavern", short: "3 · Amethyst", ores: "Iron, crystal", playable: false, req: "Needs Mining Lv 10 · Gold pickaxe",
       ring: "#c46cf0", gem: "#c46cf0", disc: "#2a1747", x: 234, y: 246,
       sky: ["#120a2e", "#2e1a5e", "#22134a", "#0c0820"], heart: ["#e9d2ff", "#9167e8", "#2e1a5e"], wall: "#1f1448",
       ledge: ["#3a2a7a", "#170f3a"], ground: ["#1c1240", "#2e1f63", "#3a2878"], rock: ["#5a4a8a", "#2a1f50"], rockHi: "#9a8ad0",
       left: "amethyst", right: "aqua", vein: "amethyst", stream: "#c46cf0", bar: "#c46cf0", rays: true },
-    { name: "Gold Temple", short: "4 · Gold Temple", ores: "Rare crystal, hero shards", playable: false, req: "Needs Mining Lv 20 · crystal pickaxe",
+    { name: "Gold Temple", short: "4 · Gold Temple", ores: "Rare crystal, hero shards", playable: false, req: "Needs Mining Lv 20 · Diamond pickaxe",
       ring: "#f3c96b", gem: "#f3c96b", disc: "#2a1747", x: 94, y: 104,
       sky: ["#1a1206", "#4a3410", "#2e2008", "#120c04"], heart: ["#fff1c2", "#f3c96b", "#4a3410"], wall: "#33240c",
       ledge: ["#5e4620", "#2a1e0c"], ground: ["#2a1e0c", "#4a3616", "#5e4620"], rock: ["#7a6236", "#3a2c14"], rockHi: "#c8a868",
@@ -2786,6 +2811,50 @@ signInBtn.addEventListener("click", async () => {
   }
   window.savoLuckyWheel = { refresh, open, close, get state() { return st; } };
   setTimeout(refresh, 800);
+})();
+</script>
+<script>
+// Daily missions panel (Stage 2). Hidden unless the server says missions are on for this player.
+(function () {
+  const $ = id => document.getElementById(id);
+  const esc = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  let st = null, busy = false;
+  function render() {
+    const panel = $("dmPanel");
+    if (!st || !st.enabled || !st.synced) { panel.classList.add("hidden"); return; }
+    panel.classList.remove("hidden");
+    const left = Math.max(0, st.resetsAt - Math.floor(Date.now() / 1000));
+    $("dmReset").textContent = "Resets in " + Math.floor(left / 3600) + "h " + Math.floor(left % 3600 / 60) + "m";
+    const m = st.mining || {};
+    $("dmInfo").textContent = "Mining today: " + (m.actionsToday || 0) + (m.limit ? " / " + m.limit : "") + " actions · +" + (m.xpToday || 0) + " / " + (m.xpCap || 0) + " XP (1 XP every " + (m.xpEvery || 10) + " mining actions).";
+    $("dmList").innerHTML = st.missions.map(x => {
+      const pct = Math.round(Math.min(1, x.progress / x.target) * 100);
+      const btn = x.claimed ? '<button class="dmBtn" disabled>Claimed ✓</button>'
+        : '<button class="dmBtn" data-dm="' + esc(x.key) + '"' + (x.done ? "" : " disabled") + '>' + (x.done ? "Claim" : esc(x.progress) + " / " + esc(x.target)) + "</button>";
+      return '<div class="dmRow"><div class="dmMain"><b>' + esc(x.title) + "</b><small>Reward: " + esc(x.rewardLabel) + '</small><div class="dmBar"><i style="width:' + pct + '%"></i></div></div>' + btn + "</div>";
+    }).join("");
+  }
+  async function refresh() {
+    const srv = window.savoServer;
+    if (!srv || typeof srv.missions !== "function") return;
+    st = await srv.missions();
+    render();
+  }
+  $("dmList").addEventListener("click", async e => {
+    const b = e.target.closest("[data-dm]");
+    if (!b || busy) return;
+    busy = true; b.disabled = true;
+    const r = await window.savoServer.missionClaim(b.dataset.dm);
+    $("dmStatus").textContent = r.error ? r.error : "🎉 Mission complete: +" + r.data.result.rewardLabel + ". Added to your inventory.";
+    busy = false;
+    await refresh();
+  });
+  document.querySelectorAll('[data-tab="rewards"],[data-go="rewards"]').forEach(b => b.addEventListener("click", () => refresh()));
+  const daily = document.getElementById("smBtnDaily");
+  if (daily) daily.addEventListener("click", () => setTimeout(refresh, 0));
+  const sync = window.savoSyncProgress;
+  if (typeof sync === "function") window.savoSyncProgress = async function () { const out = await sync.apply(this, arguments); refresh(); return out; };
+  window.savoDailyMissions = { refresh, get state() { return st; } };
 })();
 </script>
 </body></html>
