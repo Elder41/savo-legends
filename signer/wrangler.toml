@@ -1,0 +1,34 @@
+# SAVO Lucky Wheel reward signer: a SEPARATE Worker that holds the key of the dedicated rewards
+# wallet. It has no public address: only the game Worker reaches it, through a service binding.
+#
+# NOT DEPLOYED. Deploying it, setting its secrets and funding the rewards wallet all need the
+# owner's written authorization. Setup steps: signer/README.md.
+name = "savo-rewards-signer"
+main = "index.js"
+compatibility_date = "2026-12-01"
+
+# No workers.dev address and no routes: the Worker cannot be called from the internet.
+workers_dev = false
+preview_urls = false
+
+[[durable_objects.bindings]]
+name = "REWARD_SIGNER"
+class_name = "RewardSigner"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RewardSigner"]
+
+[vars]
+# Public address of the DEDICATED rewards wallet (set when the owner creates it).
+REWARD_WALLET_ADDRESS = ""
+KLEVER_CHAIN_ID = "108"
+# SAVO (3 decimals: 1 SAVO = 1000 units). Defaults in code: 100 SAVO per payout, 1,000 SAVO per day.
+# KLV and NFTs stay OFF until these are set (0 = off):
+# SIGNER_KLV_MAX_PER_PAYOUT_UNITS, SIGNER_KLV_DAILY_CAP_UNITS, SIGNER_KLV_PER_WALLET_DAY_UNITS
+# SIGNER_NFT_COLLECTIONS, SIGNER_NFT_DAILY_CAP, SIGNER_NFT_PER_WALLET_DAY
+# Emergency stop: set SIGNER_PAUSED = "true".
+
+# Secrets (set in the Cloudflare dashboard as encrypted secrets, NEVER in this file or in chat):
+#   REWARD_WALLET_PRIVATE_KEY  private key of the rewards wallet only
+#   SIGNER_SHARED_SECRET       same random value as in the game Worker

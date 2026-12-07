@@ -23,6 +23,24 @@ SHOP_TEST_WALLETS = "klv1egf0ls9utkgxxn2avnuvq5nzau5jzdd483340eaq3zkjgxvdjrvqxvc
 # Test prices in KLV, only visible to the test wallets. Final prices are set before opening.
 SHOP_PRICES = '{"pickaxes_10":"1","pickaxes_100":"1","pickaxes_1000":"1"}'
 
+# SAVO Lucky Wheel. Everything below is OFF: no WHEEL_* variable is set, so the wheel, its payouts
+# and its cron work do nothing. Turning it on needs the owner's written authorization, in this order
+# (details in signer/README.md):
+#   1. apply worker/migrations/0004_lucky_wheel.sql to D1;
+#   2. deploy the separate signer Worker (signer/) and set its secrets;
+#   3. uncomment the [[services]] binding and the cron below, and set SIGNER_SHARED_SECRET here as a secret;
+#   4. set WHEEL_REWARDS_WALLET (public address), then WHEEL_TEST_WALLETS for a test, then WHEEL_PAYOUTS_ENABLED.
+# WHEEL_SAVO_DAILY_POOL_UNITS defaults to 1,000 SAVO (1000000 units, SAVO has 3 decimals).
+# KLV prizes stay off until WHEEL_KLV_PRIZE_UNITS and WHEEL_KLV_DAILY_POOL_UNITS are set; NFT prizes
+# until WHEEL_NFT_COLLECTIONS and WHEEL_NFT_DAILY_LIMIT are set.
+#
+# [[services]]
+# binding = "REWARD_SIGNER"
+# service = "savo-rewards-signer"
+#
+# [triggers]
+# crons = ["* * * * *"]
+
 [observability]
 enabled = true
 
