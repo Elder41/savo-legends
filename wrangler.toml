@@ -34,6 +34,9 @@ WHEEL_TEST_WALLETS = "klv1egf0ls9utkgxxn2avnuvq5nzau5jzdd483340eaq3zkjgxvdjrvqxv
 # Public address of the dedicated Lucky Wheel rewards wallet (owner, 2026-12-07). Used to double-check
 # every payout on the blockchain. Payouts stay OFF until WHEEL_PAYOUTS_ENABLED and the signer binding exist.
 WHEEL_REWARDS_WALLET = "klv1zaqzl590ucyrjhv3k4vk3t890zd5ecc4084w7d022sne7fy775fqx92wst"
+# Automatic SAVO payouts ON (owner, 2026-12-07). The wheel itself stays in test mode (WHEEL_TEST_WALLETS).
+# Emergency stop: remove this line, or set SIGNER_PAUSED = "true" on the signer.
+WHEEL_PAYOUTS_ENABLED = "true"
 # Daily missions and mining XP TEST MODE: only this wallet (requested by the owner on 2026-12-07).
 # Needs migration 0006 in D1; without it missions stay off. DAILY_MISSIONS_ENABLED is NOT set.
 DAILY_MISSIONS_TEST_WALLETS = "klv1egf0ls9utkgxxn2avnuvq5nzau5jzdd483340eaq3zkjgxvdjrvqxvc4zg"
@@ -52,16 +55,19 @@ NEW_MATERIALS_TEST_WALLETS = "klv1egf0ls9utkgxxn2avnuvq5nzau5jzdd483340eaq3zkjgx
 # KLV prizes stay off until WHEEL_KLV_PRIZE_UNITS and WHEEL_KLV_DAILY_POOL_UNITS are set; NFT prizes
 # until WHEEL_NFT_COLLECTIONS and WHEEL_NFT_DAILY_LIMIT are set.
 #
-# [[services]]
-# binding = "REWARD_SIGNER"
-# service = "savo-rewards-signer"
-#
-# [triggers]
-# crons = ["* * * * *"]
+# Step 3 done by the owner on 2026-12-07: the signer Worker is deployed and both secrets are set.
 # SAVO MINERS mining cycles (Stage 1). OFF: MINING_CYCLES_ENABLED is not set. Turning it on needs the
 # owner's written authorization: apply worker/migrations/0005_mining_cycles.sql, then test with
 # MINING_CYCLES_TEST_WALLETS, then MINING_CYCLES_ENABLED = "true". Defaults: MINING_CYCLE_SECONDS = 1800
 # (30 minutes), MINING_CYCLE_ROLLS = 20 (one cycle = 20 normal mining rolls of the current pickaxe).
+
+# Private connection to the reward signer (no public address) and the payout cron.
+[[services]]
+binding = "REWARD_SIGNER"
+service = "savo-rewards-signer"
+
+[triggers]
+crons = ["* * * * *"]
 
 [observability]
 enabled = true
