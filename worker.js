@@ -604,6 +604,8 @@ function sanitizeProgress(raw) {
   for (const k of ["common", "rare", "epic", "legendary"]) out.chests[k] = progressInt(chests[k], big);
   const miners = raw.miners || {};
   for (const k of ["stone", "copper", "iron", "crystal"]) out.miners[k] = progressInt(miners[k], big);
+  // Stage 2 materials (Purple Crystals, Gold Ore, Rare Gems): server-only for now.
+  for (const k of SPECIAL_MATERIALS) out.miners[k] = progressInt(miners[k], big);
   out.miners.pickaxe = Math.max(1, Math.min(4, progressInt(miners.pickaxe, 4)));
   // Number of pickaxes owned (bought or earned). Independent of the pickaxe level above.
   out.miners.pickaxeCount = progressInt(miners.pickaxeCount, big);
@@ -665,6 +667,9 @@ function enforceServerAuthority(next, prev) {
   next.miners.pickaxe = prev.miners.pickaxe;
   // Pickaxe count and the daily bonus counter only change through server actions.
   next.miners.pickaxeCount = prev.miners.pickaxeCount;
+  // New materials only change through server actions (nothing spends them yet), so an upload from a
+  // page that does not know them can never erase them.
+  for (const k of SPECIAL_MATERIALS) next.miners[k] = prev.miners[k];
   next.miningBonus = { ...prev.miningBonus };
 
   // Level, XP, wins and hero levels only change through server actions, never through a
@@ -709,6 +714,7 @@ function capInitialProgress(next) {
   next.crystals = next.miners.crystal;
   next.miners.pickaxe = Math.min(next.miners.pickaxe, c.pickaxe);
   next.miners.pickaxeCount = 0;
+  for (const k of SPECIAL_MATERIALS) next.miners[k] = 0;
   next.miningBonus = { day: "", extra: 0 };
   for (const name of PROGRESS_HEROES) next.heroLevels[name] = Math.min(next.heroLevels[name], c.hero);
   next.miningStats.actions = 0;
@@ -725,6 +731,24 @@ function randomFloat() {
   return buffer[0] / 4294967296;
 }
 
+// Stage 2 materials. Gold and Diamond pickaxes (levels 3 and 4) can find Purple Crystals and Gold
+// Ore; only Diamond finds Rare Gems, rarely. OFF unless NEW_MATERIALS_ENABLED is "true" (or
+// NEW_MATERIALS_TEST_WALLETS lists test wallets). Never affected by the pickaxe count bonus.
+const SPECIAL_MATERIALS = ["purple", "gold", "gem"];
+function materialsConfig(env) {
+  const testWallets = (typeof env.NEW_MATERIALS_TEST_WALLETS === "string" ? env.NEW_MATERIALS_TEST_WALLETS : "")
+    .split(",").map(w => w.trim()).filter(w => decodeKleverAddress(w));
+  const enabled = env.NEW_MATERIALS_ENABLED === "true";
+  return { enabled, openFor: wallet => enabled || (!!wallet && testWallets.includes(wallet)) };
+}
+function rollSpecialDrops(pickaxe) {
+  const lv = Math.min(Math.max(pickaxe, 1), 4);
+  return {
+    purple: lv >= 3 && randomFloat() < (lv === 4 ? 0.2 : 0.12) ? 1 : 0,
+    gold: lv >= 3 && randomFloat() < (lv === 4 ? 0.15 : 0.08) ? 1 : 0,
+    gem: lv === 4 && randomFloat() < 0.02 ? 1 : 0
+  };
+}
 function rollMiningDrops(pickaxe) {
   const mult = PICKAXE_MULT[Math.min(Math.max(pickaxe, 1), 4) - 1];
   const stone = 1 + Math.floor(randomFloat() * 3) * mult;
@@ -820,6 +844,8 @@ async function handlePlayerMine(request, env) {
     progress.crystals = progress.miners.crystal;
     progress.miningStats.actions += 1;
     progress.miningStats.total += drops.stone + drops.copper + drops.iron + drops.crystal;
+    const special = materialsConfig(env).openFor(wallet) ? rollSpecialDrops(progress.miners.pickaxe) : null;
+    if (special) for (const k of SPECIAL_MATERIALS) progress.miners[k] += special[k];
 
     const result = await env.DB.prepare(
       "UPDATE player_progress SET progress_json = ?, version = version + 1, updated_at = CURRENT_TIMESTAMP WHERE wallet_address = ? AND version = ?"
@@ -828,6 +854,7 @@ async function handlePlayerMine(request, env) {
       return json(request, {
         ok: true,
         drops,
+        special,
         bonus: {
           multiplier: Math.round(bonus.multiplier * 100) / 100,
           extra: bonus.extra,
@@ -1644,11 +1671,13 @@ async function cycleTableReady(db) {
   const row = await db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'mining_cycles'").first();
   return !!row && Number(row.n) === 1;
 }
-function cycleYield(pickaxe, rolls) {
+function cycleYield(pickaxe, rolls, withSpecial = false) {
   const total = { stone: 0, copper: 0, iron: 0, crystal: 0 };
+  if (withSpecial) for (const k of SPECIAL_MATERIALS) total[k] = 0;
   for (let i = 0; i < rolls; i++) {
     const d = rollMiningDrops(pickaxe);
-    for (const k of Object.keys(total)) total[k] += d[k];
+    for (const k of ["stone", "copper", "iron", "crystal"]) total[k] += d[k];
+    if (withSpecial) { const x = rollSpecialDrops(pickaxe); for (const k of SPECIAL_MATERIALS) total[k] += x[k]; }
   }
   return total;
 }
@@ -1686,7 +1715,7 @@ async function handleMiningCycle(request, env, action) {
     const pickaxe = mine.progress.miners.pickaxe;
     try {
       await db.prepare("INSERT INTO mining_cycles (id, wallet, started_at, ends_at, pickaxe, yield_json, status) VALUES (?, ?, ?, ?, ?, ?, 'running')")
-        .bind(id, wallet, now, now + cfg.seconds, pickaxe, JSON.stringify(cycleYield(pickaxe, cfg.rolls))).run();
+        .bind(id, wallet, now, now + cfg.seconds, pickaxe, JSON.stringify(cycleYield(pickaxe, cfg.rolls, materialsConfig(env).openFor(wallet)))).run();
     } catch (error) {
       if (!/UNIQUE constraint failed/i.test(String(error && (error.message || error)))) throw error;
       const other = await running(); // a start from another tab won the race
@@ -1714,6 +1743,7 @@ async function handleMiningCycle(request, env, action) {
       progress.miners.copper += got.copper;
       progress.miners.iron += got.iron;
       addCrystalsTo(progress, got.crystal);
+      for (const k of SPECIAL_MATERIALS) if (Number.isSafeInteger(got[k]) && got[k] > 0) progress.miners[k] += got[k];
       progress.miningStats.total += got.stone + got.copper + got.iron + got.crystal;
       const results = await runGuardedBatch(db, [
         guardStatement(db, "EXISTS (SELECT 1 FROM mining_cycles WHERE id = ? AND wallet = ? AND status = 'running' AND ends_at <= ?)", current.id, wallet, now),
