@@ -16,6 +16,12 @@ KLV_FEE_WALLET = "klv1ltm53p8dx0v0wa9akl6xtfzl2l65j50lzx4aram4yvcnsc7nz4ks5etfxr
 KLV_FEE_BPS = "300"
 # Minimum KLV offer price in units (1 KLV = 1000000): 10 KLV, so the price stays above Klever's network fee.
 KLV_MIN_PRICE_UNITS = "10000000"
+# Shop (pickaxe packs). SHOP_ENABLED is NOT set: the shop stays closed for everyone except
+# SHOP_TEST_WALLETS (test mode). Receiver confirmed in writing by the owner on 2026-12-07.
+SHOP_RECEIVER_WALLET = "klv1ltm53p8dx0v0wa9akl6xtfzl2l65j50lzx4aram4yvcnsc7nz4ks5etfxr"
+SHOP_TEST_WALLETS = "klv1egf0ls9utkgxxn2avnuvq5nzau5jzdd483340eaq3zkjgxvdjrvqxvc4zg"
+# Test prices in KLV, only visible to the test wallets. Final prices are set before opening.
+SHOP_PRICES = '{"pickaxes_10":"1","pickaxes_100":"1","pickaxes_1000":"1"}'
 
 [observability]
 enabled = true
