@@ -222,7 +222,7 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
         <select id="klvGiveItem" style="width:60%;margin:6px 0 10px;padding:12px;border-radius:10px;border:1px solid var(--line);background:#100d20;color:var(--text)"><option value="stone">Stone</option><option value="copper">Copper</option><option value="iron">Iron</option></select>
       </div>
       <label class="muted" for="klvPrice">Price in KLV</label>
-      <input id="klvPrice" type="text" value="5" inputmode="decimal" autocomplete="off" aria-label="Price in KLV" style="width:100%;margin:6px 0 10px;padding:12px;border-radius:10px;border:1px solid var(--line);background:#100d20;color:var(--text)">
+      <input id="klvPrice" type="text" value="10" inputmode="decimal" autocomplete="off" aria-label="Price in KLV" style="width:100%;margin:6px 0 10px;padding:12px;border-radius:10px;border:1px solid var(--line);background:#100d20;color:var(--text)">
       <div class="muted" id="klvPricePreview"></div>
       <button class="btn primary" id="klvCreate" type="button">＋ Publish KLV offer</button>
       <div class="log" id="klvStatus" role="status">Sign in with Klever Wallet to trade for KLV.</div>
@@ -929,7 +929,7 @@ function klvUnits(text){const m=String(text||"").trim().match(/^(\d{1,7})(?:\.(\
 function klvFormat(units){const w=Math.floor(units/1e6),f=String(units%1e6).padStart(6,"0").replace(/0+$/,"");return f?w+"."+f:String(w);}
 function klvPreview(){
   const units=klvUnits($("klvPrice").value),out=$("klvPricePreview");
-  if(!units){out.textContent="Enter a price like 5 or 2.5";return;}
+  if(!units){out.textContent="Enter a price like 10 or 12.5";return;}
   const fee=Math.floor(units*klvConfig.feePercent*100/10000);
   out.textContent="You receive "+klvFormat(units-fee)+" KLV · fee "+klvFormat(fee)+" KLV ("+klvConfig.feePercent+"%) · minimum "+klvConfig.minPriceKlv+" KLV";
 }
@@ -970,7 +970,7 @@ $("klvCreate").onclick=async()=>{
   if(klvNeedsSignIn())return;
   const giveItem=$("klvGiveItem").value,giveAmount=Number($("klvGiveAmount").value),units=klvUnits($("klvPrice").value);
   if(!Number.isInteger(giveAmount)||giveAmount<1){$("klvStatus").textContent="Enter a whole number of materials.";return;}
-  if(!units){$("klvStatus").textContent="Enter a KLV price like 5 or 2.5 (up to 6 decimals).";return;}
+  if(!units){$("klvStatus").textContent="Enter a KLV price like 10 or 12.5 (up to 6 decimals).";return;}
   if((state.miners[giveItem]||0)<giveAmount){$("klvStatus").textContent="You do not have enough "+ITEM_NAMES[giveItem]+".";return;}
   const btn=$("klvCreate");btn.disabled=true;$("klvStatus").textContent="Publishing KLV offer...";
   try{
