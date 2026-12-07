@@ -85,7 +85,10 @@ ok("market and shop race on one hash: only the market accepts it", race[0].statu
 const shopAgain = await req("POST", "/api/player/shop/confirm", { orderId: shopOrder.id, txHash: hm }, tB);
 ok("afterwards the shop still refuses it (global registry)", shopAgain.status === 409 && /already used/.test(shopAgain.data.error), JSON.stringify(shopAgain.data));
 const reg = db.prepare("SELECT source, COUNT(*) AS n FROM used_payments GROUP BY source").all();
-ok("used_payments has one row per accepted payment", JSON.stringify(reg) === JSON.stringify([{ source: "klv-market", n: 1 }, { source: "shop", n: reg.find(r => r.source === "shop").n }]) && reg.find(r => r.source === "shop").n >= 4, JSON.stringify(reg));
+const delivered = db.prepare("SELECT COUNT(*) AS n FROM shop_orders WHERE status = 'delivered'").get().n;
+const soldKlv = db.prepare("SELECT COUNT(*) AS n FROM klv_offers WHERE status = 'sold'").get().n;
+const bySource = Object.fromEntries(reg.map(r => [r.source, r.n]));
+ok("used_payments has exactly one row per delivered purchase", bySource.shop === delivered && bySource["klv-market"] === soldKlv, JSON.stringify({ reg, delivered, soldKlv }));
 const dupRows = db.prepare("SELECT tx_hash, COUNT(*) n FROM used_payments GROUP BY tx_hash HAVING n > 1").all();
 ok("no hash appears twice in used_payments", dupRows.length === 0);
 
