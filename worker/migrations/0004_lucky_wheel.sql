@@ -52,13 +52,15 @@ CREATE TABLE IF NOT EXISTS wheel_payout_txs (
 );
 CREATE INDEX IF NOT EXISTS idx_wheel_payout_txs_payout ON wheel_payout_txs(payout_id);
 
--- NFT prizes. The owner adds rows (status 'unverified'); the server marks an item 'available' only
+-- NFT prizes, using the four categories of the NFT Collection (Hero, Weapon, Pet, Item) and its
+-- rarities. The owner adds rows (status 'unverified'); the server marks an item 'available' only
 -- after it sees on the blockchain that the rewards wallet holds it. Only available items appear on
 -- the wheel. 'reserved' = won, waiting for delivery; 'delivered' = sent on chain.
 CREATE TABLE IF NOT EXISTS wheel_nft_items (
   asset_id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
-  category TEXT NOT NULL CHECK (category IN ('hero', 'weapon', 'pet', 'collectible')),
+  category TEXT NOT NULL CHECK (category IN ('hero', 'weapon', 'pet', 'item')),
+  rarity TEXT NOT NULL DEFAULT 'common' CHECK (rarity IN ('common', 'rare', 'epic', 'legendary')),
   image_url TEXT,
   status TEXT NOT NULL DEFAULT 'unverified' CHECK (status IN ('unverified', 'available', 'reserved', 'delivered', 'disabled')),
   spin_id TEXT UNIQUE,
