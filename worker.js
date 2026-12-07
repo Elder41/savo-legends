@@ -98,6 +98,32 @@ async function ensureSchema(db) {
       legendary_chests INTEGER NOT NULL DEFAULT 0 CHECK (legendary_chests >= 0)
     )
   `).run();
+
+  // Shared Trade Hall. Offered items are held by the server (removed from the seller's
+  // progress) while the offer is open.
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS market_offers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      seller_wallet TEXT NOT NULL,
+      give_item TEXT NOT NULL,
+      give_amount INTEGER NOT NULL CHECK (give_amount > 0),
+      want_item TEXT NOT NULL,
+      want_amount INTEGER NOT NULL CHECK (want_amount > 0),
+      status TEXT NOT NULL DEFAULT 'open',
+      buyer_wallet TEXT,
+      fee INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      closed_at TEXT
+    )
+  `).run();
+  await db.prepare(`
+    CREATE INDEX IF NOT EXISTS idx_market_offers_status ON market_offers(status, id)
+  `).run();
+  // Each market write runs as one D1 batch (a single transaction). A guard row that fails this
+  // CHECK aborts and rolls back the whole batch, so a trade is applied completely or not at all.
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS market_guard (ok INTEGER NOT NULL CHECK (ok = 1))
+  `).run();
 }
 
 async function hashClientIp(ip) {
@@ -773,6 +799,172 @@ async function handlePlayerAction(request, env, action) {
   return json(request, { ok: false, error: "Version conflict. Try again." }, 409);
 }
 
+// ---- Shared Trade Hall ----------------------------------------------------------------------
+const MARKET_ITEMS = ["stone", "copper", "iron", "crystal"];
+const MARKET_MAX_AMOUNT = 1000000;
+const MARKET_MAX_OPEN_PER_WALLET = 10;
+const MARKET_FEE_RATE = 0.05;
+
+// 5% of the crystals in a trade (at least 1) is removed from the crystals the receiver gets.
+// Trades of material for material have no fee.
+function marketFee(offer) {
+  const crystals = offer.give_item === "crystal" ? offer.give_amount : offer.want_item === "crystal" ? offer.want_amount : 0;
+  return crystals > 0 ? Math.max(1, Math.ceil(crystals * MARKET_FEE_RATE)) : 0;
+}
+function addItem(progress, item, amount) {
+  if (item === "crystal") addCrystalsTo(progress, amount);
+  else progress.miners[item] += amount;
+}
+function itemCount(progress, item) {
+  return item === "crystal" ? progress.miners.crystal : progress.miners[item];
+}
+function publicOffer(row, viewer) {
+  return {
+    id: row.id,
+    seller_tag: walletTag(row.seller_wallet),
+    mine: !!viewer && row.seller_wallet === viewer,
+    give_item: row.give_item,
+    give_amount: row.give_amount,
+    want_item: row.want_item,
+    want_amount: row.want_amount,
+    fee: marketFee(row),
+    created_at: row.created_at
+  };
+}
+function guardStatement(db, conditionSql, ...params) {
+  return db.prepare("INSERT INTO market_guard (ok) SELECT CASE WHEN " + conditionSql + " THEN 1 ELSE 0 END").bind(...params);
+}
+// Runs the statements as one transaction. Returns false when a guard failed (nothing applied).
+async function runGuardedBatch(db, statements) {
+  try {
+    const results = await db.batch([...statements, db.prepare("DELETE FROM market_guard")]);
+    return results;
+  } catch (error) {
+    if (/CHECK constraint failed/i.test(String(error && (error.message || error)))) return false;
+    throw error;
+  }
+}
+async function readProgressRow(db, wallet) {
+  const row = await db.prepare("SELECT progress_json, version FROM player_progress WHERE wallet_address = ?").bind(wallet).first();
+  if (!row) return null;
+  let progress = null;
+  try { progress = sanitizeProgress(JSON.parse(row.progress_json)); } catch {}
+  return progress ? { progress, version: row.version } : null;
+}
+function updateProgressStatement(db, wallet, progress) {
+  return db.prepare(
+    "UPDATE player_progress SET progress_json = ?, version = version + 1, updated_at = CURRENT_TIMESTAMP WHERE wallet_address = ?"
+  ).bind(JSON.stringify(progress), wallet);
+}
+function marketInt(value) {
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 1 && n <= MARKET_MAX_AMOUNT ? n : null;
+}
+
+async function handleMarketList(request, env) {
+  const session = await verifyPlayerSession(request, env);
+  const viewer = session ? session.walletAddress : null;
+  const result = await env.DB.prepare(
+    "SELECT id, seller_wallet, give_item, give_amount, want_item, want_amount, created_at FROM market_offers WHERE status = 'open' ORDER BY id DESC LIMIT 100"
+  ).all();
+  return json(request, { ok: true, offers: (result.results || []).map(row => publicOffer(row, viewer)) });
+}
+
+async function handleMarketAction(request, env, action) {
+  if (!env.PLAYER_SESSION_SECRET) return json(request, { ok: false, error: "Player sign-in is not enabled yet." }, 503);
+  const session = await verifyPlayerSession(request, env);
+  if (!session) return json(request, { ok: false, error: "Sign in with Klever Wallet to trade." }, 401);
+  const wallet = session.walletAddress;
+  const limit = await checkChatRateLimit(env.DB, request, "action", 60);
+  if (!limit.allowed) return json(request, { ok: false, error: "Too many actions. Wait a moment." }, 429);
+
+  let body = {};
+  const text = await request.text();
+  if (text.length > 1024) return json(request, { ok: false, error: "Request too large." }, 413);
+  if (text) { try { body = JSON.parse(text); } catch { return json(request, { ok: false, error: "Invalid JSON body." }, 400); } }
+  const db = env.DB;
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const mine = await readProgressRow(db, wallet);
+    if (!mine) return json(request, { ok: false, error: "Sync your progress first." }, 409);
+
+    if (action === "create") {
+      const giveItem = body.giveItem, wantItem = body.wantItem;
+      const giveAmount = marketInt(body.giveAmount), wantAmount = marketInt(body.wantAmount);
+      if (!MARKET_ITEMS.includes(giveItem) || !MARKET_ITEMS.includes(wantItem) || giveItem === wantItem) {
+        return json(request, { ok: false, error: "Choose two different items." }, 400);
+      }
+      if (!giveAmount || !wantAmount) return json(request, { ok: false, error: "Amounts must be whole numbers from 1 to 1,000,000." }, 400);
+      if (itemCount(mine.progress, giveItem) < giveAmount) return json(request, { ok: false, error: "You do not have enough " + giveItem + "." }, 409);
+      const progress = mine.progress;
+      addItem(progress, giveItem, -giveAmount);
+      const results = await runGuardedBatch(db, [
+        guardStatement(db, "(SELECT version FROM player_progress WHERE wallet_address = ?) = ?", wallet, mine.version),
+        guardStatement(db, "(SELECT COUNT(*) FROM market_offers WHERE seller_wallet = ? AND status = 'open') < ?", wallet, MARKET_MAX_OPEN_PER_WALLET),
+        db.prepare("INSERT INTO market_offers (seller_wallet, give_item, give_amount, want_item, want_amount) VALUES (?, ?, ?, ?, ?)")
+          .bind(wallet, giveItem, giveAmount, wantItem, wantAmount),
+        updateProgressStatement(db, wallet, progress)
+      ]);
+      if (!results) {
+        const open = await db.prepare("SELECT COUNT(*) AS n FROM market_offers WHERE seller_wallet = ? AND status = 'open'").bind(wallet).first();
+        if (open && open.n >= MARKET_MAX_OPEN_PER_WALLET) return json(request, { ok: false, error: "You can have up to 10 open offers." }, 409);
+        continue;
+      }
+      const offerId = Number(results[2].meta && results[2].meta.last_row_id);
+      return json(request, { ok: true, result: { offerId }, version: mine.version + 1, progress });
+    }
+
+    const offerId = Number(body.offerId);
+    if (!Number.isInteger(offerId) || offerId < 1) return json(request, { ok: false, error: "Unknown offer." }, 400);
+    const offer = await db.prepare("SELECT * FROM market_offers WHERE id = ?").bind(offerId).first();
+    if (!offer || offer.status !== "open") return json(request, { ok: false, error: "This offer is no longer available." }, 409);
+
+    if (action === "cancel") {
+      if (offer.seller_wallet !== wallet) return json(request, { ok: false, error: "Only the seller can cancel this offer." }, 403);
+      const progress = mine.progress;
+      addItem(progress, offer.give_item, offer.give_amount);
+      const results = await runGuardedBatch(db, [
+        guardStatement(db, "EXISTS (SELECT 1 FROM market_offers WHERE id = ? AND status = 'open' AND seller_wallet = ?)", offerId, wallet),
+        guardStatement(db, "(SELECT version FROM player_progress WHERE wallet_address = ?) = ?", wallet, mine.version),
+        db.prepare("UPDATE market_offers SET status = 'cancelled', closed_at = CURRENT_TIMESTAMP WHERE id = ?").bind(offerId),
+        updateProgressStatement(db, wallet, progress)
+      ]);
+      if (!results) continue;
+      return json(request, { ok: true, result: { offerId, returned: { [offer.give_item]: offer.give_amount } }, version: mine.version + 1, progress });
+    }
+
+    // accept
+    if (offer.seller_wallet === wallet) return json(request, { ok: false, error: "You cannot accept your own offer." }, 409);
+    const seller = await readProgressRow(db, offer.seller_wallet);
+    if (!seller) return json(request, { ok: false, error: "This offer is no longer available." }, 409);
+    if (itemCount(mine.progress, offer.want_item) < offer.want_amount) {
+      return json(request, { ok: false, error: "You do not have enough " + offer.want_item + "." }, 409);
+    }
+    const fee = marketFee(offer);
+    const buyerProgress = mine.progress;
+    addItem(buyerProgress, offer.want_item, -offer.want_amount);
+    addItem(buyerProgress, offer.give_item, offer.give_amount - (offer.give_item === "crystal" ? fee : 0));
+    const sellerProgress = seller.progress;
+    addItem(sellerProgress, offer.want_item, offer.want_amount - (offer.want_item === "crystal" ? fee : 0));
+    const results = await runGuardedBatch(db, [
+      guardStatement(db, "EXISTS (SELECT 1 FROM market_offers WHERE id = ? AND status = 'open')", offerId),
+      guardStatement(db, "(SELECT version FROM player_progress WHERE wallet_address = ?) = ?", wallet, mine.version),
+      guardStatement(db, "(SELECT version FROM player_progress WHERE wallet_address = ?) = ?", offer.seller_wallet, seller.version),
+      db.prepare("UPDATE market_offers SET status = 'filled', buyer_wallet = ?, fee = ?, closed_at = CURRENT_TIMESTAMP WHERE id = ?").bind(wallet, fee, offerId),
+      updateProgressStatement(db, wallet, buyerProgress),
+      updateProgressStatement(db, offer.seller_wallet, sellerProgress)
+    ]);
+    if (!results) continue;
+    return json(request, {
+      ok: true,
+      result: { offerId, paid: { [offer.want_item]: offer.want_amount }, received: { [offer.give_item]: offer.give_amount - (offer.give_item === "crystal" ? fee : 0) }, fee },
+      version: mine.version + 1,
+      progress: buyerProgress
+    });
+  }
+  return json(request, { ok: false, error: "The market is busy. Please try again." }, 409);
+}
+
 async function handlePlayerProgress(request, env) {
   if (!env.PLAYER_SESSION_SECRET) {
     return json(request, { ok: false, error: "Player sign-in is not enabled yet." }, 503);
@@ -980,6 +1172,13 @@ export default {
       if (url.pathname === "/api/player/mine" && request.method === "POST") {
         return await handlePlayerMine(request, env);
       }
+      if (url.pathname === "/api/market/offers" && request.method === "GET") {
+        return await handleMarketList(request, env);
+      }
+      if (["/api/player/market/create", "/api/player/market/accept", "/api/player/market/cancel"].includes(url.pathname) && request.method === "POST") {
+        return await handleMarketAction(request, env, url.pathname.slice("/api/player/market/".length));
+      }
+
       if (url.pathname.startsWith("/api/player/") && request.method === "POST") {
         const action = url.pathname.slice("/api/player/".length);
         if (Object.prototype.hasOwnProperty.call(ACTIONS, action)) return await handlePlayerAction(request, env, action);
