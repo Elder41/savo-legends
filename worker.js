@@ -1845,6 +1845,39 @@ function applyMissionReward(progress, r) {
   if (r.chest_common) progress.chests.common += r.chest_common;
 }
 
+// ---- Miner rankings (read only) ------------------------------------------------------------------
+// Ranked by ACTIVE mining actions (miningStats.actions), which only the server raises and which
+// pickaxes, the pickaxe bonus, cycles and purchases do not change: buying pickaxes can never buy a
+// better position. Only short wallet tags are shown, never full addresses.
+const RANK_LIMIT = 20;
+async function handleMinerRankings(request, env) {
+  const db = env.DB;
+  const rows = (await db.prepare(
+    "SELECT wallet_address AS wallet, CAST(json_extract(progress_json, '$.miningStats.actions') AS INTEGER) AS actions, " +
+    "CAST(json_extract(progress_json, '$.level') AS INTEGER) AS level FROM player_progress " +
+    "WHERE CAST(json_extract(progress_json, '$.miningStats.actions') AS INTEGER) > 0 " +
+    "ORDER BY actions DESC, wallet ASC LIMIT ?"
+  ).bind(RANK_LIMIT).all()).results || [];
+  const session = env.PLAYER_SESSION_SECRET ? await verifyPlayerSession(request, env) : null;
+  const viewer = session ? session.walletAddress : null;
+  const out = {
+    ok: true, by: "mining actions",
+    top: rows.map((r, i) => ({ rank: i + 1, tag: walletTag(r.wallet), mine: !!viewer && r.wallet === viewer, actions: Number(r.actions) || 0, level: Math.max(1, Number(r.level) || 1) }))
+  };
+  if (viewer) {
+    const me = await db.prepare(
+      "SELECT CAST(json_extract(progress_json, '$.miningStats.actions') AS INTEGER) AS actions FROM player_progress WHERE wallet_address = ?"
+    ).bind(viewer).first();
+    const actions = me ? Number(me.actions) || 0 : 0;
+    const ahead = actions > 0 ? (await db.prepare(
+      "SELECT COUNT(*) AS n FROM player_progress WHERE CAST(json_extract(progress_json, '$.miningStats.actions') AS INTEGER) > ? " +
+      "OR (CAST(json_extract(progress_json, '$.miningStats.actions') AS INTEGER) = ? AND wallet_address < ?)"
+    ).bind(actions, actions, viewer).first()).n : null;
+    out.me = { tag: walletTag(viewer), actions, rank: actions > 0 ? Number(ahead) + 1 : null };
+  }
+  return json(request, out);
+}
+
 async function handlePlayerProgress(request, env) {
   if (!env.PLAYER_SESSION_SECRET) {
     return json(request, { ok: false, error: "Player sign-in is not enabled yet." }, 503);
@@ -2462,6 +2495,9 @@ export default {
       }
       if (url.pathname === "/api/player/mine" && request.method === "POST") {
         return await handlePlayerMine(request, env);
+      }
+      if (url.pathname === "/api/rankings/miners" && request.method === "GET") {
+        return await handleMinerRankings(request, env);
       }
       if (url.pathname === "/api/player/missions" && request.method === "GET") {
         return await handleDailyMissions(request, env, "list");
