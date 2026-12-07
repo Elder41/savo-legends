@@ -1226,6 +1226,20 @@ function decodeTxData(entry) {
   }
   return out;
 }
+// The token of transfer contract number `index`. Klever's API sometimes leaves assetId out of the
+// contract for plain KLV transfers; then the matching Transfer receipt (same contract index,
+// sender, receiver and amount) says which token actually moved. No assetId anywhere -> null.
+function transferAsset(tx, index) {
+  const c = Array.isArray(tx.contract) ? tx.contract[index] : null;
+  const p = c && c.parameter;
+  if (!p) return null;
+  if (typeof p.assetId === "string" && p.assetId) return p.assetId;
+  const receipts = Array.isArray(tx.receipts) ? tx.receipts : [];
+  const r = receipts.find(x => x && Number(x.type) === 0 && Number(x.cID) === index && x.from === tx.sender &&
+    x.to === p.toAddress && Number(x.value) === Number(p.amount) && typeof x.assetId === "string");
+  return r ? r.assetId : null;
+}
+
 // Checks that the transaction is exactly the payment the reservation asked for.
 function checkKlvPayment(tx, reservation) {
   if (tx.status !== "success" || (tx.resultCode && tx.resultCode !== "Ok")) return "The payment failed on the blockchain.";
@@ -1239,9 +1253,9 @@ function checkKlvPayment(tx, reservation) {
   ].filter(p => p.units > 0);
   if (contracts.length !== expected.length) return "The payment does not match the offer.";
   const left = [...expected];
-  for (const c of contracts) {
+  for (const [index, c] of contracts.entries()) {
     const p = c && c.parameter;
-    if (!p || Number(c.type) !== 0 || p.assetId !== "KLV") return "The payment does not match the offer.";
+    if (!p || Number(c.type) !== 0 || transferAsset(tx, index) !== "KLV") return "The payment does not match the offer.";
     const i = left.findIndex(e => e.to === p.toAddress && Number(p.amount) === e.units);
     if (i === -1) return "The payment does not match the offer.";
     left.splice(i, 1);
@@ -1458,7 +1472,7 @@ function checkShopPayment(tx, order) {
   const contracts = Array.isArray(tx.contract) ? tx.contract : [];
   if (contracts.length !== 1) return "The payment does not match the order.";
   const c = contracts[0], p = c && c.parameter;
-  if (!p || Number(c.type) !== 0 || p.assetId !== "KLV" || p.toAddress !== order.receiver || Number(p.amount) !== order.price_units) {
+  if (!p || Number(c.type) !== 0 || transferAsset(tx, 0) !== "KLV" || p.toAddress !== order.receiver || Number(p.amount) !== order.price_units) {
     return "The payment does not match the order.";
   }
   const memos = (Array.isArray(tx.data) ? tx.data : []).flatMap(decodeTxData);

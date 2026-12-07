@@ -437,3 +437,53 @@ test("test mode needs a valid shop wallet and at least one valid test wallet; SH
   assert.equal((await order(db, T1, "pickaxes_10", { ...TEST_ENV, SHOP_TEST_WALLETS: "" })).status, 503);
   assert.equal((await order(db, OUT, "pickaxes_10", { ...TEST_ENV, SHOP_ENABLED: "true" })).status, 200);
 });
+
+// ---------- token taken from the transfer receipt when the contract leaves assetId out ----------
+function receiptFor(tx, index, overrides = {}) {
+  const p = tx.contract[index].parameter;
+  return { type: 0, typeString: "Transfer", cID: index, assetId: "KLV", from: tx.sender, to: p.toAddress, value: p.amount, ...overrides };
+}
+test("a KLV payment whose contract has no assetId is accepted when its Transfer receipt says KLV", async () => {
+  const db = fresh();
+  const o = (await order(db, B, "pickaxes_10")).data.result.order;
+  const tx = payOrder(o); const t = chain.get(tx);
+  delete t.contract[0].parameter.assetId;
+  t.receipts = [{ type: 19, typeString: "SignedBy", cID: 255, signer: B }, receiptFor(t, 0)];
+  const r = await confirm(db, B, o.id, tx);
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(progressOf(db, B).miners.pickaxeCount, 10);
+});
+test("no assetId and no matching KLV receipt: refused", async () => {
+  const db = fresh();
+  const o = (await order(db, B, "pickaxes_10")).data.result.order;
+  const cases = {
+    "no receipts": () => [],
+    "receipt is another token": t => [receiptFor(t, 0, { assetId: "SAVO-3EX7" })],
+    "receipt to another wallet": t => [receiptFor(t, 0, { to: FEE })],
+    "receipt with another amount": t => [receiptFor(t, 0, { value: t.contract[0].parameter.amount - 1 })],
+    "receipt from another sender": t => [receiptFor(t, 0, { from: C })],
+    "receipt of another contract": t => [receiptFor(t, 0, { cID: 1 })]
+  };
+  for (const [why, make] of Object.entries(cases)) {
+    const tx = payOrder(o); const t = chain.get(tx);
+    delete t.contract[0].parameter.assetId;
+    t.receipts = make(t);
+    assert.equal((await confirm(db, B, o.id, tx)).status, 409, why);
+  }
+  assert.equal(progressOf(db, B).miners.pickaxeCount ?? 0, 0);
+});
+test("KLV market: contracts without assetId are accepted only with matching KLV receipts", async () => {
+  const db = fresh();
+  const c = await call(db, S, "POST", "/api/player/klv-market/create", { giveItem: "stone", giveAmount: 10, priceKlv: "20" });
+  const res = (await call(db, B, "POST", "/api/player/klv-market/reserve", { offerId: c.data.result.offerId })).data.result.reservation;
+  const bad = pay(B, res.payments); const tb = chain.get(bad);
+  tb.contract.forEach(x => delete x.parameter.assetId);
+  tb.receipts = [receiptFor(tb, 0)]; // fee transfer has no receipt
+  assert.equal((await call(db, B, "POST", "/api/player/klv-market/confirm", { reservationId: res.id, txHash: bad })).status, 409);
+  const good = pay(B, res.payments); const tg = chain.get(good);
+  tg.contract.forEach(x => delete x.parameter.assetId);
+  tg.receipts = [receiptFor(tg, 0), receiptFor(tg, 1)];
+  const r = await call(db, B, "POST", "/api/player/klv-market/confirm", { reservationId: res.id, txHash: good });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(progressOf(db, B).miners.stone, 10);
+});
