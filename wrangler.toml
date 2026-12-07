@@ -40,6 +40,10 @@ SHOP_PRICES = '{"pickaxes_10":"1","pickaxes_100":"1","pickaxes_1000":"1"}'
 #
 # [triggers]
 # crons = ["* * * * *"]
+# SAVO MINERS mining cycles (Stage 1). OFF: MINING_CYCLES_ENABLED is not set. Turning it on needs the
+# owner's written authorization: apply worker/migrations/0005_mining_cycles.sql, then test with
+# MINING_CYCLES_TEST_WALLETS, then MINING_CYCLES_ENABLED = "true". Defaults: MINING_CYCLE_SECONDS = 1800
+# (30 minutes), MINING_CYCLE_ROLLS = 20 (one cycle = 20 normal mining rolls of the current pickaxe).
 
 [observability]
 enabled = true

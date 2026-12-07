@@ -1585,6 +1585,122 @@ async function handleShopAction(request, env, action) {
   return json(request, { ok: false, error: "Unknown action." }, 404);
 }
 
+// ---- SAVO MINERS: automatic mining cycles (Stage 1) -------------------------------------------------
+// START MINING records the start time with the SERVER's clock. After MINING_CYCLE_SECONDS (30 minutes)
+// production stops; COLLECT adds the materials to the progress, once. One running cycle per wallet
+// (unique index), nothing accumulates past one cycle, and cycles give no XP, points or rewards: only
+// materials. The yield is decided when the cycle starts (so collecting late or twice changes nothing)
+// and uses the pickaxe level of that moment.
+//
+// OFF unless MINING_CYCLES_ENABLED is "true" (or MINING_CYCLES_TEST_WALLETS lists test wallets) and
+// the table of migration 0005 exists.
+function cycleInt(env, name, def, min, max) {
+  const raw = env[name];
+  if (raw === undefined || raw === "") return def;
+  const n = Number(raw);
+  return Number.isSafeInteger(n) && n >= min && n <= max ? n : def;
+}
+function cycleConfig(env) {
+  const testWallets = (typeof env.MINING_CYCLES_TEST_WALLETS === "string" ? env.MINING_CYCLES_TEST_WALLETS : "")
+    .split(",").map(w => w.trim()).filter(w => decodeKleverAddress(w));
+  const enabled = env.MINING_CYCLES_ENABLED === "true";
+  const testMode = !enabled && testWallets.length > 0;
+  return {
+    enabled, testMode, active: enabled || testMode,
+    openFor: wallet => enabled || (testMode && !!wallet && testWallets.includes(wallet)),
+    seconds: cycleInt(env, "MINING_CYCLE_SECONDS", 30 * 60, 60, 24 * 3600),
+    // How many normal mining rolls one cycle is worth (decided at start, with the pickaxe of that moment).
+    rolls: cycleInt(env, "MINING_CYCLE_ROLLS", 20, 1, 500)
+  };
+}
+async function cycleTableReady(db) {
+  const row = await db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'mining_cycles'").first();
+  return !!row && Number(row.n) === 1;
+}
+function cycleYield(pickaxe, rolls) {
+  const total = { stone: 0, copper: 0, iron: 0, crystal: 0 };
+  for (let i = 0; i < rolls; i++) {
+    const d = rollMiningDrops(pickaxe);
+    for (const k of Object.keys(total)) total[k] += d[k];
+  }
+  return total;
+}
+function publicCycle(c, now) {
+  if (!c) return null;
+  return { id: c.id, startedAt: c.started_at, endsAt: c.ends_at, secondsLeft: Math.max(0, c.ends_at - now), ready: now >= c.ends_at, pickaxe: c.pickaxe };
+}
+
+async function handleMiningCycle(request, env, action) {
+  const cfg = cycleConfig(env);
+  if (!env.PLAYER_SESSION_SECRET || !cfg.active) return json(request, { ok: true, enabled: false });
+  const session = await verifyPlayerSession(request, env);
+  if (!session) return json(request, { ok: false, error: "A verified player session is required." }, 401);
+  const wallet = session.walletAddress;
+  if (!cfg.openFor(wallet) || !(await cycleTableReady(env.DB))) {
+    return action === "status" ? json(request, { ok: true, enabled: false }) : json(request, { ok: false, error: "Mining cycles are not open yet." }, 503);
+  }
+  const db = env.DB;
+  const now = nowSeconds();
+  const running = () => db.prepare("SELECT * FROM mining_cycles WHERE wallet = ? AND status = 'running'").bind(wallet).first();
+  const base = { enabled: true, testMode: cfg.testMode, seconds: cfg.seconds, now };
+
+  if (action === "status") {
+    return json(request, { ok: true, ...base, cycle: publicCycle(await running(), now) });
+  }
+  const limit = await checkChatRateLimit(db, request, "cycle", 30);
+  if (!limit.allowed) return json(request, { ok: false, error: "Too many actions. Wait a moment." }, 429);
+  const mine = await readProgressRow(db, wallet);
+  if (!mine) return json(request, { ok: false, error: "Sync your progress first." }, 409);
+
+  if (action === "start") {
+    const current = await running();
+    if (current) return json(request, { ok: false, error: current.ends_at <= now ? "Collect your materials first." : "Your miners are already working.", cycle: publicCycle(current, now) }, 409);
+    const id = randomId();
+    const pickaxe = mine.progress.miners.pickaxe;
+    try {
+      await db.prepare("INSERT INTO mining_cycles (id, wallet, started_at, ends_at, pickaxe, yield_json, status) VALUES (?, ?, ?, ?, ?, ?, 'running')")
+        .bind(id, wallet, now, now + cfg.seconds, pickaxe, JSON.stringify(cycleYield(pickaxe, cfg.rolls))).run();
+    } catch (error) {
+      if (!/UNIQUE constraint failed/i.test(String(error && (error.message || error)))) throw error;
+      const other = await running(); // a start from another tab won the race
+      return json(request, { ok: false, error: "Your miners are already working.", cycle: publicCycle(other, now) }, 409);
+    }
+    return json(request, { ok: true, ...base, cycle: publicCycle(await running(), now), version: mine.version, progress: mine.progress });
+  }
+
+  if (action === "collect") {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const current = await running();
+      if (!current) {
+        const last = await db.prepare("SELECT * FROM mining_cycles WHERE wallet = ? ORDER BY started_at DESC LIMIT 1").bind(wallet).first();
+        const again = await readProgressRow(db, wallet);
+        if (last && last.status === "collected" && now - (last.collected_at || 0) < 120) {
+          return json(request, { ok: true, ...base, alreadyCollected: true, collected: JSON.parse(last.yield_json), cycle: null, version: again && again.version, progress: again && again.progress });
+        }
+        return json(request, { ok: false, error: "Start mining first." }, 409);
+      }
+      if (current.ends_at > now) return json(request, { ok: false, error: "Your miners are still working.", cycle: publicCycle(current, now) }, 409);
+      const got = JSON.parse(current.yield_json);
+      const mineNow = attempt === 0 ? mine : await readProgressRow(db, wallet);
+      const progress = mineNow.progress;
+      progress.miners.stone += got.stone;
+      progress.miners.copper += got.copper;
+      progress.miners.iron += got.iron;
+      addCrystalsTo(progress, got.crystal);
+      progress.miningStats.total += got.stone + got.copper + got.iron + got.crystal;
+      const results = await runGuardedBatch(db, [
+        guardStatement(db, "EXISTS (SELECT 1 FROM mining_cycles WHERE id = ? AND wallet = ? AND status = 'running' AND ends_at <= ?)", current.id, wallet, now),
+        guardStatement(db, "(SELECT version FROM player_progress WHERE wallet_address = ?) = ?", wallet, mineNow.version),
+        db.prepare("UPDATE mining_cycles SET status = 'collected', collected_at = ? WHERE id = ? AND status = 'running'").bind(now, current.id),
+        updateProgressStatement(db, wallet, progress)
+      ]);
+      if (results) return json(request, { ok: true, ...base, collected: got, cycle: null, version: mineNow.version + 1, progress });
+    }
+    return json(request, { ok: false, error: "The mine is busy. Please try again." }, 409);
+  }
+  return json(request, { ok: false, error: "Unknown action." }, 404);
+}
+
 async function handlePlayerProgress(request, env) {
   if (!env.PLAYER_SESSION_SECRET) {
     return json(request, { ok: false, error: "Player sign-in is not enabled yet." }, 503);
@@ -2202,6 +2318,12 @@ export default {
       }
       if (url.pathname === "/api/player/mine" && request.method === "POST") {
         return await handlePlayerMine(request, env);
+      }
+      if (url.pathname === "/api/player/mining/cycle" && request.method === "GET") {
+        return await handleMiningCycle(request, env, "status");
+      }
+      if (["/api/player/mining/start", "/api/player/mining/collect"].includes(url.pathname) && request.method === "POST") {
+        return await handleMiningCycle(request, env, url.pathname.slice("/api/player/mining/".length));
       }
       if (url.pathname === "/api/market/offers" && request.method === "GET") {
         return await handleMarketList(request, env);
