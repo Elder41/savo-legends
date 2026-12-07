@@ -23,6 +23,7 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
 .smw .sm-plaque{background:linear-gradient(#5b33a8,#3a1d78);border:2px solid #f3c96b;border-radius:14px;padding:5px 14px;text-align:center}
 .smw .sm-plaque b{display:block;font-size:16px;line-height:18px;color:#f3c96b}
 .smw .sm-plaque span{font-size:11px;color:#e6d8ff}
+.smw .sm-xp{display:block;height:5px;border-radius:99px;background:#1a0d30;margin:4px auto 0;width:100%;overflow:hidden}.smw .sm-xp i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2fd3c6,#f3c96b)}
 .smw .sm-top{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;padding:12px 10px 0;gap:8px;z-index:3}
 .smw .sm-pill{display:flex;align-items:center;gap:6px;background:rgba(10,8,24,.8);border:2px solid #f3c96b;border-radius:14px;padding:0 10px;height:40px;font-weight:800;font-size:16px}
 .smw .sm-ring{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center}
@@ -170,7 +171,7 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
       <div class="metric">💜 SAVO BALANCE<strong id="savoBalance">Not loaded</strong></div>
       <div class="metric">🟢 KLV BALANCE<strong id="klvBalance">Not loaded</strong></div>
     </div>
-    <p class="notice">Klever Wallet connection and public account balance lookup are enabled in this test build. This page never asks for a seed phrase or private key. Always verify balances in your official Klever Wallet before making financial decisions.</p>
+    <p class="notice">This page shows your public Klever balances and never asks for a seed phrase or private key. Always verify balances in your official Klever Wallet before making financial decisions.</p>
   </section>
 
   <nav class="tabs" aria-label="Game sections">
@@ -204,7 +205,7 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
   </section>
 
   <section id="miners" class="panel hidden">
-    <div class="row"><h2 class="title">⛏️ SAVO MINERS</h2><span class="tag">WALLET-SAVED TEST BUILD</span></div>
+    <div class="row"><h2 class="title">⛏️ SAVO MINERS</h2><span class="tag">SAVED TO YOUR WALLET</span></div>
     <p class="muted">Explore the crystal mine, collect ores and craft stronger pickaxes. Sign in with Klever Wallet to mine. Your progress is saved to your wallet account.</p>
     <div class="smw" id="smWorld" role="region" aria-label="SAVO Miners world"></div>
     <h3 class="title" style="margin-top:6px">Mine details</h3>
@@ -279,7 +280,7 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
   </section>
 
   <section id="chests" class="panel hidden">
-    <h2 class="title">Treasure Chests</h2><p class="muted">Earn practice chests through play. Rewards in this test build are game items saved to your wallet account, not SAVO tokens.</p>
+    <h2 class="title">Treasure Chests</h2><p class="muted">Earn practice chests through play. Chest rewards are game items saved to your wallet account, not SAVO tokens.</p>
     <div class="grid" id="chestGrid">
       <div class="hero"><div class="emoji">🪵</div><b>Common Chest</b><span class="rarity common">COMMON</span><p class="muted">Basic crystals and materials</p><button class="btn" data-chest="common">Open · <span id="commonCount">1</span></button></div>
       <div class="hero"><div class="emoji">🩶</div><b>Rare Chest</b><span class="rarity rare">RARE</span><p class="muted">More materials and potions</p><button class="btn" data-chest="rare">Open · <span id="rareCount">0</span></button></div>
@@ -298,12 +299,12 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
       <div class="log" id="dmStatus" role="status"></div>
     </div>
     <div class="grid">
-      <div class="item"><div class="emoji">💜</div><b>SAVO</b><span class="muted">Planned regular game reward</span></div>
-      <div class="item"><div class="emoji">🟢</div><b>KLV</b><span class="muted">Planned tournament and event prize</span></div>
+      <div class="item"><div class="emoji">💜</div><b>SAVO</b><span class="muted">Daily rewards: Lucky Wheel prizes (coming soon)</span></div>
+      <div class="item"><div class="emoji">🟢</div><b>KLV</b><span class="muted">Marketplace sales today; tournaments and events later</span></div>
     </div>
     <p class="muted">Reward rules: SAVO is intended for daily missions, battles, chests, achievements and regular gameplay. KLV is reserved for tournaments, competitions, special events and rankings.</p>
-    <p class="notice">No token rewards are paid by this prototype. Real rewards require server-side eligibility checks, duplicate-claim protection, a secure payout service and confirmed blockchain transactions.</p>
-    <div class="log" id="rewardLog">No real token payouts have been made.</div>
+    <p class="notice">Daily missions, mining cycles and chests give game items. Token prizes (SAVO, KLV) are decided by the game server and paid only through verified blockchain transactions. Automatic SAVO prizes are being prepared and are not active yet.</p>
+    <div class="log" id="rewardLog">No automatic token prizes are active yet. KLV you earn by selling materials in the Marketplace goes straight to your Klever Wallet.</div>
     <h3 class="title" style="margin-top:18px">🏆 Tournaments</h3>
     <p class="muted">Official tournaments and KLV prize information from the SAVO LEGENDS server.</p>
     <div class="log" id="tournamentStatus" role="status">Loading tournaments...</div>
@@ -312,7 +313,7 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
 
   <section id="inventory" class="panel hidden">
     <h2 class="title">Player Inventory</h2>
-    <p class="muted">Your collected game items are saved to your wallet account in this test build.</p>
+    <p class="muted">Your collected game items are saved to your wallet account on the game server.</p>
     <div class="grid">
       <div class="item"><div class="emoji">💎</div><b id="crystals">0</b><span class="muted">Crystals</span></div>
       <div class="item"><div class="emoji">🧪</div><b id="potions">0</b><span class="muted">Potions</span></div>
@@ -410,7 +411,7 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
     </div>
     <p class="notice">Materials and crystals are game items saved on the game server, not blockchain assets. Item-for-item trades never move SAVO or KLV; only "Sell materials for KLV" uses real KLV payments.</p>
   </section>
-  <div class="footer">SAVO LEGENDS V2 · Test build · Progress saved per wallet · No real token payouts or NFT ownership</div>
+  <div class="footer">SAVO LEGENDS V2 · Progress saved per wallet · Real KLV payments only in the Shop and Marketplace · NFTs coming soon</div>
 </div>
 <script>
 const heroes=[
@@ -915,12 +916,15 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
         if (b && isCount(b.todayExtra)) state.miningBonus = { day: new Date().toISOString().slice(0, 10), extra: b.todayExtra };
         if (typeof minerState !== "undefined") minerState = state.miners;
         state.miningStats = { actions: data.miningStats.actions, total: data.miningStats.total };
+        // Mining XP (Stage 2): the server sends the new level and XP with each mining action.
+        if (Number.isSafeInteger(data.level) && data.level >= 1 && Number.isSafeInteger(data.xp) && data.xp >= 0 && data.xp < 100) { state.level = data.level; state.xp = data.xp; }
         state.crystals = state.miners.crystal;
         originalSave();
       }
       const d = data.drops;
       log.textContent = "You mined: +" + d.stone + " stone, +" + d.copper + " copper, +" + d.iron + " iron, +" + d.crystal + " crystals.";
       const bonus = data.bonus;
+      if (data.daily && data.daily.xpGained === 1) log.textContent += " +1 XP.";
       if (bonus && bonus.extra && isValidDrops({ ...bonus.extra, crystal: 0 })) {
         const extra = bonus.extra.stone + bonus.extra.copper + bonus.extra.iron;
         if (extra > 0) log.textContent += " Pickaxe bonus ×" + bonus.multiplier + ": +" + extra + " extra.";
@@ -1296,7 +1300,8 @@ async function loadShop(){
       const title=document.createElement("b");title.textContent=prod.name;
       const info=document.createElement("span");info.className="muted";
       const mult=Math.min(miningRules.bonusMax,1+Math.log10(1+prod.pickaxes));
-      info.textContent=(prod.price_klv?prod.price_klv+" KLV":"Price coming soon")+" · bonus ×"+mult.toFixed(2)+" on its own";
+      info.textContent=(prod.price_klv?prod.price_klv+" KLV + Klever network fee (about 3 KLV)":"Price coming soon")+" · bonus ×"+mult.toFixed(2)+" on its own (maximum ×"+miningRules.bonusMax+")";
+      if(prod.id==="pickaxes_100"&&prod.price_klv){const best=document.createElement("span");best.className="tag";best.textContent="Best value";title.append(" ",best);}
       const button=document.createElement("button");button.type="button";button.className="btn";
       button.textContent=prod.available?"Buy for "+prod.price_klv+" KLV":"Not available yet";
       button.disabled=!prod.available;
@@ -1803,7 +1808,7 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
 <div class="sm-layer sm-map-layer" id="smMapLayer">${mapScene()}</div>
 <div class="sm-top" id="smTopMine">
   <div class="sm-pill">${gem("#3fd6e8")}<span id="smCrystals">0</span></div>
-  <div class="sm-plaque"><b id="smCaveName">Blue Stone Mine</b><span id="smCaveSub">Cave 1</span></div>
+  <div class="sm-plaque"><b id="smCaveName">Blue Stone Mine</b><span id="smCaveSub">Cave 1</span><span class="sm-xp" aria-hidden="true"><i id="smXpBar"></i></span></div>
   <div class="sm-ring" id="smPickRing"><div id="smPickLv">Pick<br>Lv 1</div></div>
 </div>
 <div class="sm-top sm-hide" id="smTopMap">
@@ -1869,6 +1874,9 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
     el("smPicks").textContent = fmt(n) + " picks";
     el("smBonusText").textContent = "bonus today " + fmt(extra) + " / " + fmt(rules.dailyCap);
     el("smVein").style.width = ((actions % 20) / 20 * 100 + 5) + "%";
+    const plv = Math.max(1, Number(state.level) || 1), pxp = Math.max(0, Math.min(99, Number(state.xp) || 0));
+    el("smXpBar").style.width = pxp + "%";
+    if (CAVES[ui.cave].playable) el("smCaveSub").textContent = "Cave " + (ui.cave + 1) + " · Lv " + plv + " · " + pxp + "/100 XP";
     const c = CAVES[ui.cave];
     el("smVein").style.background = `linear-gradient(90deg, ${c.bar}, #f3c96b)`;
   }
