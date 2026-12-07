@@ -213,13 +213,30 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
       <div class="row"><h3 class="title">Open offers</h3><button class="btn" id="marketRefresh" type="button">↻ Refresh</button></div>
       <div id="marketBoard" class="grid"><p class="muted">Loading offers...</p></div>
     </div>
+    <div class="card" id="klvMarketCard" style="margin-top:12px">
+      <h3 class="title">💰 Sell materials for KLV</h3>
+      <p class="muted" id="klvMarketInfo">Sell stone, copper or iron for real KLV. The buyer pays from their Klever Wallet straight to yours; a small fee goes to the SAVO project. The game never holds your KLV.</p>
+      <label class="muted" for="klvGiveItem">I sell</label>
+      <div class="row" style="gap:8px;flex-wrap:nowrap">
+        <input id="klvGiveAmount" type="number" min="1" step="1" value="10" inputmode="numeric" aria-label="Amount I sell" style="width:40%;margin:6px 0 10px;padding:12px;border-radius:10px;border:1px solid var(--line);background:#100d20;color:var(--text)">
+        <select id="klvGiveItem" style="width:60%;margin:6px 0 10px;padding:12px;border-radius:10px;border:1px solid var(--line);background:#100d20;color:var(--text)"><option value="stone">Stone</option><option value="copper">Copper</option><option value="iron">Iron</option></select>
+      </div>
+      <label class="muted" for="klvPrice">Price in KLV</label>
+      <input id="klvPrice" type="text" value="10" inputmode="decimal" autocomplete="off" aria-label="Price in KLV" style="width:100%;margin:6px 0 10px;padding:12px;border-radius:10px;border:1px solid var(--line);background:#100d20;color:var(--text)">
+      <div class="muted" id="klvPricePreview"></div>
+      <button class="btn primary" id="klvCreate" type="button">＋ Publish KLV offer</button>
+      <div class="log" id="klvStatus" role="status">Sign in with Klever Wallet to trade for KLV.</div>
+      <div class="row" style="margin-top:10px"><h3 class="title">Offers for KLV</h3><button class="btn" id="klvRefresh" type="button">↻ Refresh</button></div>
+      <div id="klvBoard" class="grid"><p class="muted">Loading offers...</p></div>
+      <p class="notice">KLV payments are real blockchain transfers and cannot be undone. Klever also charges its own network fee to the buyer. Always check the amounts Klever Wallet shows before you approve.</p>
+    </div>
     <div class="card" id="legacyMarketCard" style="margin-top:12px" hidden>
       <h3 class="title">Old local listings</h3>
       <p class="muted">From the old test market, saved only in this browser. Cancel them to get your materials back.</p>
       <div id="marketOffers" class="grid"></div>
       <div id="marketHistory" hidden></div>
     </div>
-    <p class="notice">Materials and crystals are game items saved on the game server, not blockchain assets. No SAVO or KLV is charged or transferred.</p>
+    <p class="notice">Materials and crystals are game items saved on the game server, not blockchain assets. Item-for-item trades never move SAVO or KLV; only "Sell materials for KLV" uses real KLV payments.</p>
   </section>
   <div class="footer">SAVO LEGENDS V2 · Test build · Progress saved per wallet · No real token payouts or NFT ownership</div>
 </div>
@@ -567,7 +584,7 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     }
     if (mySession !== sessionId) return { error: "You switched wallets. Please try again." };
     if (response.status === 429) return { error: "Too many actions. Wait a moment." };
-    if (!response.ok || !data.ok) return { error: data.error || "Action failed. Please try again." };
+    if (!response.ok || !data.ok) return { error: data.error || "Action failed. Please try again.", pending: !!(data && data.pending) };
     // The action is saved on the server; only update the screen if this answer is not older
     // than progress the page already has.
     if (!isValidVersion(data.version) || !isProgressObject(data.progress)) {
@@ -588,6 +605,11 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     // new progress and version, applied like any other server action.
     async market(action, body) {
       return await serverAction("market/" + action, body);
+    },
+    // KLV market: create, reserve, confirm or cancel. A confirmation the blockchain has not
+    // indexed yet comes back with { pending: true }.
+    async klvMarket(action, body) {
+      return await serverAction("klv-market/" + action, body);
     },
     async battleStart() {
       if (battleRegistered || !token || syncVersion === null) return;
@@ -897,6 +919,128 @@ $("marketCreate").onclick=()=>{
   marketAction("create",{giveItem,giveAmount,wantItem,wantAmount},$("marketCreate"));
 };
 $("marketRefresh").onclick=()=>loadMarketBoard();
+
+// ---- KLV market ----
+let klvConfig={feePercent:3,minPriceKlv:"1",enabled:false};
+const klvPendingKey=()=>{const w=typeof window.savoActiveWallet==="function"?window.savoActiveWallet():null;return w?"savoKlvPending:"+w:null;};
+function klvPendingList(){const k=klvPendingKey();if(!k)return[];try{const v=JSON.parse(localStorage.getItem(k)||"[]");return Array.isArray(v)?v.filter(x=>x&&typeof x.reservationId==="string"&&typeof x.txHash==="string"):[];}catch(e){return[];}}
+function klvPendingSave(list){const k=klvPendingKey();if(!k)return;try{list.length?localStorage.setItem(k,JSON.stringify(list.slice(-10))):localStorage.removeItem(k);}catch(e){}}
+function klvUnits(text){const m=String(text||"").trim().match(/^(\d{1,7})(?:\.(\d{1,6}))?$/);return m?Number(m[1])*1e6+Number((m[2]||"").padEnd(6,"0")):null;}
+function klvFormat(units){const w=Math.floor(units/1e6),f=String(units%1e6).padStart(6,"0").replace(/0+$/,"");return f?w+"."+f:String(w);}
+function klvPreview(){
+  const units=klvUnits($("klvPrice").value),out=$("klvPricePreview");
+  if(!units){out.textContent="Enter a price like 10 or 12.5";return;}
+  const fee=Math.floor(units*klvConfig.feePercent*100/10000);
+  out.textContent="You receive "+klvFormat(units-fee)+" KLV · fee "+klvFormat(fee)+" KLV ("+klvConfig.feePercent+"%) · minimum "+klvConfig.minPriceKlv+" KLV";
+}
+$("klvPrice").addEventListener("input",klvPreview);
+async function loadKlvBoard(){
+  const board=$("klvBoard");if(!board)return;
+  try{
+    const token=marketToken();
+    const response=await fetch(CHAT_API+"/api/market/klv-offers",{headers:token?{"Accept":"application/json","Authorization":"Bearer "+token}:{"Accept":"application/json"},cache:"no-store"});
+    const data=await response.json();
+    if(!response.ok||!data.ok)throw new Error(data.error||"Market unavailable");
+    klvConfig={feePercent:Number(data.feePercent)||0,minPriceKlv:String(data.minPriceKlv||"1"),enabled:!!data.enabled};
+    klvPreview();
+    $("klvCreate").disabled=!klvConfig.enabled;
+    if(!klvConfig.enabled)$("klvStatus").textContent="KLV trading opens soon.";
+    board.textContent="";
+    if(!data.offers.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No KLV offers yet.";board.appendChild(empty);}
+    data.offers.forEach(offer=>{
+      const card=document.createElement("div");card.className="item";
+      const title=document.createElement("b");title.textContent=offer.give_amount+" "+ITEM_NAMES[offer.give_item]+" for "+offer.price_klv+" KLV";
+      const who=document.createElement("span");who.className="muted";
+      who.textContent=(offer.mine?"Your offer · you receive "+offer.seller_klv+" KLV":"Seller ✓ "+offer.seller_tag)+(offer.reserved?(offer.reserved_by_me?" · reserved for you":" · a buyer is paying"):"");
+      const button=document.createElement("button");button.type="button";button.className="btn";
+      if(offer.mine){button.textContent="Cancel offer";button.disabled=offer.reserved;button.onclick=()=>klvCancel(offer.id,button);}
+      else{button.textContent=offer.reserved_by_me?"Pay now":"Buy for "+offer.price_klv+" KLV";button.disabled=(offer.reserved&&!offer.reserved_by_me)||!klvConfig.enabled;button.onclick=()=>klvBuy(offer,button);}
+      card.append(title,who,button);board.appendChild(card);
+    });
+  }catch(error){
+    board.textContent="";const p=document.createElement("p");p.className="muted";p.textContent="Could not load KLV offers: "+(error.message||"connection error");board.appendChild(p);
+  }
+  klvResumePending();
+}
+function klvNeedsSignIn(){
+  if(!marketToken()||!window.savoServer||typeof window.savoServer.klvMarket!=="function"){$("klvStatus").textContent="Sign in with Klever Wallet to trade for KLV.";return true;}
+  return false;
+}
+$("klvCreate").onclick=async()=>{
+  if(klvNeedsSignIn())return;
+  const giveItem=$("klvGiveItem").value,giveAmount=Number($("klvGiveAmount").value),units=klvUnits($("klvPrice").value);
+  if(!Number.isInteger(giveAmount)||giveAmount<1){$("klvStatus").textContent="Enter a whole number of materials.";return;}
+  if(!units){$("klvStatus").textContent="Enter a KLV price like 10 or 12.5 (up to 6 decimals).";return;}
+  if((state.miners[giveItem]||0)<giveAmount){$("klvStatus").textContent="You do not have enough "+ITEM_NAMES[giveItem]+".";return;}
+  const btn=$("klvCreate");btn.disabled=true;$("klvStatus").textContent="Publishing KLV offer...";
+  try{
+    const result=await window.savoServer.klvMarket("create",{giveItem,giveAmount,priceKlv:klvFormat(units)});
+    $("klvStatus").textContent=result.error||"Offer published. The materials are held until someone buys or you cancel. KLV goes straight to your wallet.";
+    update();updateMiner();
+  }finally{btn.disabled=false;loadKlvBoard();}
+};
+async function klvCancel(offerId,button){
+  if(klvNeedsSignIn())return;
+  button.disabled=true;$("klvStatus").textContent="Cancelling offer...";
+  try{const result=await window.savoServer.klvMarket("cancel",{offerId});$("klvStatus").textContent=result.error||"Offer cancelled. Your materials were returned.";update();updateMiner();}
+  finally{loadKlvBoard();}
+}
+let klvPaying=false;
+async function klvBuy(offer,button){
+  if(klvNeedsSignIn()||klvPaying)return;
+  const status=$("klvStatus");
+  klvPaying=true;button.disabled=true;
+  try{
+    status.textContent="Reserving the offer for you...";
+    const r=await window.savoServer.klvMarket("reserve",{offerId:offer.id});
+    if(r.error){status.textContent=r.error;return;}
+    const res=r.data.result.reservation;
+    if(res.secondsLeft<120){status.textContent="Your reservation is about to expire. Wait a few minutes and try again.";return;}
+    const lines=res.payments.map(p=>"• "+p.klv+" KLV → "+(p.role==="fee"?"SAVO fee ("+klvConfig.feePercent+"%)":"seller "+p.receiver.slice(0,6)+"…"+p.receiver.slice(-4)));
+    const total=klvFormat(res.payments.reduce((a,p)=>a+p.units,0));
+    if(!window.confirm("Buy "+offer.give_amount+" "+ITEM_NAMES[offer.give_item]+" for "+total+" KLV?\n\n"+lines.join("\n")+"\n\nKlever also charges a network fee. Blockchain payments cannot be undone. Reserved for you for "+Math.floor(res.secondsLeft/60)+" minutes.")){status.textContent="Purchase not started. The reservation ends by itself.";return;}
+    if(typeof window.savoKleverPay!=="function"){status.textContent="Klever Wallet payments are not available on this page. Open SAVO LEGENDS in the Klever Wallet app.";return;}
+    status.textContent="Approve the payment in Klever Wallet...";
+    let txHash;
+    try{txHash=await window.savoKleverPay(res.payments,res.memo,window.savoActiveWallet());}
+    catch(e){status.textContent="Payment not sent: "+(e&&e.message?e.message:"cancelled")+". No KLV was moved.";return;}
+    const list=klvPendingList();list.push({reservationId:res.id,txHash,offerId:offer.id});klvPendingSave(list);
+    status.textContent="Payment sent ("+txHash.slice(0,10)+"…). Waiting for the blockchain to confirm...";
+    await klvConfirmLoop(res.id,txHash);
+  }finally{klvPaying=false;button.disabled=false;loadMarketBoardsSoon();}
+}
+let klvBoardTimer=null;
+function loadMarketBoardsSoon(){clearTimeout(klvBoardTimer);klvBoardTimer=setTimeout(()=>loadKlvBoard(),300);}
+async function klvConfirmLoop(reservationId,txHash){
+  const status=$("klvStatus");
+  for(let i=0;i<40;i++){
+    const r=await window.savoServer.klvMarket("confirm",{reservationId,txHash});
+    if(!r.error){
+      klvPendingSave(klvPendingList().filter(x=>x.txHash!==txHash));
+      const got=Object.entries((r.data.result||{}).received||{}).map(([k,v])=>v+" "+ITEM_NAMES[k]).join(", ");
+      status.textContent=r.data.result.alreadyDelivered?"This purchase was already delivered.":"Purchase complete! You received "+got+".";
+      update();updateMiner();return true;
+    }
+    if(!r.pending){
+      if(!/Connection problem|switched wallets|Too many actions|busy/i.test(r.error))klvPendingSave(klvPendingList().filter(x=>x.txHash!==txHash));
+      status.textContent=r.error;return false;
+    }
+    status.textContent=r.error;
+    await new Promise(ok=>setTimeout(ok,3000));
+  }
+  status.textContent="The payment is still being confirmed. It is saved in this browser; open the Trade Hall again later to finish. Transaction: "+txHash;
+  return false;
+}
+let klvResuming=false;
+async function klvResumePending(){
+  if(klvResuming||klvPaying||!marketToken())return;
+  const list=klvPendingList();if(!list.length)return;
+  klvResuming=true;
+  try{for(const p of list){$("klvStatus").textContent="Finishing an earlier KLV purchase...";await klvConfirmLoop(p.reservationId,p.txHash);}}
+  finally{klvResuming=false;}
+}
+$("klvRefresh").onclick=()=>loadKlvBoard();
+document.querySelectorAll('[data-tab="market"],[data-go="market"]').forEach(b=>b.addEventListener("click",()=>loadKlvBoard()));
 document.querySelectorAll('[data-tab="market"],[data-go="market"]').forEach(b=>b.addEventListener("click",()=>loadMarketBoard()));
 function addXP(n){state.xp+=n;while(state.xp>=100){state.xp-=100;state.level++}}
 function renderHeroes(){$("heroGrid").innerHTML=heroes.map((h,i)=>`<button class="hero" data-hero="${i}"><div class="emoji">${h.emoji}</div><b>${h.name}</b><span class="rarity ${h.rarity.toLowerCase()}">${h.rarity}</span><p class="muted">${h.element} · ATK ${h.attack}</p></button>`).join("");document.querySelectorAll("[data-hero]").forEach(b=>b.onclick=()=>{selected=Number(b.dataset.hero);showHero();document.querySelectorAll("[data-hero]").forEach((x,i)=>x.style.outline=i===selected?"2px solid var(--gold)":"none")});showHero()}
@@ -1203,6 +1347,44 @@ web.setProvider({
   api: API_BASE,
   node: "https://node.mainnet.klever.org"
 });
+
+// KLV market payment: ONE transaction with one KLV transfer per payment (seller and SAVO fee),
+// built, signed and broadcast by Klever Wallet. Returns the transaction hash.
+function findTxHash(value, depth = 0) {
+  if (typeof value === "string") return /^[0-9a-f]{64}$/i.test(value) ? value.toLowerCase() : null;
+  if (!value || typeof value !== "object" || depth > 5) return null;
+  for (const key of ["txsHashes", "txHashes", "hashes", "hash", "txHash", "data"]) {
+    if (key in value) { const h = findTxHash(value[key], depth + 1); if (h) return h; }
+  }
+  for (const v of Array.isArray(value) ? value : Object.values(value)) { const h = findTxHash(v, depth + 1); if (h) return h; }
+  return null;
+}
+window.savoKleverPay = async function (payments, memo, expectedSender) {
+  if (!Array.isArray(payments) || !payments.length || payments.length > 2) throw new Error("invalid payment");
+  for (const p of payments) {
+    if (typeof p.receiver !== "string" || !/^klv1[0-9a-z]{58}$/.test(p.receiver) || !Number.isSafeInteger(p.units) || p.units <= 0) throw new Error("invalid payment");
+  }
+  await web.initialize(15000);
+  const sender = web.getWalletAddress();
+  if (!sender || sender !== expectedSender) throw new Error("Klever Wallet is on a different account than the one signed in");
+  const contracts = payments.map(p => ({ type: 0, payload: { receiver: p.receiver, amount: p.units, kda: "KLV" } }));
+  let unsigned;
+  try {
+    // The memo links the payment to the reservation; the server also checks it.
+    unsigned = await web.buildTransaction(contracts, [btoa(memo)]);
+  } catch (e) {
+    console.warn("SAVO LEGENDS: building with memo failed, retrying without it", e);
+    unsigned = await web.buildTransaction(contracts);
+  }
+  const signed = await web.signTransaction(unsigned);
+  const response = await web.broadcastTransactions([signed]);
+  const hash = findTxHash(response);
+  if (!hash) {
+    console.error("SAVO LEGENDS broadcast response:", response);
+    throw new Error((response && response.error) || "Klever did not return a transaction hash");
+  }
+  return hash;
+};
 
 function setBalancesUnavailable(message = "Unavailable") {
   klvEl.textContent = message;
