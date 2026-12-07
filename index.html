@@ -28,6 +28,17 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
 .smw .sm-pill{display:flex;align-items:center;gap:6px;background:rgba(10,8,24,.8);border:2px solid #f3c96b;border-radius:14px;padding:0 10px;height:40px;font-weight:800;font-size:16px}
 .smw .sm-ring{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center}
 .smw .sm-ring>div{width:42px;height:42px;border-radius:50%;background:#2a1747;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;color:#f3c96b;text-align:center;line-height:13px}
+.smw .sm-hud{display:flex;align-items:center;gap:4px;min-width:0;flex:0 1 auto;height:52px;padding:0 7px 0 5px;border-radius:14px;background:linear-gradient(180deg,rgba(42,23,71,.95),rgba(10,8,24,.92));border:2px solid #f3c96b;box-shadow:0 3px 10px rgba(0,0,0,.4)}
+.smw .sm-hud b{display:block;font-size:20px;line-height:1;font-weight:900;color:#f3c96b;font-variant-numeric:tabular-nums;text-shadow:0 2px 0 #2a0e33}
+.smw .sm-hud span{display:block;font-size:10px;line-height:1.2;color:#e6d8ff;white-space:nowrap;max-width:70px;overflow:hidden;text-overflow:ellipsis}
+.smw .sm-hud svg{flex:0 0 auto;width:22px;height:22px}
+.smw .sm-top .sm-plaque{flex:1 1 auto;min-width:0;padding:5px 8px}
+.smw .sm-hud [hidden]{display:none}
+.smw .sm-top .sm-plaque span:not(.sm-xp){display:block;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.smw .sm-top .sm-plaque b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.smw .sm-hud.rw{border-color:#9167e8;text-align:right}.smw .sm-hud.rw b{color:#7ff0b4}
+.smw .sm-hud.bump b{animation:sm-bump .4s ease-out}
+@keyframes sm-bump{40%{transform:scale(1.25)}}
 .smw .sm-side{position:absolute;top:84px;display:flex;flex-direction:column;gap:9px;z-index:3}
 .smw .sm-side.left{left:10px}.smw .sm-side.right{right:10px}
 .smw .sm-sbtn{position:relative;width:56px;height:56px;background:rgba(10,8,24,.8);border:2px solid #9167e8;border-radius:16px;color:#fff8ef;font-size:11px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0;cursor:pointer}
@@ -35,18 +46,36 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
 .smw .sm-dot{position:absolute;top:-4px;right:-4px;width:13px;height:13px;border-radius:50%;background:#ff4f8b;border:2px solid #07101f}
 .smw .sm-panel{position:absolute;left:14px;right:14px;bottom:144px;z-index:3}
 .smw.sm-haspill .sm-panel{bottom:190px}
-.smw .sm-autopill{position:absolute;left:50%;bottom:136px;transform:translateX(-50%);z-index:3;display:none;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:99px;border:2px solid #9167e8;background:rgba(10,8,24,.88);color:#fff8ef;font-weight:800;font-size:14px;cursor:pointer;white-space:nowrap}
+.smw .sm-autopill{position:absolute;left:50%;bottom:136px;transform:translateX(-50%);z-index:3;display:none;align-items:center;gap:8px;min-height:44px;padding:0 20px;border-radius:99px;border:2px solid #9167e8;background:linear-gradient(180deg,rgba(58,36,110,.95),rgba(18,10,40,.95));box-shadow:0 4px 14px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.15);letter-spacing:.3px;color:#fff8ef;font-weight:800;font-size:14px;cursor:pointer;white-space:nowrap}
 .smw.sm-haspill .sm-autopill{display:flex}
 .smw .sm-autopill i{width:10px;height:10px;border-radius:50%;background:#6b5d85}
-.smw .sm-autopill[aria-pressed="true"]{background:linear-gradient(135deg,#1f8f6a,#14614a);border-color:#7ff0b4}
+.smw .sm-autopill[aria-pressed="true"]{background:linear-gradient(180deg,#2bb586,#136048);border-color:#7ff0b4;animation:sm-pulse 2s ease-in-out infinite}
 .smw .sm-autopill[aria-pressed="true"] i{background:#7ff0b4;box-shadow:0 0 8px #7ff0b4}
 .smw .sm-autopill:disabled{opacity:.45;cursor:not-allowed}
-.smw .sm-walk,.smw .sm-leg{transform-box:view-box}
+.smw .sm-walk,.smw .sm-leg,.smw .sm-face{transform-box:view-box}
+.smw .sm-walk{transition:transform 1s ease-in-out}
+.smw .sm-face{transform-origin:190px 0;transition:transform .25s}.smw .sm-face.sm-left{transform:scaleX(-1)}
 .smw .sm-legl{transform-origin:172px 544px}.smw .sm-legr{transform-origin:206px 544px}
-.smw.sm-auto .sm-walk{animation:sm-walk 2s ease-in-out infinite}
-.smw.sm-auto .sm-legl{animation:sm-step .5s ease-in-out infinite}
-.smw.sm-auto .sm-legr{animation:sm-step .5s ease-in-out infinite reverse}
-@keyframes sm-walk{0%,100%{transform:translateX(0)}45%{transform:translateX(-46px)}}
+.smw.sm-moving .sm-legl{animation:sm-step .34s ease-in-out infinite}
+.smw.sm-moving .sm-legr{animation:sm-step .34s ease-in-out infinite reverse}
+.smw.sm-moving .sm-bob{animation:sm-hop .34s ease-in-out infinite}
+@keyframes sm-hop{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+.smw .sm-dig{position:absolute;width:64px;height:30px;margin-left:-32px;pointer-events:none;animation:sm-digfade 1.9s ease-out forwards}
+.smw .sm-dig::before{content:'';position:absolute;left:6px;right:6px;bottom:0;height:18px;border-radius:50% 50% 8px 8px;background:radial-gradient(ellipse at 50% 30%,#8a6a4a,#4a3222 70%)}
+.smw .sm-dig b{position:absolute;bottom:10px;width:12px;height:12px;transform:rotate(45deg);border-radius:2px;box-shadow:0 0 10px currentColor;background:currentColor;animation:sm-pop .5s ease-out}
+.smw .sm-dust{position:absolute;width:14px;height:14px;border-radius:50%;background:#c9b79a;opacity:.6;pointer-events:none;animation:sm-dust .7s ease-out forwards}
+.smw .sm-big{position:absolute;left:50%;top:27%;z-index:4;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:2;animation:sm-bigpop 1.5s ease-out forwards}
+.smw .sm-big .tile{width:92px;height:92px;border-radius:22px;display:grid;place-items:center;background:radial-gradient(circle at 50% 35%,#4a2a8c,#1a0d30 70%);border:4px solid #f3c96b;box-shadow:0 0 0 4px #5b33a8,0 0 40px var(--c),inset 0 0 24px rgba(0,0,0,.5)}
+.smw .sm-big .tile::after{content:'';position:absolute;inset:-26px;border-radius:50%;background:conic-gradient(from 0deg,transparent,var(--c),transparent 30%,var(--c),transparent 60%,var(--c),transparent 90%);opacity:.35;z-index:-1;animation:sm-spin 3s linear infinite}
+.smw .sm-big .txt{font-size:28px;font-weight:900;color:#fff8ef;-webkit-text-stroke:2px #2a0e33;paint-order:stroke fill;text-shadow:0 4px 0 #2a0e33,0 0 18px var(--c);white-space:nowrap}
+.smw .sm-big.warn .txt{color:#ff7a7a}
+@keyframes sm-bigpop{0%{opacity:0;transform:translate(-50%,-30%) scale(.4)}14%{opacity:1;transform:translate(-50%,-50%) scale(1.12)}24%{transform:translate(-50%,-50%) scale(1)}78%{opacity:1}100%{opacity:0;transform:translate(-50%,-64%) scale(.96)}}
+@keyframes sm-spin{to{transform:rotate(360deg)}}
+.smw .sm-autopill[aria-pressed="true"].stop{background:linear-gradient(180deg,#ff6a6a,#b3243a);border-color:#ffd0d0;animation:none;min-width:150px;justify-content:center;font-size:17px}
+.smw .sm-autopill.stop i{background:#fff!important;border-radius:3px;box-shadow:none!important}
+@keyframes sm-digfade{0%{opacity:0;transform:scale(.4)}15%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0}}
+@keyframes sm-pop{0%{transform:translateY(12px) rotate(45deg) scale(.2)}70%{transform:translateY(-10px) rotate(45deg) scale(1.1)}100%{transform:translateY(0) rotate(45deg)}}
+@keyframes sm-dust{0%{transform:scale(.4);opacity:.7}100%{transform:translate(var(--dx),-14px) scale(1.8);opacity:0}}
 @keyframes sm-step{0%,100%{transform:rotate(-12deg)}50%{transform:rotate(12deg)}}
 .smw .sm-vein-label{display:flex;justify-content:space-between;font-size:12px;color:#e6d8ff;margin-bottom:4px;text-shadow:0 1px 3px #000}
 .smw .sm-bar{height:12px;border-radius:99px;background:#07101f;border:2px solid #5b33a8;overflow:hidden}
@@ -1779,7 +1808,7 @@ ${T.rays ? '<polygon points="140,0 172,0 236,520 168,520" fill="url(#smRay)" opa
 <g filter="url(#smB3)" class="sm-glow"><ellipse cx="296" cy="528" rx="26" ry="20" fill="${GRAD[T.vein][1]}" opacity=".75"/></g>
 <polygon points="280,540 292,506 304,500 310,512 300,546" fill="url(#smV)" class="sm-glow"/><polygon points="304,552 314,528 324,526 326,538 318,556" fill="url(#smV)"/><polygon points="262,556 270,536 278,534 280,544 274,560" fill="url(#smR)"/>
 <path id="smCrack" d="M300 488 L292 512 L304 530 L296 552" stroke="#0b1020" stroke-width="2.5" fill="none" opacity="0"/></g>
-<g class="sm-walk"><g class="sm-bob"><ellipse cx="190" cy="598" rx="56" ry="9" fill="#05050f" opacity=".45"/>
+<g class="sm-walk" id="smWalk"><g class="sm-face" id="smFace"><g class="sm-bob"><ellipse cx="190" cy="598" rx="56" ry="9" fill="#05050f" opacity=".45"/>
 <g class="sm-leg sm-legl"><rect x="160" y="540" width="24" height="52" rx="10" fill="#2a1f3f"/><rect x="152" y="578" width="38" height="20" rx="10" fill="#6a4426"/></g><g class="sm-leg sm-legr"><rect x="194" y="540" width="24" height="52" rx="10" fill="#2a1f3f"/><rect x="188" y="578" width="38" height="20" rx="10" fill="#6a4426"/></g>
 <path d="M140 470 Q140 440 190 438 Q240 440 240 470 L236 552 Q190 566 144 552Z" fill="#5b33a8"/><path d="M146 512 H234" stroke="#f3c96b" stroke-width="10"/><path d="M178 440 V556" stroke="#4a2690" stroke-width="10"/>
 <circle cx="160" cy="484" r="12" fill="#f3c96b"/><text x="160" y="490" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="900" font-size="16" fill="#5b33a8">S</text>
@@ -1793,7 +1822,7 @@ ${T.rays ? '<polygon points="140,0 172,0 236,520 168,520" fill="url(#smRay)" opa
 <g class="sm-tool"><rect x="226" y="470" width="24" height="56" rx="12" fill="#5b33a8" transform="rotate(-24 238 478)"/>
 <g transform="rotate(32 238 440)"><rect x="232" y="360" width="11" height="150" rx="5.5" fill="#8a5a2e"/><rect x="232" y="360" width="4" height="150" rx="2" fill="#b9814a"/>
 <path d="M237 354 Q284 348 318 380 Q282 366 244 376Z" fill="#d7e1ee"/><path d="M237 354 Q196 342 168 360 Q204 360 232 376Z" fill="#d7e1ee"/><path d="M226 348 h24 v22 h-24z" fill="#9aa8ba"/><polygon points="236,350 240,340 244,350" fill="url(#smAqua)"/></g>
-<circle cx="250" cy="512" r="13" fill="#f1c7a0"/></g></g>
+<circle cx="250" cy="512" r="13" fill="#f1c7a0"/></g></g></g>
 <circle cx="70" cy="520" r="2" fill="#fff" class="sm-mote"/><circle cx="140" cy="560" r="1.6" fill="#ffe7a8" class="sm-mote" style="animation-delay:2.2s"/><circle cx="320" cy="470" r="2" fill="#efd9ff" class="sm-mote" style="animation-delay:3.6s"/><circle cx="250" cy="420" r="1.5" fill="#fff" class="sm-mote" style="animation-delay:1.2s"/>
 <g filter="url(#smB3)"><polygon points="-6,844 10,720 30,700 42,728 34,844" fill="url(#smL)" opacity=".85"/><polygon points="360,844 372,742 390,724 398,760 390,844" fill="url(#smR)" opacity=".85"/></g>
 <rect width="390" height="844" fill="url(#smVig)"/>
@@ -1839,9 +1868,9 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
 <div class="sm-layer sm-mine-layer" id="smMineLayer"></div>
 <div class="sm-layer sm-map-layer" id="smMapLayer">${mapScene()}</div>
 <div class="sm-top" id="smTopMine">
-  <div class="sm-pill">${gem("#3fd6e8")}<span id="smCrystals">0</span></div>
+  <div class="sm-hud" id="smHudPicks" aria-label="Your pickaxes"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 7L4 20" stroke="#b9814a" stroke-width="3"/><path d="M14 4c3 0 6 2 7 5-2-1.5-4-2-6-1.5M14 4c-3 0-6 2-7 5 2-1.5 4-2 6-1.5" stroke="#d7e1ee" stroke-width="2.6"/></svg><div><b id="smPickCount">0</b><span id="smPickName">Bronze</span></div><span id="smCrystals" hidden>0</span></div>
   <div class="sm-plaque"><b id="smCaveName">Blue Stone Mine</b><span id="smCaveSub">Cave 1</span><span class="sm-xp" aria-hidden="true"><i id="smXpBar"></i></span></div>
-  <div class="sm-ring" id="smPickRing"><div id="smPickLv">Pick<br>Lv 1</div></div>
+  <div class="sm-hud rw" id="smHudRewards" aria-label="Your mining rewards"><div><b id="smMinedTotal">0</b><span id="smMinedSub">mined</span></div><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="18" height="11" rx="2" fill="#b8801c"/><path d="M3 11a9 5 0 0 1 18 0" fill="#f3c96b"/><rect x="3" y="12" width="18" height="2" fill="#5b33a8"/><rect x="10.5" y="11" width="3" height="5" rx="1" fill="#fff1c2"/></svg><span id="smPickLv" hidden>Pick Lv 1</span></div>
 </div>
 <div class="sm-top sm-hide" id="smTopMap">
   <button type="button" class="sm-back" id="smMapBack" aria-label="Back to the mine"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff8ef" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -1858,7 +1887,7 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
     <div>${gem("#c9d6e6")}<span id="smIron">0</span></div><div>${gem("#3fd6e8")}<span id="smCrystal">0</span></div>
   </div>
 </div>
-<button type="button" class="sm-autopill" id="smAutoMine" aria-pressed="false"><i aria-hidden="true"></i><span id="smAutoMineLabel">Auto mine: OFF</span></button>
+<button type="button" class="sm-autopill" id="smAutoMine" aria-pressed="false"><i aria-hidden="true"></i><span id="smAutoMineLabel">Auto mine</span></button>
 <div class="sm-controls" id="smControls">
   <button type="button" class="sm-round" id="smAuto" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff8ef" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg><span id="smAutoLabel">Auto OFF</span></button>
   <button type="button" class="sm-mine" id="smMine"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#2a0e33" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4c3 0 6 2 7 5-2-1.5-4-2-6-1.5"/><path d="M14 4c-3 0-6 2-7 5 2-1.5 4-2 6-1.5"/><path d="M13 7L4 20"/></svg><span id="smMineLabel">MINE</span></button>
@@ -1901,8 +1930,12 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
     el("smCrystals").textContent = el("smCrystals2").textContent = fmt(m.crystal);
     el("smStone").textContent = fmt(m.stone); el("smCopper").textContent = fmt(m.copper);
     el("smIron").textContent = fmt(m.iron); el("smCrystal").textContent = fmt(m.crystal);
-    el("smPickLv").innerHTML = "Pick<br>Lv " + lv;
-    el("smPickRing").style.background = `conic-gradient(#f3c96b 0 ${lv * 25}%, #2a1747 ${lv * 25}% 100%)`;
+    el("smPickLv").textContent = "Pick Lv " + lv;
+    el("smPickCount").textContent = fmt(n);
+    el("smPickName").textContent = ["Bronze", "Silver", "Gold", "Diamond"][lv - 1];
+    const total = (state.miningStats && state.miningStats.total) || 0, hud = el("smHudRewards");
+    if (el("smMinedTotal").textContent !== fmt(total)) { el("smMinedTotal").textContent = fmt(total); hud.classList.remove("bump"); void hud.offsetWidth; hud.classList.add("bump"); }
+    el("smMinedSub").textContent = "mined";
     el("smMult").textContent = "×" + mult.toFixed(2);
     el("smPicks").textContent = fmt(n) + " picks";
     el("smBonusText").textContent = "bonus today " + fmt(extra) + " / " + fmt(rules.dailyCap);
@@ -1971,6 +2004,7 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
   // ---------- mining: always through the existing button ----------
   function swing() {
     root.classList.remove("sm-hit"); void root.offsetWidth; root.classList.add("sm-hit");
+    const rock = root.querySelector(".sm-rock"); if (rock) rock.style.animation = walk.x > -20 && !walk.left ? "" : "none";
     setTimeout(() => root.classList.remove("sm-hit"), 500);
   }
   function mineOnce() {
@@ -1980,6 +2014,18 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
     swing();
     btn.click();
   }
+  // Big reward card in the middle of the cave: the best thing found on this dig.
+  const DROP = { gem: ["Gem", "#ff4f8b"], gold: ["Gold", "#f3c96b"], purple: ["Purple", "#b07cff"], crystal: ["Crystal", "#3fd6e8"], iron: ["Iron", "#c9d6e6"], copper: ["Copper", "#e8873a"], stone: ["Stone", "#a99bb8"] };
+  const bigGem = (c) => `<svg width="58" height="58" viewBox="0 0 64 64" aria-hidden="true"><polygon points="32,4 58,22 48,60 16,60 6,22" fill="${c}"/><polygon points="32,4 44,22 32,60 20,22" fill="#fff" opacity=".28"/><polygon points="6,22 58,22 32,4" fill="#fff" opacity=".35"/><polygon points="16,60 6,22 20,22 32,60" fill="#000" opacity=".18"/><path d="M14 14l4 4M50 10l-3 4" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>`;
+  function bigDrop(key, n, warn) {
+    const fx = el("smFx"); if (!fx) return;
+    root.querySelectorAll(".sm-big").forEach((x) => x.remove());
+    const [name, c] = DROP[key] || [key, "#f3c96b"];
+    const d = document.createElement("div"); d.className = "sm-big" + (warn ? " warn" : ""); d.style.setProperty("--c", c);
+    d.innerHTML = `<div class="tile" style="position:relative">${bigGem(c)}</div><div class="txt"></div>`;
+    d.querySelector(".txt").textContent = warn ? name : name + " +" + n;
+    root.appendChild(d); setTimeout(() => d.remove(), 1600);
+  }
   function effects(base, extra) {
     const fx = el("smFx"); if (!fx) return;
     fx.innerHTML = "";
@@ -1988,7 +2034,7 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
     dirs.forEach(([dx, dy], i) => {
       const s = document.createElement("div");
       s.className = "sm-spark";
-      s.style.cssText = `left:290px;top:520px;--dx:${dx}px;--dy:${dy}px;background:${colors[i]};box-shadow:0 0 8px ${colors[i]}`;
+      s.style.cssText = `left:${digX()}px;top:${walk.x > -20 && !walk.left ? 520 : 570}px;--dx:${dx}px;--dy:${dy}px;background:${colors[i]};box-shadow:0 0 8px ${colors[i]}`;
       fx.appendChild(s);
     });
     const f = document.createElement("div");
@@ -1997,19 +2043,24 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
     f.appendChild(a);
     if (extra) { const b = document.createElement("span"); b.style.color = "#7ff0b4"; b.textContent = extra; f.appendChild(b); }
     fx.appendChild(f);
-    const crack = document.getElementById("smCrack"); if (crack) crack.setAttribute("opacity", "1");
+    f.style.left = (digX() - 76) + "px";
+    if (walk.x > -20 && !walk.left) { const crack = document.getElementById("smCrack"); if (crack) crack.setAttribute("opacity", "1"); }
+    else digMark(fx);
   }
   // Reads what the existing mining code wrote; never changes progress itself.
   function onMineLog() {
     const text = (el("mineLog") && el("mineLog").textContent) || "";
-    if (text === ui.lastLog) return;
-    ui.lastLog = text;
+    ui.lastLog = text; // same text twice in a row is a new dig too (one call per update, see below)
     const m = text.match(/^You mined: \+(\d+) stone, \+(\d+) copper, \+(\d+) iron, \+(\d+) crystals\./);
     if (m) {
       const parts = [["stone", m[1]], ["copper", m[2]], ["iron", m[3]], ["crystal", m[4]]].filter(([, v]) => v !== "0").map(([k, v]) => "+" + v + " " + k);
       const b = text.match(/Pickaxe bonus ×([\d.]+): \+(\d+) extra/);
       const capped = /Daily pickaxe bonus limit reached/.test(text);
       effects(parts.join("  ") || "+0", b ? "+" + b[2] + " bonus ×" + b[1] : (capped ? "Daily bonus limit reached" : ""));
+      const found = text.match(/Found: ([^.]+)/), got = { stone: +m[1], copper: +m[2], iron: +m[3], crystal: +m[4] };
+      if (found) for (const [k, re] of [["gem", /(\d+) (?:rare )?gems?/i], ["gold", /(\d+) gold/i], ["purple", /(\d+) purple/i]]) { const x = found[1].match(re); if (x) got[k] = +x[1]; }
+      const best = ["gem", "gold", "purple", "crystal", "iron", "copper", "stone"].find((k) => got[k] > 0);
+      if (best) bigDrop(best, got[best]);
       render();
       return;
     }
@@ -2024,7 +2075,43 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
     const t = el(id); if (t && window.MutationObserver) new MutationObserver(() => render()).observe(t, { childList: true, characterData: true, subtree: true });
   }
   const logEl = el("mineLog");
-  if (logEl && window.MutationObserver) new MutationObserver(() => setTimeout(onMineLog, 0)).observe(logEl, { childList: true, characterData: true, subtree: true });
+  if (logEl && window.MutationObserver) new MutationObserver(() => { if (ui.logPending) return; ui.logPending = true; setTimeout(() => { ui.logPending = false; onMineLog(); }, 0); }).observe(logEl, { childList: true, characterData: true, subtree: true });
+
+  // ---------- walking miner: Auto mine walks to a spot in the cave and digs there ----------
+  const walk = { x: 0, left: false, t: null };
+  const REDUCED = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const digX = () => (walk.left ? 92 : 290) + walk.x; // pickaxe tip in scene pixels
+  function placeMiner(x, left) {
+    walk.x = x; walk.left = left;
+    const w = el("smWalk"), f = el("smFace");
+    if (w) w.style.transform = "translateX(" + x + "px)";
+    if (f) f.classList.toggle("sm-left", left);
+  }
+  function dust(fx, x) {
+    for (const dx of [-14, 12]) { const d = document.createElement("div"); d.className = "sm-dust"; d.style.cssText = `left:${x}px;top:590px;--dx:${dx}px`; fx.appendChild(d); setTimeout(() => d.remove(), 800); }
+  }
+  function digMark(fx) {
+    const colors = ["#3fd6e8", "#f3c96b", "#e8873a", "#c9d6e6", "#9167e8"];
+    const m = document.createElement("div"); m.className = "sm-dig";
+    m.style.cssText = `left:${digX()}px;top:574px`;
+    const b = document.createElement("b"); b.style.left = "26px"; b.style.color = colors[Math.floor(Math.random() * colors.length)];
+    m.appendChild(b); fx.appendChild(m); setTimeout(() => m.remove(), 2000);
+  }
+  // Walk to a new random spot (sometimes back to the big rock), then dig there.
+  function walkThenDig(done) {
+    clearTimeout(walk.t);
+    if (REDUCED) { done(); return; }
+    let x = Math.random() < 0.3 ? 0 : Math.round(-150 + Math.random() * 190);
+    if (Math.abs(x - walk.x) < 30) x = walk.x > -40 ? walk.x - 70 : walk.x + 70;
+    x = Math.max(-120, Math.min(40, x));
+    // face the way he walks, but never dig off the left edge of the cave
+    const left = x !== 0 && x < walk.x && x >= -60;
+    root.classList.add("sm-moving");
+    const fx = el("smFx"); if (fx) dust(fx, 190 + walk.x);
+    placeMiner(x, left);
+    walk.t = setTimeout(() => { root.classList.remove("sm-moving"); if (ui.auto) done(); }, 1000);
+  }
+  function walkHome() { clearTimeout(walk.t); root.classList.remove("sm-moving"); placeMiner(0, false); }
 
   // ---------- Auto mine: a normal mining action every 2 s while the mine is on screen ----------
   function minesVisible() {
@@ -2034,18 +2121,18 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
   function stopAuto() {
     ui.auto = false; clearInterval(ui.timer); ui.timer = null;
     el("smAuto").setAttribute("aria-pressed", "false"); el("smAutoLabel").textContent = "Auto OFF";
-    el("smAutoMine").setAttribute("aria-pressed", "false"); el("smAutoMineLabel").textContent = "Auto mine: OFF";
-    root.classList.remove("sm-auto");
+    el("smAutoMine").setAttribute("aria-pressed", "false"); el("smAutoMine").classList.remove("stop"); el("smAutoMineLabel").textContent = "Auto mine";
+    root.classList.remove("sm-auto"); walkHome();
     setTimeout(renderCycle, 0); // in cycle mode the button shows the cycle, not Auto
   }
   function startAuto() {
     if (!CAVES[ui.cave].playable) return;
     ui.auto = true; el("smAuto").setAttribute("aria-pressed", "true"); el("smAutoLabel").textContent = "Auto ON";
-    el("smAutoMine").setAttribute("aria-pressed", "true"); el("smAutoMineLabel").textContent = "Auto mine: ON";
+    el("smAutoMine").setAttribute("aria-pressed", "true"); el("smAutoMine").classList.add("stop"); el("smAutoMineLabel").textContent = "Stop";
     root.classList.add("sm-auto");
     if (cyc.enabled) renderCycle(); // the round button keeps showing the cycle
     clearInterval(ui.timer);
-    ui.timer = setInterval(() => { if (!minesVisible()) { stopAuto(); return; } mineOnce(); }, 2000);
+    ui.timer = setInterval(() => { if (!minesVisible()) { stopAuto(); return; } walkThenDig(mineOnce); }, 2000);
     mineOnce();
   }
   document.addEventListener("visibilitychange", () => { if (document.hidden && ui.auto) stopAuto(); });
