@@ -41,6 +41,12 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
 .smw .sm-controls{position:absolute;left:0;right:0;bottom:12px;display:flex;justify-content:center;align-items:center;gap:20px;z-index:3}
 .smw .sm-round{width:74px;height:74px;border-radius:50%;border:3px solid #9167e8;background:rgba(10,8,24,.85);color:#fff8ef;font-weight:800;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;padding:0}
 .smw .sm-round[aria-pressed="true"]{background:#5b33a8;border-color:#2fd3c6}
+.smw .sm-round.sm-cyc{border-color:#2fd3c6}
+.smw .sm-round.sm-cyc span{font-size:13px;font-variant-numeric:tabular-nums}
+.smw .sm-round.sm-ready{background:radial-gradient(circle at 40% 30%,#fff1c2,#f3c96b 55%,#b8801c);border-color:#fff1c2;color:#2a0e33;animation:smReady 1.6s ease-in-out infinite}
+.smw .sm-round.sm-ready svg{stroke:#2a0e33}
+@keyframes smReady{0%,100%{box-shadow:0 0 0 0 rgba(243,201,107,.7)}50%{box-shadow:0 0 0 10px rgba(243,201,107,0)}}
+@media (prefers-reduced-motion:reduce){.smw .sm-round.sm-ready{animation:none}}
 .smw .sm-mine{width:114px;height:114px;border-radius:50%;border:4px solid #5b33a8;background:radial-gradient(circle at 40% 32%,#fff1c2,#f3c96b 48%,#b8801c);color:#2a0e33;font-weight:900;font-size:27px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;padding:0;animation:sm-pulse 2.2s ease-in-out infinite}
 .smw .sm-mine:active{transform:scale(.96)}
 .smw .sm-mine:disabled{filter:grayscale(.6) brightness(.7);animation:none;cursor:not-allowed}
@@ -782,6 +788,22 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
         const headers = { "Accept": "application/json" };
         if (token) headers.Authorization = "Bearer " + token;
         const { response, data } = await fetchJsonWithTimeout(API + "/api/wheel/status", { headers, cache: "no-store" });
+        return response.ok && data && data.ok ? data : null;
+      } catch (e) { return null; }
+    },
+    // Mining cycles (Stage 1): the server keeps the clock and decides what a cycle produces.
+    async miningStart() {
+      return await serverAction("mining/start", {});
+    },
+    async miningCollect() {
+      return await serverAction("mining/collect", {});
+    },
+    async miningCycleStatus() {
+      if (!token) return null;
+      try {
+        const { response, data } = await fetchJsonWithTimeout(API + "/api/player/mining/cycle", {
+          headers: { "Accept": "application/json", "Authorization": "Bearer " + token }, cache: "no-store"
+        });
         return response.ok && data && data.ok ? data : null;
       } catch (e) { return null; }
     },
@@ -1946,6 +1968,7 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
   function stopAuto() {
     ui.auto = false; clearInterval(ui.timer); ui.timer = null;
     el("smAuto").setAttribute("aria-pressed", "false"); el("smAutoLabel").textContent = "Auto OFF";
+    setTimeout(renderCycle, 0); // in cycle mode the button shows the cycle, not Auto
   }
   function startAuto() {
     if (!CAVES[ui.cave].playable) return;
@@ -1956,9 +1979,69 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
   }
   document.addEventListener("visibilitychange", () => { if (document.hidden && ui.auto) stopAuto(); });
 
+  // ---------- Mining cycles (Stage 1): when the server has them on, the Auto button becomes
+  // START MINING -> 30-minute countdown -> COLLECT. The server keeps the clock and the amounts. ----------
+  const cyc = { enabled: false, cycle: null, offset: 0, busy: false };
+  const nowSrv = () => Math.floor(Date.now() / 1000) + cyc.offset;
+  const cycLeft = () => (cyc.cycle ? Math.max(0, cyc.cycle.endsAt - nowSrv()) : 0);
+  const mmss = (t) => String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0");
+  function renderCycle() {
+    const b = el("smAuto"), l = el("smAutoLabel");
+    if (!cyc.enabled) {
+      b.classList.remove("sm-cyc", "sm-ready"); b.removeAttribute("aria-label");
+      l.textContent = ui.auto ? "Auto ON" : "Auto OFF";
+      return;
+    }
+    b.classList.add("sm-cyc"); b.setAttribute("aria-pressed", "false");
+    if (!cyc.cycle) { b.classList.remove("sm-ready"); l.textContent = "Start"; b.setAttribute("aria-label", "Start mining for 30 minutes"); }
+    else if (cycLeft() > 0) { b.classList.remove("sm-ready"); l.textContent = mmss(cycLeft()); b.setAttribute("aria-label", "Miners working, " + mmss(cycLeft()) + " left"); }
+    else { b.classList.add("sm-ready"); l.textContent = "Collect"; b.setAttribute("aria-label", "Collect your materials"); }
+  }
+  async function cycleRefresh() {
+    const srv = window.savoServer;
+    if (!srv || typeof srv.miningCycleStatus !== "function") return;
+    const s = await srv.miningCycleStatus();
+    const on = !!(s && s.enabled);
+    if (on && ui.auto) stopAuto();
+    cyc.enabled = on;
+    if (on) { cyc.cycle = s.cycle; if (Number.isFinite(s.now)) cyc.offset = s.now - Math.floor(Date.now() / 1000); }
+    renderCycle();
+  }
+  async function cycleClick() {
+    if (cyc.busy || !CAVES[ui.cave].playable) return;
+    const srv = window.savoServer;
+    if (cyc.cycle && cycLeft() > 0) { toast("Your miners are still working: " + mmss(cycLeft()) + " left."); return; }
+    cyc.busy = true;
+    try {
+      if (!cyc.cycle) {
+        const r = await srv.miningStart();
+        if (r.error) { toast(r.error, 3500); await cycleRefresh(); return; }
+        cyc.cycle = r.data.cycle;
+        if (Number.isFinite(r.data.now)) cyc.offset = r.data.now - Math.floor(Date.now() / 1000);
+        toast("Your miners are working for 30 minutes. Come back to collect.", 3500);
+      } else {
+        const r = await srv.miningCollect();
+        if (r.error) { toast(r.error, 3500); await cycleRefresh(); return; }
+        const g = r.data.collected || {};
+        const parts = [["stone", g.stone], ["copper", g.copper], ["iron", g.iron], ["crystals", g.crystal]].filter(([, v]) => v > 0).map(([k, v]) => "+" + v + " " + k);
+        cyc.cycle = null;
+        effects(parts.join("  ") || "+0", r.data.alreadyCollected ? "Already collected" : "Mining cycle collected");
+        render();
+      }
+    } finally {
+      cyc.busy = false;
+      renderCycle();
+    }
+  }
+  const syncCycles = window.savoSyncProgress;
+  if (typeof syncCycles === "function") {
+    window.savoSyncProgress = async function () { const out = await syncCycles.apply(this, arguments); cycleRefresh(); return out; };
+  }
+  setTimeout(cycleRefresh, 900);
+
   // ---------- controls ----------
   el("smMine").addEventListener("click", mineOnce);
-  el("smAuto").addEventListener("click", () => (ui.auto ? stopAuto() : startAuto()));
+  el("smAuto").addEventListener("click", () => (cyc.enabled ? cycleClick() : (ui.auto ? stopAuto() : startAuto())));
   el("smBtnMap").addEventListener("click", () => setView("map"));
   el("smMapBack").addEventListener("click", () => enterCave(CAVES[ui.cave].playable ? ui.cave : 0));
   el("smEnter").addEventListener("click", () => enterCave(ui.sel));
@@ -1970,11 +2053,11 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
   el("smBtnForge").addEventListener("click", () => { const f = el("forgeButton"); if (f) f.scrollIntoView({ behavior: "smooth", block: "center" }); });
   el("smBtnRanks").addEventListener("click", () => toast("Rankings arrive in a coming update."));
   el("smBtnEvents").addEventListener("click", () => toast("Events arrive in a coming update."));
-  document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener("click", () => { if (b.dataset.tab !== "miners") stopAuto(); else setTimeout(() => { layout(); render(); }, 0); }));
+  document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener("click", () => { if (b.dataset.tab !== "miners") stopAuto(); else setTimeout(() => { layout(); render(); cycleRefresh(); }, 0); }));
 
   enterCave(0);
-  setInterval(() => { if (minesVisible()) render(); }, 1000);
-  window.savoMinersWorld = { render, layout, enterCave, setView, selectCave, stopAuto, caves: CAVES.map((c) => c.name) };
+  setInterval(() => { if (minesVisible()) { render(); renderCycle(); } }, 1000);
+  window.savoMinersWorld = { render, layout, enterCave, setView, selectCave, stopAuto, cycleRefresh, get cycle() { return { ...cyc }; }, caves: CAVES.map((c) => c.name) };
 })();
 </script><script type="module">
 import { web } from "https://sdk.kleverscan.org/kleverchain-sdk-web-esm-1-0-x.js";
