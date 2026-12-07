@@ -149,6 +149,30 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
 @keyframes lwPop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.06);opacity:1}100%{transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){.lwEntry svg,.lwSpin.go,.lwModal>div{animation:none}}
 </style>
+<style id="kingdom-home-css">
+.kingdom-home-section{padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
+.kingdom-home{position:relative;width:100%;max-width:1180px;margin:0 auto;aspect-ratio:16/9;min-height:560px;overflow:hidden;border:2px solid #9b6de4;border-radius:22px;background:#11152d;box-shadow:0 18px 55px #080515aa,inset 0 0 0 2px #f3c96b55;color:#fff}
+.kingdom-scene{position:absolute;inset:0;width:100%;height:100%;display:block}
+.kingdom-home:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#09091cbb 0%,transparent 24%,transparent 75%,#09091caa 100%),linear-gradient(0deg,#09091dcc 0%,transparent 30%,#09091c44 100%)}
+.kh-brand{position:absolute;z-index:2;left:50%;top:3%;transform:translateX(-50%);padding:7px 24px;text-align:center;border:3px solid #f3c96b;border-radius:18px;background:linear-gradient(#5c2e9aee,#21103eee);box-shadow:0 0 24px #a24dff99;color:#f7d77e;white-space:nowrap}
+.kh-brand strong{display:block;font-size:clamp(15px,2.4vw,29px);letter-spacing:2px;text-shadow:0 2px 5px #180d2c}.kh-brand small{display:block;font-size:9px;letter-spacing:3px;color:#e8d8ff}.kh-gem{font-size:16px}
+.kh-top-hud{position:absolute;z-index:3;left:1.5%;right:1.5%;top:2%;display:flex;align-items:center;gap:8px;justify-content:flex-start;padding-right:30%;pointer-events:none}
+.kh-top-hud>*{pointer-events:auto}.kh-player,.kh-currency,.kh-account{padding:7px 10px;border:2px solid #e9bf63;border-radius:13px;background:#100c27e8;color:#fff;font-size:clamp(10px,1.15vw,14px);box-shadow:0 4px 12px #09051c88}
+.kh-currency{margin-left:auto;color:#f3d47e}.kh-account{cursor:pointer;font-size:18px}
+.kh-side{position:absolute;z-index:3;top:19%;display:flex;flex-direction:column;gap:7px}.kh-left{left:1.5%}.kh-right{right:1.5%;width:18%;top:20%}
+.kh-nav{display:flex;align-items:center;gap:7px;width:clamp(92px,12vw,145px);min-height:43px;padding:6px 10px;border:2px solid #9d71e9;border-radius:13px;background:linear-gradient(145deg,#28134beF,#0e0a22f2);color:#fff;font-weight:800;font-size:clamp(10px,1.15vw,14px);text-align:left;cursor:pointer;box-shadow:0 5px 12px #08041488}
+.kh-nav.active,.kh-nav:focus-visible{border-color:#f3c96b;background:linear-gradient(145deg,#7543b8,#281347)}
+.kh-feature{min-height:70px;padding:8px;border:2px solid #f3c96b;border-radius:14px;background:linear-gradient(140deg,#542a8cF2,#160d2af2);color:#fff;text-align:left;cursor:pointer;box-shadow:0 5px 16px #080414aa;font-size:clamp(11px,1.2vw,15px)}
+.kh-feature b,.kh-feature span{display:block}.kh-feature b{color:#f3d47e;font-size:clamp(12px,1.35vw,17px)}.kh-feature span{font-size:clamp(9px,1vw,12px);color:#e6d8ff;margin:3px 0}
+.kh-bottom{position:absolute;z-index:3;left:20%;right:20%;bottom:2.2%;display:flex;gap:8px;justify-content:center}
+.kh-bottom button{flex:1;min-width:0;min-height:48px;border:2px solid #f3c96b;border-radius:13px;background:linear-gradient(#56338bF2,#160d2af5);color:#fff;font-size:clamp(10px,1.15vw,14px);font-weight:800;cursor:pointer;box-shadow:0 4px 14px #080414aa}
+.kingdom-home-caption{max-width:1180px;margin:8px auto 0;color:#cfc2e6;font-size:12px;text-align:center}
+.home-return{position:fixed;z-index:999;left:14px;bottom:calc(14px + env(safe-area-inset-bottom));display:none;padding:12px 17px;border:2px solid #f3c96b;border-radius:16px;background:linear-gradient(145deg,#653aa2,#21113e);color:#fff;font-weight:900;box-shadow:0 8px 22px #0008;cursor:pointer}
+.home-return.visible{display:block}
+@media(max-width:700px){.kingdom-home{min-height:620px;aspect-ratio:auto;border-radius:16px}.kingdom-scene{height:100%;object-fit:cover}.kh-brand{top:2%;padding:5px 12px}.kh-top-hud{top:2%;padding-right:0;justify-content:space-between;gap:4px}.kh-player,.kh-currency,.kh-account{padding:5px 6px;font-size:10px}.kh-side{top:16%;gap:6px}.kh-left{left:2%}.kh-right{right:2%;width:27%;top:17%}.kh-nav{width:88px;min-height:39px;padding:5px 6px;font-size:10px}.kh-feature{min-height:65px;padding:6px;font-size:10px}.kh-feature b{font-size:11px}.kh-feature span{font-size:9px}.kh-bottom{left:3%;right:3%;bottom:2%;gap:5px}.kh-bottom button{min-height:48px;padding:5px 2px;font-size:10px}.kingdom-home-caption{font-size:11px}}
+@media(max-width:390px){.kh-nav{width:76px;font-size:9px}.kh-right{width:29%}.kh-feature{min-height:58px}.kh-brand strong{font-size:14px}}
+@media(prefers-reduced-motion:reduce){.kingdom-home *{animation:none!important;transition:none!important}}
+</style>
 </head>
 <body>
 <header><h1>SAVO LEGENDS</h1><p>One kingdom · Two adventures · Shared player world</p></header>
@@ -159,7 +183,7 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
     <div class="metric">🏆 WINS<strong id="wins">0</strong></div>
   </div>
 
-  <section class="panel wallet">
+  <section id="account" class="panel wallet hidden">
     <div class="row"><div><h2 class="title">Klever Wallet</h2><div id="walletStatus" class="muted">Not connected · wallet balance unavailable</div></div><span class="tag">Wallet-only balances</span></div>
   <button id="connectWalletBtn" type="button">
   Connect Klever Wallet
@@ -177,31 +201,115 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
   <nav class="tabs" aria-label="Game sections">
     <button class="active" data-tab="city">🏰 City</button><button data-tab="miners">⛏️ SAVO Miners</button><button data-tab="heroes">Heroes</button><button data-tab="campfire">🔥 Campfire Chat</button><button data-tab="battle">Battle</button><button data-tab="chests">Chests</button><button data-tab="rewards">Rewards</button><button data-tab="inventory">Inventory</button><button data-tab="nfts">NFT Collection</button><button data-tab="market">Marketplace</button><button data-tab="shop">🛒 Shop</button>
   </nav>
+  <button type="button" id="homeReturnBtn" class="home-return" aria-label="Return to SAVO LEGENDS home">🏰 Inicio</button>
 
-  <section id="city" class="panel">
-    <h2 class="title">🏰 The Kingdom of SAVO</h2>
-    <p class="muted">One city connects both adventures. Choose a building to enter its activity.</p>
-    <div class="lwEntry hidden" id="lwEntry">
-      <svg width="96" height="96" viewBox="0 0 120 120" aria-hidden="true">
-        <circle cx="60" cy="60" r="58" fill="#f3c96b"/><circle cx="60" cy="60" r="52" fill="#2a1747"/>
-        <path d="M60 60 L60 8 A52 52 0 0 1 96.8 23.2Z" fill="#5b33a8"/><path d="M60 60 L96.8 23.2 A52 52 0 0 1 112 60Z" fill="#3a1d78"/>
-        <path d="M60 60 L112 60 A52 52 0 0 1 96.8 96.8Z" fill="#5b33a8"/><path d="M60 60 L96.8 96.8 A52 52 0 0 1 60 112Z" fill="#3a1d78"/>
-        <path d="M60 60 L60 112 A52 52 0 0 1 23.2 96.8Z" fill="#5b33a8"/><path d="M60 60 L23.2 96.8 A52 52 0 0 1 8 60Z" fill="#3a1d78"/>
-        <path d="M60 60 L8 60 A52 52 0 0 1 23.2 23.2Z" fill="#5b33a8"/><path d="M60 60 L23.2 23.2 A52 52 0 0 1 60 8Z" fill="#3a1d78"/>
-        <circle cx="60" cy="60" r="13" fill="#f3c96b"/><text x="60" y="65.5" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="900" font-size="14" fill="#5b33a8">S</text>
+  <section id="city" class="kingdom-home-section">
+    <div class="kingdom-home" role="region" aria-label="SAVO LEGENDS main kingdom">
+      <svg class="kingdom-scene" viewBox="0 0 1200 680" preserveAspectRatio="xMidYMid slice" role="img" aria-label="SAVO kingdom with castle, purple crystals, mine entrance and a campfire where miners gather">
+        <defs>
+          <linearGradient id="khSky" x2="0" y2="1"><stop stop-color="#173c78"/><stop offset=".48" stop-color="#37245f"/><stop offset="1" stop-color="#100d28"/></linearGradient>
+          <linearGradient id="khGround" x2="0" y2="1"><stop stop-color="#386c65"/><stop offset=".5" stop-color="#1b3947"/><stop offset="1" stop-color="#101326"/></linearGradient>
+          <linearGradient id="khPurple" x2="0" y2="1"><stop stop-color="#d8a6ff"/><stop offset=".45" stop-color="#9a45ff"/><stop offset="1" stop-color="#45207f"/></linearGradient>
+          <linearGradient id="khGold" x2="0" y2="1"><stop stop-color="#fff1bd"/><stop offset=".45" stop-color="#f4c35f"/><stop offset="1" stop-color="#a96924"/></linearGradient>
+          <radialGradient id="khFire"><stop stop-color="#fff5b8"/><stop offset=".3" stop-color="#ffb52e"/><stop offset=".7" stop-color="#fa5b19" stop-opacity=".8"/><stop offset="1" stop-color="#fa5b19" stop-opacity="0"/></radialGradient>
+          <radialGradient id="khCrystal"><stop stop-color="#fff"/><stop offset=".28" stop-color="#e5aaff"/><stop offset="1" stop-color="#8b36f5" stop-opacity=".08"/></radialGradient>
+          <filter id="khGlow"><feGaussianBlur stdDeviation="13"/></filter>
+          <filter id="khSoft"><feGaussianBlur stdDeviation="4"/></filter>
+        </defs>
+        <rect width="1200" height="680" fill="url(#khSky)"/>
+        <circle cx="600" cy="280" r="270" fill="#8b52db" opacity=".13" filter="url(#khGlow)"/>
+        <path d="M0 290L90 180 165 252 260 145 360 260 455 115 555 248 680 132 790 252 910 145 1030 260 1120 175 1200 260V680H0Z" fill="#17264b"/>
+        <path d="M0 355L120 240 230 330 340 220 470 350 600 225 720 350 850 230 980 340 1090 225 1200 350V680H0Z" fill="#24305a"/>
+        <path d="M300 245l65-88 55 88M380 245l70-115 75 115M510 246l58-95 70 95" fill="#9cb9e7" opacity=".35"/>
+        <g fill="#c7d9f4" stroke="#5d70a5" stroke-width="5">
+          <path d="M410 230V135h38V88h30v47h34v95z"/><path d="M470 230V100h45V50h34v50h42v130z"/>
+          <path d="M555 230V130h40V75h30v55h35v100z"/><path d="M645 230V145h35V95h28v50h38v85z"/>
+          <path d="M430 145l36-45 38 45zM470 103l62-65 63 65zM555 132l55-62 55 62z"/>
+        </g>
+        <g fill="#f4c96b" opacity=".9"><path d="M486 150h12v26h-12zM548 120h13v28h-13zM614 153h12v24h-12zM678 166h12v22h-12z"/></g>
+        <path d="M0 400Q170 330 320 390T620 370T900 385T1200 340V680H0Z" fill="url(#khGround)"/>
+        <path d="M0 435Q180 390 360 440T720 425T1200 405" fill="none" stroke="#6aa6a0" stroke-width="18" opacity=".22"/>
+        <path d="M80 300Q110 365 145 410T210 485" fill="none" stroke="#62d5e9" stroke-width="25" opacity=".42" filter="url(#khSoft)"/>
+        <path d="M95 285Q120 365 150 405T210 490" fill="none" stroke="#8ee9ff" stroke-width="7" opacity=".75"/>
+        <g opacity=".95">
+          <path d="M760 390V300l50-40 55 40v90z" fill="#372149" stroke="#b78355" stroke-width="12"/>
+          <path d="M735 305l75-75 75 75z" fill="#4d286f" stroke="#d8a34e" stroke-width="10"/>
+          <path d="M770 390v-75q40-70 80 0v75z" fill="#170d2c" stroke="#b78355" stroke-width="8"/>
+          <path d="M785 370q25-45 50 0" fill="none" stroke="#a94cff" stroke-width="16" filter="url(#khSoft)"/>
+        </g>
+        <g fill="#6c2bd0" stroke="#dbaaff" stroke-width="5">
+          <path d="M700 260l28-72 28 72zM740 267l34-118 35 118zM840 260l24-80 26 80z"/>
+          <path d="M1035 435l32-95 31 95zM1080 445l42-130 42 130zM1130 450l28-78 28 78z"/>
+          <path d="M70 520l25-75 27 75zM115 530l35-115 37 115zM190 530l25-72 25 72z"/>
+        </g>
+        <g fill="url(#khCrystal)" opacity=".85"><circle cx="770" cy="210" r="65"/><circle cx="1090" cy="380" r="80"/><circle cx="135" cy="455" r="70"/></g>
+        <g stroke="#e7b8ff" stroke-width="3" opacity=".8"><path d="M728 258l0-66 28 68M774 263l0-112 35 116M1068 431l0-90 30 95M1122 441l0-126 42 132"/></g>
+        <g>
+          <path d="M0 355h270v18H0z" fill="#6e452a"/><path d="M25 355V270h18v85M245 355V260h18v95" fill="#754a2c"/>
+          <path d="M0 270l145-70 130 70" fill="#56331f" stroke="#a66c3b" stroke-width="13"/>
+          <g fill="#f3c96b"><rect x="55" y="292" width="12" height="22" rx="3"/><rect x="205" y="292" width="12" height="22" rx="3"/></g>
+          <g fill="#ffe6a0" opacity=".55" filter="url(#khSoft)"><circle cx="61" cy="304" r="25"/><circle cx="211" cy="304" r="25"/></g>
+        </g>
+        <g>
+          <path d="M900 520h300" stroke="#a9a9bd" stroke-width="9"/><path d="M900 540h300" stroke="#7d829a" stroke-width="8"/>
+          <path d="M930 510l25 35M990 510l25 35M1050 510l25 35M1110 510l25 35" stroke="#b88753" stroke-width="9"/>
+          <rect x="1030" y="438" width="120" height="72" rx="12" fill="#704526" stroke="#d7a14c" stroke-width="8"/>
+          <circle cx="1055" cy="516" r="17" fill="#19182c" stroke="#d7a14c" stroke-width="7"/><circle cx="1124" cy="516" r="17" fill="#19182c" stroke="#d7a14c" stroke-width="7"/>
+          <path d="M1040 438l30-25 25 25 25-25 25 25" fill="#7c43c8" stroke="#e6bd6a" stroke-width="6"/>
+        </g>
+        <g>
+          <path d="M600 575q-70-40-48-94 20-38 48-80 5 55 38 81 30 40-38 93" fill="#ff7b24"/>
+          <path d="M600 565q-34-36-18-67 10-20 20-37 6 34 24 48 18 28-26 56" fill="#ffd15d"/>
+          <ellipse cx="600" cy="565" rx="150" ry="78" fill="url(#khFire)" opacity=".85"/>
+          <path d="M520 590l155-22M530 575l120 28" stroke="#7b482b" stroke-width="16" stroke-linecap="round"/>
+          <g fill="#ffd98a"><circle cx="552" cy="460" r="5"/><circle cx="650" cy="430" r="4"/><circle cx="680" cy="485" r="5"/><circle cx="530" cy="510" r="4"/></g>
+        </g>
+        <g fill="#24182f" stroke="#d8a45d" stroke-width="5">
+          <circle cx="475" cy="520" r="24"/><path d="M448 548q27-35 55 0l18 50h-88z"/>
+          <circle cx="725" cy="518" r="24"/><path d="M695 547q30-35 58 0l18 52h-92z"/>
+          <circle cx="585" cy="475" r="20"/><path d="M560 500q26-28 51 0l18 48h-85z"/>
+        </g>
+        <g fill="#6d3c99"><path d="M442 548l30 0 16 50h-66zM690 548l30 0 18 50h-66zM558 500l29 0 14 48h-62z"/></g>
+        <g>
+          <path d="M260 420q-45-28-55-5l-15 120q55 45 116 8l-10-115z" fill="#44207d" stroke="#d3a4ff" stroke-width="8"/>
+          <path d="M235 414l35-20 35 20-10 35h-50z" fill="#f3c96b"/>
+          <path d="M265 430l-15 105 32 25 25-35-10-90" fill="#4f2591"/>
+          <path d="M302 402l80-65 12 15-78 75z" fill="#7d4828" stroke="#d4a45a" stroke-width="8"/>
+          <path d="M372 340q-15-28 10-48 35-5 48 20l-22 22-15-12z" fill="#d8e2f2" stroke="#f3c96b" stroke-width="6"/>
+          <path d="M195 520l-28 100M310 540l20 80" stroke="#f3c96b" stroke-width="14" stroke-linecap="round"/>
+          <path d="M205 620l-38 10M330 620l30 10" stroke="#24172e" stroke-width="22" stroke-linecap="round"/>
+        </g>
+        <g fill="#f3c96b" opacity=".9"><circle cx="90" cy="620" r="4"/><circle cx="400" cy="610" r="4"/><circle cx="810" cy="610" r="4"/><circle cx="960" cy="590" r="4"/></g>
       </svg>
-      <div style="flex:1;min-width:0"><b>SAVO Lucky Wheel</b><span>Crystals, SAVO, KLV and NFT prizes. 1 free spin every day.</span>
-        <button type="button" id="lwOpen">Spin now</button></div>
+      <div class="kh-brand"><span class="kh-gem">◆</span><strong>SAVO LEGENDS</strong><small>THE KINGDOM CAMP</small></div>
+      <div class="kh-top-hud">
+        <span class="kh-player">🛡️ <b id="khLevel">Level 1</b></span>
+        <span class="kh-currency">💜 SAVO <b id="khSavo">—</b></span>
+        <span class="kh-currency">🟢 KLV <b id="khKlv">—</b></span>
+        <button type="button" class="kh-account" data-go="account" aria-label="Wallet and account">⚙</button>
+      </div>
+      <div class="kh-side kh-left" aria-label="Game navigation">
+        <button type="button" class="kh-nav active" data-go="city">🏰 <span>Inicio</span></button>
+        <button type="button" class="kh-nav" data-go="rewards">📜 <span>Misiones</span></button>
+        <button type="button" class="kh-nav" data-go="miners">⛏️ <span>Minería</span></button>
+        <button type="button" class="kh-nav" data-go="battle">⚔️ <span>Batallas</span></button>
+        <button type="button" class="kh-nav" data-go="inventory">🎒 <span>Inventario</span></button>
+        <button type="button" class="kh-nav" data-go="market">🏪 <span>Mercado</span></button>
+        <button type="button" class="kh-nav" data-go="rewards">🎉 <span>Eventos</span></button>
+      </div>
+      <div class="kh-side kh-right">
+        <button type="button" class="kh-feature" data-go="chests"><b>Cofres SAVO</b><span>¡Gana SAVO y recompensas!</span> 💎</button>
+        <button type="button" class="kh-feature" data-go="battle"><b>Torneos KLV</b><span>Compite y gana KLV</span> 🏆</button>
+        <button type="button" class="kh-feature" data-go="campfire"><b>Campfire Chat</b><span>Reúnete junto al fuego</span> 🔥</button>
+      </div>
+      <div class="kh-bottom">
+        <button type="button" data-go="heroes">🛡️ Héroes</button>
+        <button type="button" data-go="miners">⛏️ Minería</button>
+        <button type="button" data-go="market">🤝 Comercio</button>
+        <button type="button" data-go="rewards">🏆 Logros</button>
+      </div>
     </div>
-    <div class="grid">
-      <button class="hero" data-go="heroes"><div class="emoji">🛡️</div><b>Hero Citadel</b><span class="muted">Heroes, missions and adventure</span></button>
-      <button class="hero" data-go="miners"><div class="emoji">⛏️</div><b>Crystal Mine</b><span class="muted">Mine ores and gather materials</span></button>
-      <button class="hero" data-go="miners"><div class="emoji">⚒️</div><b>Royal Forge</b><span class="muted">Craft and improve mining tools</span></button>
-      <button class="hero" data-go="market"><div class="emoji">🏪</div><b>Trade Hall</b><span class="muted">Trade with other players</span></button>
-      <button class="hero" data-go="rewards"><div class="emoji">🏦</div><b>Kingdom Treasury</b><span class="muted">SAVO and KLV reward information</span></button>
-      <button class="hero" data-go="battle"><div class="emoji">⚔️</div><b>Champions’ Arena</b><span class="muted">Practice battles and tournaments</span></button>
-    </div>
-    <div class="log">Two adventures · One kingdom · Shared planned economy. Mining, crafting and trading are saved to your wallet account on the game server; no token payouts.</div>
+    <div class="kingdom-home-caption"><b>Bienvenido al Reino SAVO.</b> Explora, mina cristales, reúne a tu comunidad junto al fuego y vuelve aquí cuando quieras.</div>
   </section>
 
   <section id="miners" class="panel hidden">
@@ -1415,9 +1523,11 @@ $("upgradeHero").onclick=()=>{
   $("heroTrainingLog").textContent=h.name+" reached Hero Level "+(level+1)+"! Attack increased by 5.";
   save();update();updateMiner();
 }
-function tab(id){document.querySelectorAll("section[id]").forEach(s=>s.classList.toggle("hidden",s.id!==id));document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===id));}
+function tab(id){if(id==="account"){document.querySelectorAll("section[id]").forEach(s=>s.classList.toggle("hidden",s.id!=="account"));}else{document.querySelectorAll("section[id]").forEach(s=>s.classList.toggle("hidden",s.id!==id));}document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===id));document.body.classList.toggle("kingdom-active",id==="city");const home=document.getElementById("homeReturnBtn");if(home)home.classList.toggle("visible",id!=="city");window.scrollTo({top:0,behavior:"instant"});}
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>tab(b.dataset.go));
+ const homeReturn=document.getElementById("homeReturnBtn");if(homeReturn)homeReturn.addEventListener("click",()=>tab("city"));
+ tab("city");
 $("toBattle").onclick=()=>{tab("battle");showHero()};
 function reset(){pHp=1000+((state.heroLevels[heroes[selected].name]||1)-1)*100;eHp=850;finished=false;defending=false;skillUsed=false;$("playerHp").textContent=pHp+" HP";$("enemyHp").textContent=eHp+" HP";$("battleLog").textContent="Battle restarted."}
 function win(){if(finished)return;finished=true;if(window.savoServer){window.savoServer.battleWin();return;}state.wins++;addXP(30);addCrystals(5);state.chests.common++;save();update();updateMiner();$("battleLog").textContent="Victory! +30 practice XP, +5 crystals and +1 common chest. No tokens paid."}
