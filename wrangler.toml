@@ -25,6 +25,10 @@ SHOP_PRICES = '{"pickaxes_10":"1","pickaxes_100":"1","pickaxes_1000":"1"}'
 # Mining cycles TEST MODE: only this wallet sees START MINING / COLLECT (requested by the owner on
 # 2026-12-07). Needs migration 0005 in D1; without it the cycles stay off. MINING_CYCLES_ENABLED is NOT set.
 MINING_CYCLES_TEST_WALLETS = "klv1egf0ls9utkgxxn2avnuvq5nzau5jzdd483340eaq3zkjgxvdjrvqxvc4zg"
+# Lucky Wheel TEST MODE: only this wallet sees and spins the wheel (requested by the owner on 2026-12-07).
+# Payouts stay OFF (WHEEL_PAYOUTS_ENABLED is not set): SAVO prizes are recorded as pending, nothing is sent.
+# Needs migration 0004 in D1; without it the wheel stays closed. WHEEL_ENABLED is NOT set.
+WHEEL_TEST_WALLETS = "klv1egf0ls9utkgxxn2avnuvq5nzau5jzdd483340eaq3zkjgxvdjrvqxvc4zg"
 
 # SAVO Lucky Wheel. Everything below is OFF: no WHEEL_* variable is set, so the wheel, its payouts
 # and its cron work do nothing. Turning it on needs the owner's written authorization, in this order
