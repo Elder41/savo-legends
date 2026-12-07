@@ -24,9 +24,9 @@ SHOP_RECEIVER_WALLET = "klv1ltm53p8dx0v0wa9akl6xtfzl2l65j50lzx4aram4yvcnsc7nz4ks
 SHOP_TEST_WALLETS = "klv1egf0ls9utkgxxn2avnuvq5nzau5jzdd483340eaq3zkjgxvdjrvqxvc4zg"
 # Final prices in KLV (owner, 2026-12-07).
 SHOP_PRICES = '{"pickaxes_10":"125","pickaxes_100":"1100","pickaxes_1000":"11000"}'
-# Mining cycles TEST MODE: only this wallet sees START MINING / COLLECT (requested by the owner on
-# 2026-12-07). Needs migration 0005 in D1; without it the cycles stay off. MINING_CYCLES_ENABLED is NOT set.
-MINING_CYCLES_TEST_WALLETS = "klv1egf0ls9utkgxxn2avnuvq5nzau5jzdd483340eaq3zkjgxvdjrvqxvc4zg"
+# Mining cycles: open to every signed-in player (approved by the owner after the test on 2026-12-07).
+# Turning it off again: remove this line (or set it to "false").
+MINING_CYCLES_ENABLED = "true"
 # Lucky Wheel TEST MODE: only this wallet sees and spins the wheel (requested by the owner on 2026-12-07).
 # Payouts stay OFF (WHEEL_PAYOUTS_ENABLED is not set): SAVO prizes are recorded as pending, nothing is sent.
 # Needs migration 0004 in D1; without it the wheel stays closed. WHEEL_ENABLED is NOT set.
