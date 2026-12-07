@@ -618,6 +618,13 @@ function sanitizeProgress(raw) {
   out.miningStats.actions = progressInt(stats.actions, big);
   out.miningStats.total = progressInt(stats.total, big);
   out.battleStartedAt = progressInt(raw.battleStartedAt, 10000000000000);
+  // Today's active mining (Stage 2): server-only counters, reset every UTC day.
+  const daily = raw.daily || {};
+  out.daily = {
+    day: typeof daily.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(daily.day) ? daily.day : "",
+    mineActions: progressInt(daily.mineActions, big),
+    mineXp: progressInt(daily.mineXp, big)
+  };
   out.marketOffers = [];
   if (Array.isArray(raw.marketOffers)) {
     for (const offer of raw.marketOffers.slice(0, 50)) {
@@ -678,6 +685,7 @@ function enforceServerAuthority(next, prev) {
   next.miningStats.actions = prev.miningStats.actions;
   next.miningStats.total = prev.miningStats.total;
   next.battleStartedAt = prev.battleStartedAt;
+  next.daily = { ...prev.daily };
   return next;
 }
 
@@ -707,6 +715,7 @@ function capInitialProgress(next) {
   next.miningStats.total = 0;
   next.battleStartedAt = 0;
   next.marketOffers = [];
+  next.daily = { day: "", mineActions: 0, mineXp: 0 };
   return next;
 }
 
@@ -781,6 +790,21 @@ async function handlePlayerMine(request, env) {
     try { progress = row ? sanitizeProgress(JSON.parse(row.progress_json)) : null; } catch {}
     if (!progress) return json(request, { ok: false, error: "Sync your progress first." }, 409);
 
+    // Stage 2: daily active-mining counter, optional daily limit, and mining XP.
+    const s2 = stage2Config(env);
+    const today = utcDay(Date.now());
+    if (progress.daily.day !== today) progress.daily = { day: today, mineActions: 0, mineXp: 0 };
+    if (s2.dailyLimit > 0 && progress.daily.mineActions >= s2.dailyLimit) {
+      return json(request, { ok: false, limitReached: true, error: "Daily mining limit reached. Come back tomorrow, or let your miners work in a mining cycle." }, 429);
+    }
+    progress.daily.mineActions += 1;
+    let xpGained = 0;
+    if (s2.openFor(wallet) && progress.daily.mineActions % s2.xpEvery === 0 && progress.daily.mineXp < s2.xpDailyCap) {
+      xpGained = 1;
+      progress.daily.mineXp += 1;
+      progress.xp += 1;
+      while (progress.xp >= 100) { progress.xp -= 100; progress.level += 1; }
+    }
     const base = rollMiningDrops(progress.miners.pickaxe);
     const bonus = applyMiningBonus(progress, base, miningBonusConfig(env), Date.now());
     const drops = {
@@ -813,7 +837,10 @@ async function handlePlayerMine(request, env) {
         },
         version: row.version + 1,
         miners: progress.miners,
-        miningStats: progress.miningStats
+        miningStats: progress.miningStats,
+        daily: { actions: progress.daily.mineActions, limit: s2.dailyLimit || null, xpToday: progress.daily.mineXp, xpCap: s2.openFor(wallet) ? s2.xpDailyCap : 0, xpGained },
+        level: progress.level,
+        xp: progress.xp
       });
     }
   }
@@ -1701,6 +1728,123 @@ async function handleMiningCycle(request, env, action) {
   return json(request, { ok: false, error: "Unknown action." }, 404);
 }
 
+// ---- Stage 2: mining XP, daily mining limit and daily missions -----------------------------------
+// Mining XP (+1 XP every STAGE2_XP_EVERY active mining actions, up to STAGE2_XP_DAILY_CAP a day) and
+// daily missions are OFF unless DAILY_MISSIONS_ENABLED is "true" (or DAILY_MISSIONS_TEST_WALLETS lists
+// test wallets). ACTIVE_MINING_DAILY_LIMIT (unset = no limit) caps active mining actions per UTC day.
+// Missions pay GAME rewards only (crystals, stone, chests): no SAVO, KLV or weekly points.
+function stage2Config(env) {
+  const testWallets = (typeof env.DAILY_MISSIONS_TEST_WALLETS === "string" ? env.DAILY_MISSIONS_TEST_WALLETS : "")
+    .split(",").map(w => w.trim()).filter(w => decodeKleverAddress(w));
+  const enabled = env.DAILY_MISSIONS_ENABLED === "true";
+  const testMode = !enabled && testWallets.length > 0;
+  return {
+    enabled, testMode, active: enabled || testMode,
+    openFor: wallet => enabled || (testMode && !!wallet && testWallets.includes(wallet)),
+    dailyLimit: cycleInt(env, "ACTIVE_MINING_DAILY_LIMIT", 0, 1, 100000),
+    xpEvery: cycleInt(env, "STAGE2_XP_EVERY", 10, 1, 1000),
+    xpDailyCap: cycleInt(env, "STAGE2_XP_DAILY_CAP", 50, 0, 1000)
+  };
+}
+// Daily missions, defined by the server. `needs` hides a mission while its feature is off for the player.
+const DAILY_MISSIONS = [
+  { key: "mine_20", title: "Mine 20 times", target: 20, counter: "mine", reward: { crystal: 5 } },
+  { key: "mine_100", title: "Mine 100 times", target: 100, counter: "mine", reward: { chest_common: 1 } },
+  { key: "cycle_1", title: "Collect a mining cycle", target: 1, counter: "cycle", needs: "cycles", reward: { stone: 25 } },
+  { key: "wheel_1", title: "Spin the Lucky Wheel", target: 1, counter: "wheel", needs: "wheel", reward: { crystal: 5 } }
+];
+function missionRewardLabel(r) {
+  const parts = [];
+  if (r.crystal) parts.push(r.crystal + " crystals");
+  if (r.stone) parts.push(r.stone + " stone");
+  if (r.chest_common) parts.push(r.chest_common + " common chest");
+  return parts.join(", ");
+}
+async function tableExists(db, name) {
+  const row = await db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = ?").bind(name).first();
+  return !!row && Number(row.n) === 1;
+}
+// Today's progress of every mission visible to this wallet. Counted by the server only.
+async function dailyMissionState(env, wallet, progress, day) {
+  const db = env.DB;
+  const dayStart = Math.floor(Date.parse(day + "T00:00:00Z") / 1000);
+  const cyclesOn = cycleConfig(env).openFor(wallet) && await tableExists(db, "mining_cycles");
+  const wheelOn = typeof wheelConfig === "function" && wheelConfig(env).openFor(wallet) && await tableExists(db, "wheel_spins");
+  const counts = {
+    mine: progress.daily.day === day ? progress.daily.mineActions : 0,
+    cycle: cyclesOn ? Number((await db.prepare("SELECT COUNT(*) AS n FROM mining_cycles WHERE wallet = ? AND status = 'collected' AND collected_at >= ?").bind(wallet, dayStart).first()).n) : 0,
+    wheel: wheelOn ? Number((await db.prepare("SELECT COUNT(*) AS n FROM wheel_spins WHERE wallet = ? AND day = ?").bind(wallet, day).first()).n) : 0
+  };
+  const claimed = new Set(((await db.prepare("SELECT mission_key FROM daily_mission_claims WHERE wallet = ? AND day = ?").bind(wallet, day).all()).results || []).map(r => r.mission_key));
+  return DAILY_MISSIONS
+    .filter(m => !m.needs || (m.needs === "cycles" && cyclesOn) || (m.needs === "wheel" && wheelOn))
+    .map(m => {
+      const value = Math.min(m.target, counts[m.counter]);
+      return { key: m.key, title: m.title, target: m.target, progress: value, done: value >= m.target, claimed: claimed.has(m.key), reward: m.reward, rewardLabel: missionRewardLabel(m.reward) };
+    });
+}
+
+async function handleDailyMissions(request, env, action) {
+  const cfg = stage2Config(env);
+  if (!env.PLAYER_SESSION_SECRET || !cfg.active) return json(request, { ok: true, enabled: false });
+  const session = await verifyPlayerSession(request, env);
+  if (!session) return json(request, { ok: false, error: "A verified player session is required." }, 401);
+  const wallet = session.walletAddress;
+  if (!cfg.openFor(wallet) || !(await tableExists(env.DB, "daily_mission_claims"))) {
+    return action === "list" ? json(request, { ok: true, enabled: false }) : json(request, { ok: false, error: "Daily missions are not open yet." }, 503);
+  }
+  const db = env.DB;
+  const now = nowSeconds();
+  const day = utcDay(now * 1000);
+  const resetsAt = Math.floor(Date.parse(day + "T00:00:00Z") / 1000) + 86400;
+  const mining = (p) => ({ actionsToday: p.daily.day === day ? p.daily.mineActions : 0, limit: cfg.dailyLimit || null, xpToday: p.daily.day === day ? p.daily.mineXp : 0, xpCap: cfg.xpDailyCap, xpEvery: cfg.xpEvery });
+
+  if (action === "list") {
+    const mine = await readProgressRow(db, wallet);
+    if (!mine) return json(request, { ok: true, enabled: true, synced: false, day, resetsAt, missions: [] });
+    return json(request, { ok: true, enabled: true, testMode: cfg.testMode, synced: true, day, resetsAt, missions: await dailyMissionState(env, wallet, mine.progress, day), mining: mining(mine.progress) });
+  }
+
+  if (action === "claim") {
+    const limit = await checkChatRateLimit(db, request, "action", 60);
+    if (!limit.allowed) return json(request, { ok: false, error: "Too many actions. Wait a moment." }, 429);
+    let body = {};
+    const text = await request.text();
+    if (text.length > 256) return json(request, { ok: false, error: "Request too large." }, 413);
+    if (text) { try { body = JSON.parse(text); } catch { return json(request, { ok: false, error: "Invalid JSON body." }, 400); } }
+    const key = typeof body.mission === "string" ? body.mission : "";
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const mine = await readProgressRow(db, wallet);
+      if (!mine) return json(request, { ok: false, error: "Sync your progress first." }, 409);
+      const state = (await dailyMissionState(env, wallet, mine.progress, day)).find(m => m.key === key);
+      if (!state) return json(request, { ok: false, error: "Unknown mission." }, 404);
+      if (state.claimed) return json(request, { ok: false, alreadyClaimed: true, error: "You already claimed this mission today." }, 409);
+      if (!state.done) return json(request, { ok: false, error: "This mission is not complete yet." }, 409);
+      const progress = mine.progress;
+      applyMissionReward(progress, state.reward);
+      let results = null;
+      try {
+        results = await runGuardedBatch(db, [
+          guardStatement(db, "(SELECT version FROM player_progress WHERE wallet_address = ?) = ?", wallet, mine.version),
+          db.prepare("INSERT INTO daily_mission_claims (wallet, day, mission_key, reward_json, claimed_at) VALUES (?, ?, ?, ?, ?)").bind(wallet, day, key, JSON.stringify(state.reward), now),
+          updateProgressStatement(db, wallet, progress)
+        ]);
+      } catch (error) {
+        if (!/UNIQUE constraint failed|PRIMARY KEY/i.test(String(error && (error.message || error)))) throw error;
+        return json(request, { ok: false, alreadyClaimed: true, error: "You already claimed this mission today." }, 409);
+      }
+      if (results) return json(request, { ok: true, result: { mission: key, reward: state.reward, rewardLabel: state.rewardLabel }, version: mine.version + 1, progress });
+    }
+    return json(request, { ok: false, error: "Busy. Please try again." }, 409);
+  }
+  return json(request, { ok: false, error: "Unknown action." }, 404);
+}
+function applyMissionReward(progress, r) {
+  if (r.crystal) addCrystalsTo(progress, r.crystal);
+  if (r.stone) progress.miners.stone += r.stone;
+  if (r.chest_common) progress.chests.common += r.chest_common;
+}
+
 async function handlePlayerProgress(request, env) {
   if (!env.PLAYER_SESSION_SECRET) {
     return json(request, { ok: false, error: "Player sign-in is not enabled yet." }, 503);
@@ -2318,6 +2462,12 @@ export default {
       }
       if (url.pathname === "/api/player/mine" && request.method === "POST") {
         return await handlePlayerMine(request, env);
+      }
+      if (url.pathname === "/api/player/missions" && request.method === "GET") {
+        return await handleDailyMissions(request, env, "list");
+      }
+      if (url.pathname === "/api/player/missions/claim" && request.method === "POST") {
+        return await handleDailyMissions(request, env, "claim");
       }
       if (url.pathname === "/api/player/mining/cycle" && request.method === "GET") {
         return await handleMiningCycle(request, env, "status");

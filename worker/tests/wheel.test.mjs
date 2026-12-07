@@ -446,7 +446,9 @@ test("two players can never win the same NFT, even at the same moment", async ()
     await t.cron();
     const players = Array.from({ length: 20 }, () => t.player());
     slicesForForce = (await t.status(players[0])).data.slices;
-    for (const _ of players) forced.push("nft");
+    // Every spin draws its slice, and every spin that still sees the NFT available also draws which
+    // item it would get: queue enough forced draws for both (the queue is reset by the next setup).
+    for (let i = 0; i < players.length * 3; i++) forced.push("nft");
     const results = await Promise.all(players.map(w => t.call(w, "POST", "/api/player/wheel/spin", {})));
     await Promise.all(results.flatMap(r => r.pending));
     assert.equal(results.filter(r => r.data.result && r.data.result.kind === "nft").length, 1);
