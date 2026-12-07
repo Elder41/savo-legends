@@ -203,6 +203,18 @@ body:has(#city:not(.hidden))>header{display:none}
  .kh-chat-bubble{left:2%;bottom:3%;width:38px;height:38px;font-size:18px}
 }
 @media(max-width:390px){.kh-profile{min-width:84px}.kh-currency{font-size:8px}.kh-icon-btn,.kh-account{padding:3px}.kh-nav{width:78px}.kh-bottom{left:13%;right:2%}}
+</style><style id="kingdom-home-reference-finish">
+.kingdom-home{border:3px solid #e9b94f;border-radius:18px;background:#0b102b;box-shadow:0 0 0 2px #7b39c5,0 18px 55px #080515bb,inset 0 0 0 2px #ffe6a055}
+.kingdom-scene{filter:saturate(1.16) contrast(1.06)}
+.kh-brand{top:2.5%;padding:8px 28px;border:4px solid #f3c96b;border-radius:24px;background:linear-gradient(145deg,#3a176eF5,#120c2df7);box-shadow:0 0 0 3px #7b3dc8,0 0 30px #b45cffaa}
+.kh-brand strong{font-size:clamp(18px,2.8vw,34px);letter-spacing:2px}
+.kh-brand small{display:none}
+.kh-feature{border:3px solid #e9b94f;background:linear-gradient(145deg,#39166df5,#100b25f5);box-shadow:0 0 0 2px #873bce,0 7px 20px #090414bb}
+.kh-feature:nth-child(2){border-color:#49baff;box-shadow:0 0 0 2px #185cdb,0 7px 20px #090414bb}
+.kh-feature:nth-child(3){border-color:#ffcf4d;box-shadow:0 0 0 2px #a22ce6,0 7px 20px #090414bb}
+.kh-nav{border-color:#d9a64c;background:linear-gradient(145deg,#24133eeF,#0c0a1ff5);box-shadow:0 3px 12px #05030dcc}
+.kh-bottom button{border:3px solid #e9b94f;box-shadow:0 0 0 2px #7e3ac4,0 6px 16px #080414bb}
+@media(max-width:700px){.kingdom-home{border-width:2px}.kh-brand{left:50%;top:1.5%;padding:4px 10px}.kh-brand strong{font-size:15px}.kh-top-hud{gap:3px}.kh-profile{min-width:92px}.kh-currency{font-size:8px;padding:4px}.kh-feature{border-width:2px}}
 </style></head>
 <body>
 <header><h1>SAVO LEGENDS</h1><p>One kingdom · Two adventures · Shared player world</p></header>
@@ -308,6 +320,42 @@ body:has(#city:not(.hidden))>header{display:none}
           <path d="M372 340q-15-28 10-48 35-5 48 20l-22 22-15-12z" fill="#d8e2f2" stroke="#f3c96b" stroke-width="6"/>
           <path d="M195 520l-28 100M310 540l20 80" stroke="#f3c96b" stroke-width="14" stroke-linecap="round"/>
           <path d="M205 620l-38 10M330 620l30 10" stroke="#24172e" stroke-width="22" stroke-linecap="round"/>
+        </g>
+        <!-- SAVO hero foreground: dramatic purple cape, gold armor and crystal pickaxe -->
+        <g id="khHero" transform="translate(0 0)">
+          <ellipse cx="335" cy="645" rx="120" ry="22" fill="#080b20" opacity=".65"/>
+          <path d="M250 330Q205 342 180 390L105 585Q165 655 285 615L365 465 330 350Z" fill="#4c168f" stroke="#c78aff" stroke-width="10"/>
+          <path d="M235 356Q180 430 145 580Q210 625 275 590L315 470 290 390Z" fill="#812de1"/>
+          <path d="M180 470Q230 500 285 485" fill="none" stroke="#d9a5ff" stroke-width="7" opacity=".75"/>
+          <path d="M206 460l34-30 34 30-34 32z" fill="#e7c7ff" stroke="#fff0bd" stroke-width="5"/>
+          <path d="M219 473l21-18 21 18-21 20z" fill="#8c43e8"/>
+          <text x="240" y="530" text-anchor="middle" font-size="28" font-weight="900" fill="#fff0c0" stroke="#4a1b83" stroke-width="2" paint-order="stroke">SAVO</text>
+          <!-- head and hair, viewed from behind -->
+          <path d="M246 290Q236 238 278 220Q326 218 342 267L328 323 260 330Z" fill="#d79a69" stroke="#6c382e" stroke-width="7"/>
+          <path d="M230 282Q218 224 270 202Q326 190 352 244L338 282 315 255 294 278 278 246 256 286Z" fill="#241b31" stroke="#100d20" stroke-width="8"/>
+          <path d="M255 322Q285 344 327 316L350 360 318 420 250 405 224 355Z" fill="#25243b" stroke="#dba65d" stroke-width="8"/>
+          <!-- gold shoulder armor -->
+          <path d="M215 350l-52 20 15 50 66 8 18-42z" fill="#f0b84e" stroke="#fff0b0" stroke-width="7"/>
+          <path d="M310 350l48 6 27 48-42 27-43-34z" fill="#e7a93e" stroke="#fff0b0" stroke-width="7"/>
+          <path d="M180 402l-20 112 55 22 32-117zM340 402l42 100-48 30-42-105z" fill="#3b176c" stroke="#a96be8" stroke-width="8"/>
+          <!-- arm, leather glove and pickaxe shaft -->
+          <path d="M350 430Q400 445 425 495L398 520Q360 490 328 472Z" fill="#c9895c" stroke="#6b3b2d" stroke-width="7"/>
+          <path d="M405 510L560 295" stroke="#8d522d" stroke-width="22" stroke-linecap="round"/>
+          <path d="M405 510L560 295" stroke="#e4ad5b" stroke-width="6" stroke-linecap="round"/>
+          <path d="M518 300Q555 245 620 266Q585 290 568 328Q548 307 518 300Z" fill="#dce8ff" stroke="#f3c96b" stroke-width="8"/>
+          <path d="M518 300Q480 265 452 280Q478 300 500 335Z" fill="#dce8ff" stroke="#f3c96b" stroke-width="8"/>
+          <path d="M540 295l22-18 23 18-23 19z" fill="#922cff" stroke="#fff0bd" stroke-width="5"/>
+          <path d="M260 610l-18 45M330 610l25 45" stroke="#392044" stroke-width="28" stroke-linecap="round"/>
+          <path d="M230 656h55M330 656h55" stroke="#d6a35d" stroke-width="22" stroke-linecap="round"/>
+        </g>
+        <!-- SAVO banners above the crystal mine -->
+        <g>
+          <path d="M825 270v115l-45 30-45-30V270z" fill="#4a197d" stroke="#f2c45e" stroke-width="7"/>
+          <path d="M780 295l20 18-20 18-20-18z" fill="none" stroke="#fff0b8" stroke-width="5"/>
+          <text x="780" y="360" text-anchor="middle" font-size="22" font-weight="900" fill="#fff0b8">SAVO</text>
+          <path d="M1000 250v105l-40 27-40-27V250z" fill="#4a197d" stroke="#f2c45e" stroke-width="7"/>
+          <path d="M960 275l18 17-18 17-18-17z" fill="none" stroke="#fff0b8" stroke-width="5"/>
+          <text x="960" y="338" text-anchor="middle" font-size="20" font-weight="900" fill="#fff0b8">SAVO</text>
         </g>
         <g fill="#f3c96b" opacity=".9"><circle cx="90" cy="620" r="4"/><circle cx="400" cy="610" r="4"/><circle cx="810" cy="610" r="4"/><circle cx="960" cy="590" r="4"/></g>
       </svg>
