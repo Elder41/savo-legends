@@ -1714,8 +1714,419 @@ async function handlePlayerProfile(request, env) {
   return json(request, { ok: false, error: "Method not allowed." }, 405);
 }
 
+// ---- SAVO Lucky Wheel ----------------------------------------------------------------------------
+// One free spin per wallet per UTC day (and at most one per 24 hours). The server alone decides the
+// prize. Game prizes go straight into the progress; SAVO, KLV and NFT prizes become a payout that the
+// payout runner pays automatically through the separate reward signer (see signer/index.js), which
+// holds the key of the dedicated rewards wallet. This Worker never holds any private key.
+//
+// OFF unless WHEEL_ENABLED is "true" (or WHEEL_TEST_WALLETS lists test wallets), and the tables of
+// migration 0004 exist. Payouts are OFF unless WHEEL_PAYOUTS_ENABLED is "true" AND the signer binding,
+// its shared secret and WHEEL_REWARDS_WALLET are configured. Until then prizes wait as "queued".
+const WHEEL_SAVO_ASSET = "SAVO-3EX7";
+const WHEEL_SAVO_UNITS = 1000; // SAVO has 3 decimals
+const WHEEL_COOLDOWN_SECONDS = 24 * 60 * 60;
+// The wheel, in order. Weights are relative chances. A KLV or NFT slice is shown only when that prize
+// type is configured (and, for NFTs, when a verified NFT is available); the published odds are always
+// computed from the slices actually shown, exactly as the server draws them.
+const WHEEL_PRIZES = [
+  { key: "crystals_5", label: "5 crystals", weight: 20, kind: "game", give: { crystal: 5 } },
+  { key: "savo_10", label: "10 SAVO", weight: 18, kind: "savo", units: 10 * WHEEL_SAVO_UNITS, fallback: { crystal: 5 } },
+  { key: "chest_common", label: "Common chest", weight: 14, kind: "game", give: { chest_common: 1 } },
+  { key: "stone_25", label: "25 stone", weight: 16, kind: "game", give: { stone: 25 } },
+  { key: "savo_25", label: "25 SAVO", weight: 10, kind: "savo", units: 25 * WHEEL_SAVO_UNITS, fallback: { crystal: 10 } },
+  { key: "klv", label: "KLV", weight: 4, kind: "klv", fallback: { crystal: 10 } },
+  { key: "pickaxes_3", label: "3 pickaxes", weight: 8, kind: "game", give: { pickaxeCount: 3 } },
+  { key: "chest_rare", label: "Rare chest", weight: 6, kind: "game", give: { chest_rare: 1 } },
+  { key: "nft", label: "NFT", weight: 2, kind: "nft", fallback: { crystal: 25 } },
+  { key: "savo_100", label: "100 SAVO", weight: 2, kind: "savo", units: 100 * WHEEL_SAVO_UNITS, fallback: { crystal: 25 } }
+];
+
+function envInt(env, name, def, max) {
+  const raw = env[name];
+  if (raw === undefined || raw === "") return def;
+  const n = Number(raw);
+  return Number.isSafeInteger(n) && n >= 0 ? Math.min(n, max) : 0;
+}
+function wheelConfig(env) {
+  const list = name => (typeof env[name] === "string" ? env[name] : "").split(",").map(s => s.trim()).filter(Boolean);
+  const testWallets = list("WHEEL_TEST_WALLETS").filter(w => decodeKleverAddress(w));
+  const enabled = env.WHEEL_ENABLED === "true";
+  const testMode = !enabled && testWallets.length > 0;
+  const rewardsWallet = typeof env.WHEEL_REWARDS_WALLET === "string" && decodeKleverAddress(env.WHEEL_REWARDS_WALLET.trim()) ? env.WHEEL_REWARDS_WALLET.trim() : "";
+  const klvPrize = envInt(env, "WHEEL_KLV_PRIZE_UNITS", 0, 1000 * KLV_UNITS);
+  const klvPool = envInt(env, "WHEEL_KLV_DAILY_POOL_UNITS", 0, 100000 * KLV_UNITS);
+  const nftCollections = list("WHEEL_NFT_COLLECTIONS").filter(c => /^[A-Z0-9]{3,10}-[A-Z0-9]{4}$/.test(c));
+  const nftDaily = envInt(env, "WHEEL_NFT_DAILY_LIMIT", 0, 100);
+  return {
+    enabled, testMode, active: enabled || testMode,
+    openFor: wallet => enabled || (testMode && !!wallet && testWallets.includes(wallet)),
+    rewardsWallet,
+    payoutsEnabled: env.WHEEL_PAYOUTS_ENABLED === "true" && !!rewardsWallet && !!env.REWARD_SIGNER && typeof env.SIGNER_SHARED_SECRET === "string" && env.SIGNER_SHARED_SECRET.length >= 32,
+    savoPool: envInt(env, "WHEEL_SAVO_DAILY_POOL_UNITS", 1000 * WHEEL_SAVO_UNITS, 10000 * WHEEL_SAVO_UNITS),
+    klvPrize, klvPool, klvEnabled: klvPrize > 0 && klvPool >= klvPrize,
+    nftCollections, nftDaily, nftEnabled: nftDaily > 0 && nftCollections.length > 0,
+    minMineActions: envInt(env, "WHEEL_MIN_MINE_ACTIONS", 50, 1000000),
+    api: (env.KLEVER_API || "https://api.mainnet.klever.org").replace(/\/+$/, "")
+  };
+}
+function nftCollectionOf(assetId) {
+  const m = typeof assetId === "string" && assetId.match(/^([A-Z0-9]{3,10}-[A-Z0-9]{4})\/(\d{1,12})$/);
+  return m && Number(m[2]) > 0 ? m[1] : null;
+}
+function formatUnits(units, decimals) {
+  const d = 10 ** decimals, whole = Math.floor(units / d), frac = String(units % d).padStart(decimals, "0").replace(/0+$/, "");
+  return frac ? whole + "." + frac : String(whole);
+}
+function rewardLabel(give) {
+  const parts = [];
+  if (give.crystal) parts.push(give.crystal + " crystals");
+  if (give.stone) parts.push(give.stone + " stone");
+  if (give.pickaxeCount) parts.push(give.pickaxeCount + " pickaxes");
+  if (give.chest_common) parts.push(give.chest_common + " common chest");
+  if (give.chest_rare) parts.push(give.chest_rare + " rare chest");
+  return parts.join(", ");
+}
+function applyGameReward(progress, give) {
+  if (give.crystal) addCrystalsTo(progress, give.crystal);
+  if (give.stone) progress.miners.stone += give.stone;
+  if (give.pickaxeCount) progress.miners.pickaxeCount += give.pickaxeCount;
+  if (give.chest_common) progress.chests.common += give.chest_common;
+  if (give.chest_rare) progress.chests.rare += give.chest_rare;
+}
+
+// What can be won right now (today's budgets and NFT stock). Read-only.
+async function wheelAvailability(db, cfg, day) {
+  const sums = (await db.prepare(
+    "SELECT prize_kind, COALESCE(SUM(units), 0) AS units, COUNT(*) AS n FROM wheel_spins WHERE day = ? AND prize_kind IN ('savo', 'klv', 'nft') GROUP BY prize_kind"
+  ).bind(day).all()).results || [];
+  const used = { savo: 0, klv: 0, nft: 0 };
+  for (const r of sums) used[r.prize_kind] = r.prize_kind === "nft" ? Number(r.n) : Number(r.units);
+  let nftItems = [];
+  if (cfg.nftEnabled) {
+    nftItems = ((await db.prepare("SELECT asset_id, name, category FROM wheel_nft_items WHERE status = 'available' ORDER BY asset_id LIMIT 200").all()).results || [])
+      .filter(i => cfg.nftCollections.includes(nftCollectionOf(i.asset_id)));
+  }
+  return { used, nftItems };
+}
+function wheelSlices(cfg, avail) {
+  const slices = WHEEL_PRIZES.filter(p =>
+    p.kind === "game" || p.kind === "savo" ||
+    (p.kind === "klv" && cfg.klvEnabled) ||
+    (p.kind === "nft" && cfg.nftEnabled && avail.nftItems.length > 0)
+  ).map(p => p.kind === "klv" ? { ...p, units: cfg.klvPrize, label: formatKlv(cfg.klvPrize) + " KLV" } : p);
+  const total = slices.reduce((a, p) => a + p.weight, 0);
+  return slices.map(p => ({ ...p, chance: p.weight / total }));
+}
+function publicSlice(p) {
+  return {
+    key: p.key, label: p.label, kind: p.kind,
+    chance: Math.round(p.chance * 10000) / 100,
+    fallback: p.fallback ? rewardLabel(p.fallback) : null
+  };
+}
+function explorerLink(hash) { return hash ? "https://kleverscan.org/transaction/" + hash : null; }
+function publicSpin(s, payout) {
+  let reward = {};
+  try { reward = JSON.parse(s.reward_json || "{}"); } catch {}
+  return {
+    id: s.id, at: s.created_at, prize: s.prize_key, kind: s.prize_kind,
+    label: reward.label || s.prize_key, note: s.note || null,
+    payout: payout ? {
+      status: payout.status === "paid" ? "paid" : payout.status === "review" ? "review" : "pending",
+      asset: payout.asset_id, amount: payout.kind === "savo" ? formatUnits(payout.units, 3) : payout.kind === "klv" ? formatKlv(payout.units) : "1",
+      txHash: payout.status === "paid" ? payout.tx_hash : null, explorer: payout.status === "paid" ? explorerLink(payout.tx_hash) : null
+    } : null
+  };
+}
+function randomUnit() { return randomFloat(); }
+function drawSlice(slices) {
+  let r = randomUnit() * slices.reduce((a, p) => a + p.weight, 0);
+  for (const p of slices) { if (r < p.weight) return p; r -= p.weight; }
+  return slices[slices.length - 1];
+}
+async function wheelTablesReady(db) {
+  const row = await db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name IN ('wheel_spins', 'wheel_payouts', 'wheel_payout_txs', 'wheel_nft_items', 'wheel_state')").first();
+  return !!row && Number(row.n) === 5;
+}
+
+async function handleWheelStatus(request, env) {
+  const cfg = wheelConfig(env);
+  if (!cfg.active) return json(request, { ok: true, open: false });
+  const session = env.PLAYER_SESSION_SECRET ? await verifyPlayerSession(request, env) : null;
+  const wallet = session ? session.walletAddress : null;
+  if (!cfg.openFor(wallet) || !(await wheelTablesReady(env.DB))) return json(request, { ok: true, open: false });
+  const now = nowSeconds(), day = utcDay(now * 1000);
+  const avail = await wheelAvailability(env.DB, cfg, day);
+  const breaker = await env.DB.prepare("SELECT expires_at FROM wheel_state WHERE key = 'breaker'").first();
+  const out = {
+    ok: true, open: true, testMode: cfg.testMode,
+    slices: wheelSlices(cfg, avail).map(publicSlice),
+    pools: {
+      day,
+      savo: { total: formatUnits(cfg.savoPool, 3), used: formatUnits(Math.min(avail.used.savo, cfg.savoPool), 3), left: formatUnits(Math.max(0, cfg.savoPool - avail.used.savo), 3) },
+      klv: cfg.klvEnabled ? { total: formatKlv(cfg.klvPool), used: formatKlv(Math.min(avail.used.klv, cfg.klvPool)), left: formatKlv(Math.max(0, cfg.klvPool - avail.used.klv)) } : null,
+      nft: cfg.nftEnabled ? { dailyLimit: cfg.nftDaily, wonToday: avail.used.nft, available: avail.nftItems.map(i => ({ name: i.name, category: i.category })) } : null
+    },
+    payouts: { automatic: cfg.payoutsEnabled, paused: !cfg.payoutsEnabled || (!!breaker && Number(breaker.expires_at) > now) },
+    rules: { cooldownHours: 24, minMineActions: cfg.minMineActions, onePerDay: true }
+  };
+  if (wallet) {
+    const mine = await readProgressRow(env.DB, wallet);
+    const spins = (await env.DB.prepare("SELECT * FROM wheel_spins WHERE wallet = ? ORDER BY created_at DESC LIMIT 20").bind(wallet).all()).results || [];
+    const payouts = (await env.DB.prepare("SELECT * FROM wheel_payouts WHERE wallet = ? ORDER BY created_at DESC LIMIT 20").bind(wallet).all()).results || [];
+    const byId = new Map(payouts.map(p => [p.id, p]));
+    const last = spins[0];
+    const nextSpinAt = last ? Math.max(last.created_at + WHEEL_COOLDOWN_SECONDS, last.day === day ? Math.floor(Date.parse(day + "T00:00:00Z") / 1000) + 86400 : 0) : 0;
+    const actions = mine ? mine.progress.miningStats.actions : 0;
+    out.me = {
+      canSpin: !!mine && nextSpinAt <= now, nextSpinAt, synced: !!mine,
+      mineActions: actions, onchainPrizesUnlocked: actions >= cfg.minMineActions,
+      history: spins.map(s => publicSpin(s, byId.get(s.id)))
+    };
+  }
+  return json(request, out);
+}
+
+async function handleWheelSpin(request, env, ctx) {
+  const cfg = wheelConfig(env);
+  if (!env.PLAYER_SESSION_SECRET || !cfg.active) return json(request, { ok: false, error: "The Lucky Wheel is not open yet." }, 503);
+  const session = await verifyPlayerSession(request, env);
+  if (!session || !cfg.openFor(session.walletAddress)) return json(request, { ok: false, error: session ? "The Lucky Wheel is not open yet." : "Sign in with Klever Wallet to spin." }, session ? 503 : 401);
+  const wallet = session.walletAddress;
+  const db = env.DB;
+  if (!(await wheelTablesReady(db))) return json(request, { ok: false, error: "The Lucky Wheel is not open yet." }, 503);
+  const limit = await checkChatRateLimit(db, request, "wheel", 20);
+  if (!limit.allowed) return json(request, { ok: false, error: "Too many requests. Wait a moment." }, 429);
+  // The request body is ignored on purpose: nothing the phone sends can influence the prize.
+
+  const now = nowSeconds(), day = utcDay(now * 1000);
+  const recentSpin = () => db.prepare("SELECT * FROM wheel_spins WHERE wallet = ? AND (created_at > ? OR day = ?) ORDER BY created_at DESC LIMIT 1").bind(wallet, now - WHEEL_COOLDOWN_SECONDS, day).first();
+  const already = async (s) => json(request, {
+    ok: false, alreadySpun: true, error: "You already used today's free spin.",
+    nextSpinAt: Math.max(s.created_at + WHEEL_COOLDOWN_SECONDS, s.day === day ? Math.floor(Date.parse(day + "T00:00:00Z") / 1000) + 86400 : 0),
+    last: publicSpin(s, await db.prepare("SELECT * FROM wheel_payouts WHERE id = ?").bind(s.id).first())
+  }, 409);
+
+  const first = await recentSpin();
+  if (first) return already(first);
+  const avail0 = await wheelAvailability(db, cfg, day);
+  const slices = wheelSlices(cfg, avail0);
+  const slice = drawSlice(slices); // drawn ONCE: a retry below never re-rolls the prize
+  const spinId = randomId();
+
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const mine = await readProgressRow(db, wallet);
+    if (!mine) return json(request, { ok: false, error: "Sync your progress first." }, 409);
+    const avail = attempt === 0 ? avail0 : await wheelAvailability(db, cfg, day);
+    const unlocked = mine.progress.miningStats.actions >= cfg.minMineActions;
+
+    // ---- decide what this slice pays right now ----
+    let kind = "game", assetId = null, units = 0, give = slice.give || null, note = null, nftItem = null, label = slice.label;
+    if (slice.kind !== "game") {
+      let ok = unlocked;
+      if (!unlocked) note = "SAVO, KLV and NFT prizes unlock after " + cfg.minMineActions + " mining actions.";
+      if (ok && slice.kind === "savo" && avail.used.savo + slice.units > cfg.savoPool) { ok = false; note = "Today's SAVO pool is used up."; }
+      if (ok && slice.kind === "klv" && (!cfg.klvEnabled || avail.used.klv + cfg.klvPrize > cfg.klvPool)) { ok = false; note = "Today's KLV pool is used up."; }
+      if (ok && slice.kind === "nft") {
+        const items = avail.nftItems;
+        if (!cfg.nftEnabled || avail.used.nft >= cfg.nftDaily || !items.length) { ok = false; note = "No NFT is available right now."; }
+        else nftItem = items[Math.floor(randomUnit() * items.length)];
+      }
+      if (ok) {
+        kind = slice.kind;
+        give = null;
+        if (kind === "savo") { assetId = WHEEL_SAVO_ASSET; units = slice.units; }
+        if (kind === "klv") { assetId = "KLV"; units = cfg.klvPrize; label = formatKlv(units) + " KLV"; }
+        if (kind === "nft") { assetId = nftItem.asset_id; units = 1; label = nftItem.name + " (NFT)"; }
+      } else {
+        give = slice.fallback;
+        label = rewardLabel(give);
+      }
+    }
+
+    // ---- one atomic write: spin + payout or reward, guarded against every race ----
+    const statements = [
+      guardStatement(db, "NOT EXISTS (SELECT 1 FROM wheel_spins WHERE wallet = ? AND (created_at > ? OR day = ?))", wallet, now - WHEEL_COOLDOWN_SECONDS, day)
+    ];
+    if (kind === "savo") statements.push(guardStatement(db, "(SELECT COALESCE(SUM(units), 0) FROM wheel_spins WHERE day = ? AND prize_kind = 'savo') + ? <= ?", day, units, cfg.savoPool));
+    if (kind === "klv") statements.push(guardStatement(db, "(SELECT COALESCE(SUM(units), 0) FROM wheel_spins WHERE day = ? AND prize_kind = 'klv') + ? <= ?", day, units, cfg.klvPool));
+    if (kind === "nft") {
+      statements.push(guardStatement(db, "(SELECT COUNT(*) FROM wheel_spins WHERE day = ? AND prize_kind = 'nft') < ?", day, cfg.nftDaily));
+      statements.push(guardStatement(db, "EXISTS (SELECT 1 FROM wheel_nft_items WHERE asset_id = ? AND status = 'available')", assetId));
+      statements.push(db.prepare("UPDATE wheel_nft_items SET status = 'reserved', spin_id = ? WHERE asset_id = ? AND status = 'available'").bind(spinId, assetId));
+    }
+    statements.push(db.prepare(
+      "INSERT INTO wheel_spins (id, wallet, day, created_at, prize_key, prize_kind, asset_id, units, reward_json, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    ).bind(spinId, wallet, day, now, slice.key, kind, assetId, units, JSON.stringify({ label, give }), note));
+    if (kind !== "game") {
+      statements.push(db.prepare(
+        "INSERT INTO wheel_payouts (id, wallet, kind, asset_id, units, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'queued', ?, ?)"
+      ).bind(spinId, wallet, kind, assetId, units, now, now));
+    }
+    let progress = mine.progress;
+    if (give) {
+      applyGameReward(progress, give);
+      statements.push(guardStatement(db, "(SELECT version FROM player_progress WHERE wallet_address = ?) = ?", wallet, mine.version));
+      statements.push(updateProgressStatement(db, wallet, progress));
+    }
+    let results = null;
+    try { results = await runGuardedBatch(db, statements); }
+    catch (error) {
+      if (!/UNIQUE constraint failed/i.test(String(error && (error.message || error)))) throw error;
+    }
+    if (results) {
+      if (kind !== "game" && cfg.payoutsEnabled && ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(processWheelPayouts(env, 20000).catch(() => {}));
+      return json(request, {
+        ok: true,
+        result: {
+          spinId, slice: slice.key, kind, label, note,
+          payout: kind === "game" ? null : { status: "pending", automatic: cfg.payoutsEnabled }
+        },
+        nextSpinAt: now + WHEEL_COOLDOWN_SECONDS,
+        version: give ? mine.version + 1 : mine.version,
+        progress: give ? progress : mine.progress
+      });
+    }
+    // Something changed meanwhile: a spin from another tab, a budget, an NFT, or the progress version.
+    const again = await recentSpin();
+    if (again) return already(again);
+  }
+  return json(request, { ok: false, error: "The wheel is busy. Please try again." }, 409);
+}
+
+// ---- automatic payouts -----------------------------------------------------------------------------
+async function callSigner(env, payout) {
+  const response = await env.REWARD_SIGNER.fetch("https://reward-signer/payout", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Signer-Token": env.SIGNER_SHARED_SECRET },
+    body: JSON.stringify({ payoutId: payout.id, to: payout.wallet, assetId: payout.asset_id, units: payout.units })
+  });
+  let body = null;
+  try { body = await response.json(); } catch {}
+  return body && typeof body.status === "string" ? body : { status: "unavailable" };
+}
+// Double check of a confirmed payout on the blockchain, independently of the signer.
+function checkPayoutTx(tx, payout, cfg) {
+  if (tx.status !== "success" || (tx.resultCode && tx.resultCode !== "Ok")) return "failed";
+  const c = Array.isArray(tx.contract) ? tx.contract : [];
+  if (tx.sender !== cfg.rewardsWallet || c.length !== 1 || Number(c[0].type) !== 0 || !c[0].parameter) return "mismatch";
+  if (c[0].parameter.toAddress !== payout.wallet || Number(c[0].parameter.amount) !== payout.units || transferAsset(tx, 0) !== payout.asset_id) return "mismatch";
+  return null;
+}
+async function tripWheelBreaker(db, reason, seconds) {
+  const now = nowSeconds();
+  await db.prepare("INSERT INTO wheel_state (key, value, expires_at) VALUES ('breaker', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at")
+    .bind(String(reason).slice(0, 200), now + seconds).run();
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// Pays queued prizes, oldest first, one at a time. Safe to run from many places at once (cron, after a
+// spin): a lease in D1 lets only one runner work, and the signer refuses to pay any prize twice.
+async function processWheelPayouts(env, budgetMs = 25000) {
+  const cfg = wheelConfig(env);
+  if (!cfg.payoutsEnabled || !env.DB || !(await wheelTablesReady(env.DB))) return { ran: false };
+  const db = env.DB;
+  const started = Date.now();
+  const lease = randomId();
+  const t0 = nowSeconds();
+  const got = await db.prepare(
+    "INSERT INTO wheel_state (key, value, expires_at) VALUES ('payout_lease', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at WHERE wheel_state.expires_at < ?"
+  ).bind(lease, t0 + Math.ceil(budgetMs / 1000) + 30, t0).run();
+  if (!got || !got.meta || got.meta.changes !== 1) return { ran: false, busy: true };
+  const done = { paid: 0, pending: 0, stopped: null };
+  const pollMs = envInt(env, "WHEEL_PAYOUT_POLL_MS", 3000, 10000);
+  try {
+    while (Date.now() - started < budgetMs) {
+      const now = nowSeconds();
+      const breaker = await db.prepare("SELECT value, expires_at FROM wheel_state WHERE key = 'breaker'").first();
+      if (breaker && Number(breaker.expires_at) > now) { done.stopped = "breaker"; break; }
+      const p = await db.prepare(
+        "SELECT * FROM wheel_payouts WHERE status IN ('sending', 'queued', 'waiting') ORDER BY CASE status WHEN 'sending' THEN 0 ELSE 1 END, created_at, id LIMIT 1"
+      ).first();
+      if (!p) break;
+      let r;
+      try { r = await callSigner(env, p); } catch { r = { status: "unavailable" }; }
+      const setStatus = (status, extra = {}) => db.prepare(
+        "UPDATE wheel_payouts SET status = ?, tx_hash = COALESCE(?, tx_hash), attempts = MAX(attempts, ?), last_error = ?, updated_at = ? WHERE id = ? AND status <> 'paid'"
+      ).bind(status, extra.txHash || null, extra.attempts || 0, extra.error || null, nowSeconds(), p.id);
+      const logTx = (hash, status) => db.prepare(
+        "INSERT INTO wheel_payout_txs (tx_hash, payout_id, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(tx_hash) DO UPDATE SET status = excluded.status, updated_at = excluded.updated_at"
+      ).bind(hash, p.id, status, nowSeconds(), nowSeconds());
+      const validHash = h => typeof h === "string" && KLV_TX_HASH.test(h);
+
+      if (r.status === "confirmed" && validHash(r.txHash)) {
+        let lookup;
+        try { lookup = await fetchKleverTransaction(cfg, r.txHash); } catch { lookup = { found: false }; }
+        if (!lookup.found) { await db.batch([setStatus("sending", { txHash: r.txHash, attempts: r.attempts }), logTx(r.txHash, "sent")]); done.pending++; await sleep(pollMs); continue; }
+        const problem = checkPayoutTx(lookup.tx, p, cfg);
+        if (problem) {
+          await db.batch([setStatus("review", { txHash: r.txHash, error: "on-chain check: " + problem }), logTx(r.txHash, "mismatch")]);
+          await tripWheelBreaker(db, "payout " + p.id + " did not match on chain", 24 * 3600);
+          done.stopped = "mismatch"; break;
+        }
+        const statements = [
+          db.prepare("UPDATE wheel_payouts SET status = 'paid', tx_hash = ?, attempts = MAX(attempts, ?), last_error = NULL, paid_at = ?, updated_at = ? WHERE id = ? AND status <> 'paid'")
+            .bind(r.txHash, r.attempts || 1, nowSeconds(), nowSeconds(), p.id),
+          logTx(r.txHash, "success"),
+          db.prepare("INSERT OR IGNORE INTO used_payments (tx_hash, source, reference, wallet) VALUES (?, 'wheel_payout', ?, ?)").bind(r.txHash, p.id, p.wallet)
+        ];
+        if (p.kind === "nft") statements.push(db.prepare("UPDATE wheel_nft_items SET status = 'delivered' WHERE spin_id = ?").bind(p.id));
+        await db.batch(statements);
+        done.paid++;
+        continue;
+      }
+      if (r.status === "pending" || r.status === "busy") {
+        const st = [setStatus("sending", { txHash: validHash(r.txHash) ? r.txHash : null, attempts: r.attempts })];
+        if (validHash(r.txHash)) st.push(logTx(r.txHash, "sent"));
+        await db.batch(st);
+        done.pending++;
+        await sleep(pollMs);
+        continue;
+      }
+      if (r.status === "insufficient_funds" || r.status === "limit" || r.status === "paused") {
+        await setStatus("waiting", { error: r.status + (r.error ? ": " + r.error : "") }).run();
+        done.stopped = r.status; break;
+      }
+      if (r.status === "review" || r.status === "refused") {
+        await setStatus("review", { error: r.status + (r.error ? ": " + r.error : "") }).run();
+        // A refusal is never expected: pause all payouts for a person to look.
+        if (r.status === "refused") { await tripWheelBreaker(db, "signer refused payout " + p.id, 24 * 3600); done.stopped = "refused"; break; }
+        continue;
+      }
+      done.stopped = "unavailable"; break; // network trouble: try again on the next run
+    }
+  } finally {
+    await db.prepare("UPDATE wheel_state SET expires_at = 0 WHERE key = 'payout_lease' AND value = ?").bind(lease).run();
+  }
+  return { ran: true, ...done };
+}
+
+// Marks NFT prizes available only when the rewards wallet really holds them on the blockchain, and
+// hides them again when it no longer does. Reserved and delivered items are never touched.
+async function verifyWheelNfts(env) {
+  const cfg = wheelConfig(env);
+  if (!cfg.active || !cfg.nftEnabled || !cfg.rewardsWallet || !env.DB || !(await wheelTablesReady(env.DB))) return { ran: false };
+  const db = env.DB;
+  const items = (await db.prepare("SELECT asset_id, status FROM wheel_nft_items WHERE status IN ('unverified', 'available') LIMIT 500").all()).results || [];
+  if (!items.length) return { ran: true, checked: 0 };
+  const response = await fetch(cfg.api + "/v1.0/address/" + cfg.rewardsWallet, { headers: { Accept: "application/json" } });
+  let body = null; try { body = await response.json(); } catch {}
+  const assets = response.ok && body && body.data && body.data.account && body.data.account.assets;
+  if (!assets || typeof assets !== "object") return { ran: false };
+  const now = nowSeconds();
+  let available = 0;
+  for (const item of items) {
+    const held = cfg.nftCollections.includes(nftCollectionOf(item.asset_id)) && assets[item.asset_id] && Number(assets[item.asset_id].balance) >= 1;
+    if (held) available++;
+    await db.prepare("UPDATE wheel_nft_items SET status = ?, verified_at = ? WHERE asset_id = ? AND status IN ('unverified', 'available')")
+      .bind(held ? "available" : "unverified", held ? now : null, item.asset_id).run();
+  }
+  return { ran: true, checked: items.length, available };
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const origin = request.headers.get("Origin");
     if (request.method === "OPTIONS") {
       if (origin && !isAllowedOrigin(origin)) {
@@ -1811,6 +2222,12 @@ export default {
       if (["/api/player/klv-market/create", "/api/player/klv-market/reserve", "/api/player/klv-market/confirm", "/api/player/klv-market/cancel"].includes(url.pathname) && request.method === "POST") {
         return await handleKlvMarketAction(request, env, url.pathname.slice("/api/player/klv-market/".length));
       }
+      if (url.pathname === "/api/wheel/status" && request.method === "GET") {
+        return await handleWheelStatus(request, env);
+      }
+      if (url.pathname === "/api/player/wheel/spin" && request.method === "POST") {
+        return await handleWheelSpin(request, env, ctx);
+      }
       if (url.pathname.startsWith("/api/player/") && request.method === "POST") {
         const action = url.pathname.slice("/api/player/".length);
         if (Object.prototype.hasOwnProperty.call(ACTIONS, action)) return await handlePlayerAction(request, env, action);
@@ -1892,5 +2309,16 @@ export default {
       console.error("SAVO LEGENDS chat API error:", error);
       return json(request, { ok: false, error: "Chat service error." }, 500);
     }
+  },
+
+  // Cron (wrangler.toml [triggers]): pays queued Lucky Wheel prizes and re-checks NFT stock. Does
+  // nothing at all while the wheel and its payouts are off.
+  async scheduled(event, env, ctx) {
+    const work = (async () => {
+      await verifyWheelNfts(env).catch(error => console.error("wheel nft check:", error));
+      await processWheelPayouts(env, 25000).catch(error => console.error("wheel payouts:", error));
+    })();
+    if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(work);
+    return work;
   }
 };
