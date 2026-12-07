@@ -31,6 +31,9 @@ MINING_CYCLES_TEST_WALLETS = "klv1egf0ls9utkgxxn2avnuvq5nzau5jzdd483340eaq3zkjgx
 # Payouts stay OFF (WHEEL_PAYOUTS_ENABLED is not set): SAVO prizes are recorded as pending, nothing is sent.
 # Needs migration 0004 in D1; without it the wheel stays closed. WHEEL_ENABLED is NOT set.
 WHEEL_TEST_WALLETS = "klv1egf0ls9utkgxxn2avnuvq5nzau5jzdd483340eaq3zkjgxvdjrvqxvc4zg"
+# Daily missions and mining XP TEST MODE: only this wallet (requested by the owner on 2026-12-07).
+# Needs migration 0006 in D1; without it missions stay off. DAILY_MISSIONS_ENABLED is NOT set.
+DAILY_MISSIONS_TEST_WALLETS = "klv1egf0ls9utkgxxn2avnuvq5nzau5jzdd483340eaq3zkjgxvdjrvqxvc4zg"
 
 # SAVO Lucky Wheel. Everything below is OFF: no WHEEL_* variable is set, so the wheel, its payouts
 # and its cron work do nothing. Turning it on needs the owner's written authorization, in this order
