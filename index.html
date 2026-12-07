@@ -12,6 +12,79 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
 .wrap{max-width:960px;margin:auto;padding:10px 13px 40px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.metric,.panel,.card{background:linear-gradient(160deg,#251d40,#171329);border:1px solid var(--line);border-radius:15px;padding:13px}.metric{text-align:center;color:var(--muted);font-size:11px}.metric strong{display:block;color:var(--gold);font-size:17px;margin-top:4px}.wallet{border-color:#8b6ad1}.row{display:flex;justify-content:space-between;align-items:center;gap:9px;flex-wrap:wrap}.title{color:var(--gold);font-size:18px;margin:0 0 9px}.muted,.notice{color:var(--muted);font-size:12px;line-height:1.5}.notice{font-size:11px;color:#a99dbd}.tabs{display:flex;gap:7px;overflow:auto;padding:10px 0}.tabs button,.btn{border:1px solid #594779;background:#292142;color:var(--text);border-radius:11px;padding:10px 12px;font-weight:700;white-space:nowrap}.tabs button.active,.btn.primary{background:linear-gradient(135deg,#9167e8,#573b9e);border-color:#b99aff}.btn:disabled{opacity:.45}.hidden{display:none!important}.hero{text-align:center;background:#2b2246;border:1px solid var(--line);border-radius:13px;padding:12px}.emoji{font-size:32px}.hero b,.item b{display:block;color:var(--gold);margin:4px}.tag{font-size:10px;border:1px solid #8b7448;border-radius:99px;padding:3px 7px;color:var(--gold)}.item{text-align:center;background:#30264a;border-radius:12px;padding:13px 5px}.log{background:#100d20;border-radius:10px;padding:10px;min-height:42px;margin-top:10px;font-size:12px;color:#e1d5f4}.rarity{font-size:11px;font-weight:800;padding:3px 7px;border-radius:99px;display:inline-block}.common{color:#d2cedb;border:1px solid #777181}.rare{color:#70c8ff;border:1px solid #397ca8}.epic{color:#c49aff;border:1px solid #8256b5}.legendary{color:#ffd36e;border:1px solid #b58a36}.toast{color:var(--green);font-size:12px;min-height:18px;margin-top:8px}.footer{text-align:center;color:#9388a7;font-size:10px;padding:18px}
 @media(min-width:650px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.wrap{padding:16px 20px 45px}}
 </style>
+<style id="savo-miners-world-css">
+/* ===== SAVO MINERS world (Phase 2: visual only; mining still goes through #mineButton) ===== */
+.smw{position:relative;width:100%;max-width:480px;margin:6px auto 14px;height:min(844px,calc(100svh - 24px));min-height:560px;border-radius:20px;overflow:hidden;background:#07101f;color:#fff8ef;font-family:system-ui,-apple-system,sans-serif;border:1px solid #2a3c66;user-select:none;-webkit-tap-highlight-color:transparent}
+.smw *{box-sizing:border-box}
+.smw .sm-layer{position:absolute;left:50%;width:390px;height:844px}
+.smw .sm-mine-layer{bottom:0;transform-origin:50% 100%}
+.smw .sm-map-layer{top:0;transform-origin:50% 0}
+.smw svg{display:block}
+.smw .sm-plaque{background:linear-gradient(#5b33a8,#3a1d78);border:2px solid #f3c96b;border-radius:14px;padding:5px 14px;text-align:center}
+.smw .sm-plaque b{display:block;font-size:16px;line-height:18px;color:#f3c96b}
+.smw .sm-plaque span{font-size:11px;color:#e6d8ff}
+.smw .sm-top{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;padding:12px 10px 0;gap:8px;z-index:3}
+.smw .sm-pill{display:flex;align-items:center;gap:6px;background:rgba(10,8,24,.8);border:2px solid #f3c96b;border-radius:14px;padding:0 10px;height:40px;font-weight:800;font-size:16px}
+.smw .sm-ring{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.smw .sm-ring>div{width:42px;height:42px;border-radius:50%;background:#2a1747;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;color:#f3c96b;text-align:center;line-height:13px}
+.smw .sm-side{position:absolute;top:84px;display:flex;flex-direction:column;gap:9px;z-index:3}
+.smw .sm-side.left{left:10px}.smw .sm-side.right{right:10px}
+.smw .sm-sbtn{position:relative;width:56px;height:56px;background:rgba(10,8,24,.8);border:2px solid #9167e8;border-radius:16px;color:#fff8ef;font-size:11px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0;cursor:pointer}
+.smw .sm-sbtn svg{width:22px;height:22px;fill:none;stroke:#f3c96b;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.smw .sm-dot{position:absolute;top:-4px;right:-4px;width:13px;height:13px;border-radius:50%;background:#ff4f8b;border:2px solid #07101f}
+.smw .sm-panel{position:absolute;left:14px;right:14px;bottom:144px;z-index:3}
+.smw .sm-vein-label{display:flex;justify-content:space-between;font-size:12px;color:#e6d8ff;margin-bottom:4px;text-shadow:0 1px 3px #000}
+.smw .sm-bar{height:12px;border-radius:99px;background:#07101f;border:2px solid #5b33a8;overflow:hidden}
+.smw .sm-bar>div{height:100%;transition:width .35s ease}
+.smw .sm-res{display:flex;gap:6px;margin-top:8px}
+.smw .sm-res>div{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;background:rgba(10,8,24,.82);border:1px solid #5b33a8;border-radius:12px;height:34px;font-weight:800;font-size:14px}
+.smw .sm-controls{position:absolute;left:0;right:0;bottom:12px;display:flex;justify-content:center;align-items:center;gap:20px;z-index:3}
+.smw .sm-round{width:74px;height:74px;border-radius:50%;border:3px solid #9167e8;background:rgba(10,8,24,.85);color:#fff8ef;font-weight:800;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;padding:0}
+.smw .sm-round[aria-pressed="true"]{background:#5b33a8;border-color:#2fd3c6}
+.smw .sm-mine{width:114px;height:114px;border-radius:50%;border:4px solid #5b33a8;background:radial-gradient(circle at 40% 32%,#fff1c2,#f3c96b 48%,#b8801c);color:#2a0e33;font-weight:900;font-size:27px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;padding:0;animation:sm-pulse 2.2s ease-in-out infinite}
+.smw .sm-mine:active{transform:scale(.96)}
+.smw .sm-mine:disabled{filter:grayscale(.6) brightness(.7);animation:none;cursor:not-allowed}
+.smw .sm-bonus{width:74px;height:74px;border-radius:50%;background:rgba(10,8,24,.85);border:3px solid #f3c96b;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.smw .sm-bonus b{font-size:18px;color:#7ff0b4}.smw .sm-bonus span{font-size:11px;color:#e6d8ff}
+.smw .sm-toast{position:absolute;left:50%;top:70px;transform:translateX(-50%);max-width:88%;background:rgba(10,8,24,.88);border:2px solid #f3c96b;border-radius:14px;padding:7px 12px;font-size:12px;font-weight:700;text-align:center;z-index:4}
+.smw .sm-float{position:absolute;left:214px;top:410px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;white-space:nowrap;font-weight:900;font-size:20px;text-shadow:0 2px 8px #07101f;animation:sm-rise 1.4s ease-out forwards;pointer-events:none}
+.smw .sm-spark{position:absolute;width:10px;height:10px;animation:sm-spark .6s ease-out forwards;pointer-events:none}
+.smw .sm-node{position:absolute;width:92px;height:104px;padding:0;background:transparent;border:0;color:#fff8ef;cursor:pointer}
+.smw .sm-node .disc{position:absolute;left:6px;top:6px;width:80px;height:80px;border-radius:50%;border:4px solid;display:flex;align-items:center;justify-content:center}
+.smw .sm-node .lbl{position:absolute;left:50%;bottom:0;transform:translateX(-50%);color:#12061d;font-weight:800;font-size:13px;border-radius:99px;padding:2px 10px;white-space:nowrap}
+.smw .sm-node[aria-pressed="true"] .disc{animation:sm-sel 1.8s ease-in-out infinite}
+.smw .sm-card{position:absolute;left:12px;right:12px;bottom:12px;background:rgba(10,8,24,.93);border:2px solid;border-radius:20px;padding:13px;z-index:3}
+.smw .sm-card h4{margin:0;font-size:21px}
+.smw .sm-card .ores{font-size:13px;color:#e6d8ff;margin-top:2px}
+.smw .sm-card .req{font-size:13px;color:#f3c96b;margin-top:9px}
+.smw .sm-tag{font-size:12px;font-weight:800;border-radius:99px;padding:4px 10px;white-space:nowrap}
+.smw .sm-enter{display:flex;align-items:center;justify-content:center;width:100%;margin-top:11px;height:56px;border-radius:16px;border:0;font-weight:900;font-size:19px;cursor:pointer}
+.smw .sm-enter:disabled{cursor:not-allowed}
+.smw .sm-back{width:48px;height:48px;border-radius:14px;background:rgba(10,8,24,.8);border:2px solid #9167e8;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.smw .sm-hide{display:none!important}
+.smw .sm-glow{animation:sm-glow 3s ease-in-out infinite}
+.smw .sm-glow2{animation:sm-glow 4.2s ease-in-out infinite 1.1s}
+.smw .sm-flick{animation:sm-flick 1.6s ease-in-out infinite}
+.smw .sm-bob{animation:sm-bob 2.4s ease-in-out infinite}
+.smw .sm-mote{animation:sm-mote 7s linear infinite}
+.smw .sm-trail{animation:sm-dash 1.6s linear infinite}
+.smw .sm-tool{transform-box:view-box;transform-origin:212px 470px}
+.smw .sm-rock{transform-box:view-box;transform-origin:292px 520px}
+.smw.sm-hit .sm-tool{animation:sm-swing .45s ease-out}
+.smw.sm-hit .sm-rock{animation:sm-shake .3s ease-in-out .18s}
+@keyframes sm-glow{0%,100%{opacity:.5}50%{opacity:1}}
+@keyframes sm-flick{0%,100%{opacity:.85}40%{opacity:1}60%{opacity:.7}}
+@keyframes sm-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes sm-swing{0%{transform:rotate(0)}30%{transform:rotate(-38deg)}62%{transform:rotate(34deg)}100%{transform:rotate(0)}}
+@keyframes sm-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+@keyframes sm-spark{0%{transform:translate(0,0) scale(.3);opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(1);opacity:0}}
+@keyframes sm-rise{0%{transform:translateY(10px);opacity:0}15%{opacity:1}100%{transform:translateY(-48px);opacity:0}}
+@keyframes sm-mote{0%{transform:translateY(0);opacity:0}30%{opacity:.9}100%{transform:translateY(-90px);opacity:0}}
+@keyframes sm-pulse{0%,100%{box-shadow:0 0 0 0 rgba(243,201,107,.55)}50%{box-shadow:0 0 0 10px rgba(243,201,107,0)}}
+@keyframes sm-dash{to{stroke-dashoffset:-28}}
+@keyframes sm-sel{0%,100%{box-shadow:0 0 14px var(--c)}50%{box-shadow:0 0 34px var(--c),0 0 0 6px rgba(243,201,107,.35)}}
+@media (prefers-reduced-motion:reduce){.smw *{animation:none!important;transition:none!important}}
+</style>
 </head>
 <body>
 <header><h1>SAVO LEGENDS</h1><p>One kingdom · Two adventures · Shared player world</p></header>
@@ -58,6 +131,8 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
   <section id="miners" class="panel hidden">
     <div class="row"><h2 class="title">⛏️ SAVO MINERS</h2><span class="tag">WALLET-SAVED TEST BUILD</span></div>
     <p class="muted">Explore the crystal mine, collect ores and craft stronger pickaxes. Sign in with Klever Wallet to mine. Your progress is saved to your wallet account.</p>
+    <div class="smw" id="smWorld" role="region" aria-label="SAVO Miners world"></div>
+    <h3 class="title" style="margin-top:6px">Mine details</h3>
     <div class="grid">
       <div class="item"><div class="emoji">📊</div><b id="miningActions">0</b><span class="muted">Mining actions</span></div>
       <div class="item"><div class="emoji">📦</div><b id="miningTotal">0</b><span class="muted">Total materials mined</span></div>
@@ -1464,6 +1539,367 @@ $("forgeButton").addEventListener("click",()=>{
 });
 
 updateMiner();
+</script>
+<script>
+// ===== SAVO MINERS world (Phase 2: visual only) =====
+// The new mine and cave map. Every mining action still goes through the existing #mineButton
+// (window.savoServerMine), so the server, progress, inventory and economy are unchanged.
+// This code only reads `state`, `pickaxes`, `miningRules` and the text of #mineLog.
+(function () {
+  const root = document.getElementById("smWorld");
+  if (!root) return;
+
+  const CAVES = [
+    { name: "Blue Stone Mine", short: "1 · Blue Stone", ores: "Stone, copper", playable: true, req: "Open from the start",
+      ring: "#3fd6e8", gem: "#3fd6e8", disc: "#16384f", x: 214, y: 496,
+      sky: ["#120a2a", "#14305a", "#0f2443", "#07101f"], heart: ["#9ff3ff", "#2fa9c9", "#14305a"], wall: "#102a4a",
+      ledge: ["#2c3f78", "#111d3c"], ground: ["#0f2240", "#1b3a63", "#24497a"], rock: ["#40608a", "#1c3150"], rockHi: "#7fa3c8",
+      left: "aqua", right: "amethyst", vein: "aqua", stream: "#3fd6e8", bar: "#3fd6e8", rays: true },
+    { name: "Ruby Depths", short: "2 · Ruby Depths", ores: "Copper, iron, ruby", playable: false, req: "Opens in the next update · Mining Lv 5",
+      ring: "#ff4f8b", gem: "#ff4f8b", disc: "#4a1235", x: 64, y: 404,
+      sky: ["#140820", "#3a1342", "#2a0e33", "#12061d"], heart: ["#ffb3d1", "#c03a8a", "#3a1342"], wall: "#2c0f33",
+      ledge: ["#5a2550", "#2a0e2c"], ground: ["#2a0e2c", "#4a1b45", "#5e2554"], rock: ["#6a3a63", "#3a1b3c"], rockHi: "#8a5384",
+      left: "ruby", right: "amethyst", vein: "ruby", stream: "#ff4f8b", bar: "#ff4f8b", rays: false },
+    { name: "Amethyst Cavern", short: "3 · Amethyst", ores: "Iron, crystal", playable: false, req: "Needs Mining Lv 10 · iron pickaxe",
+      ring: "#c46cf0", gem: "#c46cf0", disc: "#2a1747", x: 234, y: 246,
+      sky: ["#120a2e", "#2e1a5e", "#22134a", "#0c0820"], heart: ["#e9d2ff", "#9167e8", "#2e1a5e"], wall: "#1f1448",
+      ledge: ["#3a2a7a", "#170f3a"], ground: ["#1c1240", "#2e1f63", "#3a2878"], rock: ["#5a4a8a", "#2a1f50"], rockHi: "#9a8ad0",
+      left: "amethyst", right: "aqua", vein: "amethyst", stream: "#c46cf0", bar: "#c46cf0", rays: true },
+    { name: "Gold Temple", short: "4 · Gold Temple", ores: "Rare crystal, hero shards", playable: false, req: "Needs Mining Lv 20 · crystal pickaxe",
+      ring: "#f3c96b", gem: "#f3c96b", disc: "#2a1747", x: 94, y: 104,
+      sky: ["#1a1206", "#4a3410", "#2e2008", "#120c04"], heart: ["#fff1c2", "#f3c96b", "#4a3410"], wall: "#33240c",
+      ledge: ["#5e4620", "#2a1e0c"], ground: ["#2a1e0c", "#4a3616", "#5e4620"], rock: ["#7a6236", "#3a2c14"], rockHi: "#c8a868",
+      left: "gold", right: "aqua", vein: "gold", stream: "#f3c96b", bar: "#f3c96b", rays: true }
+  ];
+  const GRAD = {
+    aqua: ["#d6fdff", "#3fd6e8", "#16708f"], amethyst: ["#efd9ff", "#9167e8", "#3d1f7a"],
+    ruby: ["#ffd6e6", "#ff4f8b", "#8a1046"], gold: ["#fff1c2", "#f3c96b", "#b8801c"]
+  };
+  const ui = { view: "map", cave: 0, sel: 0, auto: false, timer: null, toastTimer: null, lastLog: "" };
+  const el = (id) => document.getElementById(id);
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const fmt = (n) => Number(n || 0).toLocaleString("en-US");
+  const grad = (id, g) => `<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${g[0]}"/><stop offset=".5" stop-color="${g[1]}"/><stop offset="1" stop-color="${g[2]}"/></linearGradient>`;
+
+  function mineScene(T) {
+    return `<svg width="390" height="844" viewBox="0 0 390 844" aria-hidden="true">
+<defs>
+<linearGradient id="smSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${T.sky[0]}"/><stop offset=".42" stop-color="${T.sky[1]}"/><stop offset=".8" stop-color="${T.sky[2]}"/><stop offset="1" stop-color="${T.sky[3]}"/></linearGradient>
+<radialGradient id="smHeart" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${T.heart[0]}" stop-opacity=".6"/><stop offset=".45" stop-color="${T.heart[1]}" stop-opacity=".28"/><stop offset="1" stop-color="${T.heart[2]}" stop-opacity="0"/></radialGradient>
+<radialGradient id="smWarm" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd98a" stop-opacity=".8"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient>
+<radialGradient id="smVig" cx=".5" cy=".46" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#030812" stop-opacity=".85"/></radialGradient>
+<linearGradient id="smRay" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+${grad("smL", GRAD[T.left])}${grad("smR", GRAD[T.right])}${grad("smV", GRAD[T.vein])}${grad("smGold", GRAD.gold)}${grad("smAqua", GRAD.aqua)}
+<linearGradient id="smRockG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${T.rock[0]}"/><stop offset="1" stop-color="${T.rock[1]}"/></linearGradient>
+<linearGradient id="smLedge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${T.ledge[0]}"/><stop offset="1" stop-color="${T.ledge[1]}"/></linearGradient>
+<filter id="smB8" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter>
+<filter id="smB3" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+</defs>
+<rect width="390" height="844" fill="url(#smSky)"/>
+<path d="M70 640 Q60 300 195 210 Q330 300 320 640Z" fill="${T.wall}"/>
+<ellipse cx="195" cy="430" rx="190" ry="230" fill="url(#smHeart)" class="sm-glow"/>
+${T.rays ? '<polygon points="140,0 172,0 236,520 168,520" fill="url(#smRay)" opacity=".18" class="sm-glow2"/><polygon points="262,0 280,0 318,420 276,420" fill="url(#smRay)" opacity=".13" class="sm-glow"/>' : ""}
+<path d="M0 0H390V70L374 104 358 74 340 128 322 82 300 110 282 70 262 98 244 64 226 92 208 58 190 96 170 62 152 102 132 66 112 116 92 72 72 104 54 70 36 120 18 80 0 110Z" fill="#05050f"/>
+<polygon points="340,128 346,104 352,128" fill="url(#smL)" class="sm-glow2"/><polygon points="36,120 42,98 48,120" fill="url(#smR)" class="sm-glow"/>
+<g fill="#5b3a22"><rect x="30" y="150" width="10" height="230"/><rect x="350" y="170" width="10" height="210"/><rect x="24" y="146" width="96" height="10" rx="3"/><rect x="290" y="166" width="76" height="10" rx="3"/></g>
+<g class="sm-flick"><circle cx="110" cy="190" r="34" fill="url(#smWarm)"/><circle cx="300" cy="206" r="30" fill="url(#smWarm)"/></g>
+<rect x="108" y="156" width="2" height="22" fill="#2a1a14"/><rect x="101" y="178" width="16" height="20" rx="4" fill="#3a2414"/><rect x="104" y="181" width="10" height="14" rx="2" fill="#ffe7a8" class="sm-flick"/>
+<rect x="298" y="176" width="2" height="18" fill="#2a1a14"/><rect x="291" y="194" width="16" height="20" rx="4" fill="#3a2414"/><rect x="294" y="197" width="10" height="14" rx="2" fill="#ffe7a8" class="sm-flick"/>
+<path d="M0 360 Q50 330 120 350 L130 420 Q60 440 0 430Z" fill="url(#smLedge)"/><path d="M390 340 Q330 318 270 344 L262 410 Q330 430 390 420Z" fill="url(#smLedge)"/>
+<g filter="url(#smB8)" class="sm-glow"><ellipse cx="62" cy="330" rx="40" ry="50" fill="${GRAD[T.left][1]}" opacity=".55"/><ellipse cx="330" cy="318" rx="44" ry="54" fill="${GRAD[T.right][1]}" opacity=".6"/></g>
+<g class="sm-glow"><polygon points="30,360 44,280 60,262 68,284 58,360" fill="url(#smL)"/><polygon points="58,360 70,300 80,292 88,306 80,360" fill="url(#smL)" opacity=".9"/><polygon points="88,356 96,318 104,312 108,322 102,356" fill="url(#smR)"/></g>
+<g class="sm-glow2"><polygon points="296,344 308,262 324,242 334,266 324,344" fill="url(#smR)"/><polygon points="324,344 334,286 346,276 354,292 346,344" fill="url(#smR)" opacity=".9"/><polygon points="276,348 282,310 290,304 294,316 290,348" fill="url(#smL)"/></g>
+<path d="M20 600 Q100 556 200 560 Q300 556 370 600 L390 640 V844 H0 V640Z" fill="${T.ground[0]}"/>
+<ellipse cx="195" cy="600" rx="170" ry="34" fill="${T.ground[1]}"/><ellipse cx="195" cy="596" rx="150" ry="24" fill="${T.ground[2]}"/>
+<path d="M0 700 Q90 640 170 650 Q260 662 390 630 V660 Q270 690 180 680 Q90 672 0 730Z" fill="${T.stream}" opacity=".22" class="sm-glow"/>
+<g transform="translate(286 560)"><path d="M-8 34 Q8 8 30 16 Q52 6 70 34Z" fill="url(#smGold)"/><circle cx="12" cy="30" r="4" fill="#fff1c2"/><circle cx="46" cy="26" r="3.5" fill="#fff1c2"/><polygon points="22,18 28,4 34,18" fill="url(#smV)"/></g>
+<g class="sm-rock"><path d="M246 586 Q232 530 256 500 Q282 474 318 488 Q348 504 344 560 Q340 588 320 590Z" fill="url(#smRockG)"/>
+<path d="M256 500 Q282 474 318 488 Q300 492 286 506 Q270 500 256 500Z" fill="${T.rockHi}" opacity=".55"/>
+<g filter="url(#smB3)" class="sm-glow"><ellipse cx="296" cy="528" rx="26" ry="20" fill="${GRAD[T.vein][1]}" opacity=".75"/></g>
+<polygon points="280,540 292,506 304,500 310,512 300,546" fill="url(#smV)" class="sm-glow"/><polygon points="304,552 314,528 324,526 326,538 318,556" fill="url(#smV)"/><polygon points="262,556 270,536 278,534 280,544 274,560" fill="url(#smR)"/>
+<path id="smCrack" d="M300 488 L292 512 L304 530 L296 552" stroke="#0b1020" stroke-width="2.5" fill="none" opacity="0"/></g>
+<g class="sm-bob"><ellipse cx="190" cy="598" rx="56" ry="9" fill="#05050f" opacity=".45"/>
+<rect x="160" y="540" width="24" height="52" rx="10" fill="#2a1f3f"/><rect x="194" y="540" width="24" height="52" rx="10" fill="#2a1f3f"/>
+<rect x="152" y="578" width="38" height="20" rx="10" fill="#6a4426"/><rect x="188" y="578" width="38" height="20" rx="10" fill="#6a4426"/>
+<path d="M140 470 Q140 440 190 438 Q240 440 240 470 L236 552 Q190 566 144 552Z" fill="#5b33a8"/><path d="M146 512 H234" stroke="#f3c96b" stroke-width="10"/><path d="M178 440 V556" stroke="#4a2690" stroke-width="10"/>
+<circle cx="160" cy="484" r="12" fill="#f3c96b"/><text x="160" y="490" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="900" font-size="16" fill="#5b33a8">S</text>
+<rect x="122" y="462" width="26" height="62" rx="13" fill="#5b33a8" transform="rotate(14 135 470)"/><circle cx="138" cy="526" r="13" fill="#f1c7a0"/>
+<circle cx="190" cy="392" r="62" fill="#f1c7a0"/><ellipse cx="190" cy="428" rx="40" ry="22" fill="#e9b48a" opacity=".55"/>
+<ellipse cx="170" cy="402" rx="8" ry="10" fill="#1d1630"/><ellipse cx="212" cy="402" rx="8" ry="10" fill="#1d1630"/><circle cx="173" cy="398" r="3" fill="#fff"/><circle cx="215" cy="398" r="3" fill="#fff"/>
+<path d="M172 428 Q191 446 210 428" stroke="#1d1630" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="150" cy="424" r="9" fill="#f29b9b" opacity=".45"/><circle cx="232" cy="424" r="9" fill="#f29b9b" opacity=".45"/>
+<path d="M122 382 Q124 318 190 314 Q256 318 258 382Z" fill="url(#smGold)"/><rect x="116" y="376" width="148" height="14" rx="7" fill="#b8801c"/><rect x="124" y="364" width="132" height="10" fill="#5b33a8"/>
+<path d="M150 336 Q168 322 190 320" stroke="#fff1c2" stroke-width="6" fill="none" stroke-linecap="round" opacity=".7"/>
+<circle cx="190" cy="342" r="16" fill="#3a2414"/><circle cx="190" cy="342" r="11" fill="#fff6cf"/><circle cx="190" cy="342" r="44" fill="url(#smWarm)" class="sm-glow"/></g>
+<g class="sm-tool"><rect x="226" y="470" width="24" height="56" rx="12" fill="#5b33a8" transform="rotate(-24 238 478)"/>
+<g transform="rotate(32 238 440)"><rect x="232" y="360" width="11" height="150" rx="5.5" fill="#8a5a2e"/><rect x="232" y="360" width="4" height="150" rx="2" fill="#b9814a"/>
+<path d="M237 354 Q284 348 318 380 Q282 366 244 376Z" fill="#d7e1ee"/><path d="M237 354 Q196 342 168 360 Q204 360 232 376Z" fill="#d7e1ee"/><path d="M226 348 h24 v22 h-24z" fill="#9aa8ba"/><polygon points="236,350 240,340 244,350" fill="url(#smAqua)"/></g>
+<circle cx="250" cy="512" r="13" fill="#f1c7a0"/></g>
+<circle cx="70" cy="520" r="2" fill="#fff" class="sm-mote"/><circle cx="140" cy="560" r="1.6" fill="#ffe7a8" class="sm-mote" style="animation-delay:2.2s"/><circle cx="320" cy="470" r="2" fill="#efd9ff" class="sm-mote" style="animation-delay:3.6s"/><circle cx="250" cy="420" r="1.5" fill="#fff" class="sm-mote" style="animation-delay:1.2s"/>
+<g filter="url(#smB3)"><polygon points="-6,844 10,720 30,700 42,728 34,844" fill="url(#smL)" opacity=".85"/><polygon points="360,844 372,742 390,724 398,760 390,844" fill="url(#smR)" opacity=".85"/></g>
+<rect width="390" height="844" fill="url(#smVig)"/>
+</svg><div id="smFx"></div>`;
+  }
+
+  function mapScene() {
+    const g = (id, k) => grad(id, GRAD[k]);
+    return `<svg width="390" height="844" viewBox="0 0 390 844" aria-hidden="true"><defs>
+<linearGradient id="smMbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#160c34"/><stop offset=".5" stop-color="#132a52"/><stop offset="1" stop-color="#0a1226"/></linearGradient>
+${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", "ruby")}
+<radialGradient id="smFire" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd98a" stop-opacity=".9"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient>
+<filter id="smB6" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter></defs>
+<rect width="390" height="844" fill="url(#smMbg)"/>
+<g fill="#1a2350"><path d="M0 150 Q80 120 120 170 Q90 240 0 230Z"/><path d="M390 300 Q300 280 270 330 Q300 400 390 390Z"/><path d="M0 470 Q90 450 110 500 Q80 560 0 550Z"/><path d="M390 600 Q310 590 290 640 Q320 700 390 690Z"/></g>
+<path d="M120 790 C40 720 330 690 280 610 C230 530 70 540 110 450 C150 360 320 380 280 290 C240 210 80 230 140 150" stroke="#0e0518" stroke-width="44" fill="none" stroke-linecap="round"/>
+<path d="M120 790 C40 720 330 690 280 610 C230 530 70 540 110 450 C150 360 320 380 280 290 C240 210 80 230 140 150" stroke="#26386e" stroke-width="30" fill="none" stroke-linecap="round"/>
+<path d="M120 790 C40 720 330 690 280 610 C230 530 70 540 110 450" stroke="#f3c96b" stroke-width="4" stroke-dasharray="6 8" fill="none" class="sm-trail"/>
+<path d="M110 450 C150 360 320 380 280 290 C240 210 80 230 140 150" stroke="#3fd6e8" stroke-width="3" stroke-dasharray="4 10" fill="none" opacity=".55"/>
+<g filter="url(#smB6)" class="sm-glow"><ellipse cx="60" cy="390" rx="40" ry="30" fill="#c46cf0" opacity=".6"/><ellipse cx="330" cy="520" rx="44" ry="34" fill="#c46cf0" opacity=".55"/><ellipse cx="320" cy="200" rx="40" ry="32" fill="#f3c96b" opacity=".45"/><ellipse cx="70" cy="690" rx="40" ry="26" fill="#3fd6e8" opacity=".5"/></g>
+<g class="sm-glow"><polygon points="34,420 46,350 60,334 68,356 58,420" fill="url(#smMam)"/><polygon points="60,420 70,374 80,366 86,380 78,420" fill="url(#smMam)" opacity=".85"/></g>
+<g class="sm-glow2"><polygon points="318,560 330,490 344,474 352,496 342,560" fill="url(#smMam)"/><polygon points="300,560 306,528 314,522 318,534 312,560" fill="url(#smMru)" opacity=".85"/></g>
+<g class="sm-glow"><polygon points="300,236 312,176 326,160 334,182 324,236" fill="url(#smMgo)"/><polygon points="326,236 334,200 344,194 348,206 342,236" fill="url(#smMgo)" opacity=".85"/></g>
+<g class="sm-glow2"><polygon points="50,724 58,684 68,676 72,690 66,724" fill="url(#smMaq)"/><polygon points="72,724 78,700 86,696 88,706 84,724" fill="url(#smMaq)" opacity=".85"/></g>
+<rect x="168" y="500" width="4" height="26" fill="#5b3a22"/><circle cx="170" cy="496" r="18" fill="url(#smFire)" class="sm-flick"/><circle cx="170" cy="498" r="4" fill="#fff1c2"/>
+<rect x="210" y="330" width="4" height="26" fill="#5b3a22"/><circle cx="212" cy="326" r="18" fill="url(#smFire)" class="sm-flick"/><circle cx="212" cy="328" r="4" fill="#fff1c2"/>
+</svg>` + CAVES.map((c, i) => `<button type="button" class="sm-node" id="smCave${i}" data-cave="${i}" style="left:${c.x}px;top:${c.y}px;--c:${c.ring}" aria-label="${esc(c.name)}${c.playable ? ", open" : ", coming soon"}" aria-pressed="false">
+<span class="disc" style="background:${c.disc};border-color:${c.ring};box-shadow:0 0 18px ${c.ring}">${c.playable
+      ? `<svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,2 20,8 17,21 7,21 4,8" fill="${c.gem}"/><polygon points="12,2 20,8 12,10 4,8" fill="#fff" opacity=".45"/></svg>`
+      : `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#e6d8ff" stroke-width="2.2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`}</span>
+<span class="lbl" style="background:${c.ring}">${esc(c.short)}</span></button>`).join("");
+  }
+
+  const ICON = {
+    map: "M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14", bag: "M6 8h12l-1 12H7zM9 8V6a3 3 0 0 1 6 0v2",
+    forge: "M3 10h14l-3 4H6zM8 14v4M12 14v4M5 20h10", ranks: "M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4",
+    events: "M12 3l2.6 5.6 6 .7-4.5 4 1.3 6L12 16.3 6.6 19.3l1.3-6-4.5-4 6-.7z", shop: "M4 7h16l-2 9H6zM9 20h.01M16 20h.01M4 7L3 4", daily: "M4 5h16v15H4zM4 10h16M9 3v4M15 3v4"
+  };
+  const sbtn = (id, label, icon, dot) => `<button type="button" class="sm-sbtn" id="${id}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon}"/></svg>${label}${dot ? '<span class="sm-dot"></span>' : ""}</button>`;
+  const gem = (c) => `<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,2 21,9 17,22 7,22 3,9" fill="${c}"/></svg>`;
+
+  root.innerHTML = `
+<div class="sm-layer sm-mine-layer" id="smMineLayer"></div>
+<div class="sm-layer sm-map-layer" id="smMapLayer">${mapScene()}</div>
+<div class="sm-top" id="smTopMine">
+  <div class="sm-pill">${gem("#3fd6e8")}<span id="smCrystals">0</span></div>
+  <div class="sm-plaque"><b id="smCaveName">Blue Stone Mine</b><span id="smCaveSub">Cave 1</span></div>
+  <div class="sm-ring" id="smPickRing"><div id="smPickLv">Pick<br>Lv 1</div></div>
+</div>
+<div class="sm-top sm-hide" id="smTopMap">
+  <button type="button" class="sm-back" id="smMapBack" aria-label="Back to the mine"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff8ef" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <div class="sm-plaque"><b>Savore Caves</b><span id="smMapSub">Choose a cave</span></div>
+  <div class="sm-pill">${gem("#3fd6e8")}<span id="smCrystals2">0</span></div>
+</div>
+<div class="sm-side left" id="smSideL">${sbtn("smBtnMap", "Map", ICON.map)}${sbtn("smBtnBag", "Bag", ICON.bag)}${sbtn("smBtnForge", "Forge", ICON.forge)}${sbtn("smBtnRanks", "Ranks", ICON.ranks)}</div>
+<div class="sm-side right" id="smSideR">${sbtn("smBtnEvents", "Events", ICON.events)}${sbtn("smBtnShop", "Shop", ICON.shop)}${sbtn("smBtnDaily", "Daily", ICON.daily, true)}</div>
+<div class="sm-panel" id="smPanel">
+  <div class="sm-vein-label"><span>Crystal vein</span><span id="smBonusText">bonus today 0 / 1,000</span></div>
+  <div class="sm-bar"><div id="smVein" style="width:0%"></div></div>
+  <div class="sm-res">
+    <div>${gem("#a99bb8")}<span id="smStone">0</span></div><div>${gem("#e8873a")}<span id="smCopper">0</span></div>
+    <div>${gem("#c9d6e6")}<span id="smIron">0</span></div><div>${gem("#3fd6e8")}<span id="smCrystal">0</span></div>
+  </div>
+</div>
+<div class="sm-controls" id="smControls">
+  <button type="button" class="sm-round" id="smAuto" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff8ef" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg><span id="smAutoLabel">Auto OFF</span></button>
+  <button type="button" class="sm-mine" id="smMine"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#2a0e33" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4c3 0 6 2 7 5-2-1.5-4-2-6-1.5"/><path d="M14 4c-3 0-6 2-7 5 2-1.5 4-2 6-1.5"/><path d="M13 7L4 20"/></svg><span id="smMineLabel">MINE</span></button>
+  <div class="sm-bonus"><b id="smMult">×1.00</b><span id="smPicks">0 picks</span></div>
+</div>
+<div class="sm-card sm-hide" id="smCard">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+    <div><h4 id="smCardName">Blue Stone Mine</h4><div class="ores" id="smCardOres"></div></div>
+    <span class="sm-tag" id="smCardTag"></span>
+  </div>
+  <div class="req" id="smCardReq"></div>
+  <button type="button" class="sm-enter" id="smEnter">Enter</button>
+</div>
+<div class="sm-toast sm-hide" id="smToast" role="status" aria-live="polite"></div>`;
+
+  // ---------- layout: the scene scales to any phone; controls keep their size ----------
+  function layout() {
+    const w = root.clientWidth, h = root.clientHeight;
+    if (!w || !h) return;
+    const km = Math.max(w / 390, h / 844);
+    el("smMineLayer").style.transform = `translateX(-50%) scale(${km.toFixed(4)})`;
+    // Caves span y 104-604 of the map; keep them below the top bar (92 px) and above the card (210 px).
+    const kp = Math.min(w / 390, (h - 240) / 604);
+    const ty = Math.max(0, 92 - 104 * kp);
+    el("smMapLayer").style.transform = `translate(-50%, ${ty.toFixed(1)}px) scale(${kp.toFixed(4)})`;
+  }
+  if (window.ResizeObserver) new ResizeObserver(layout).observe(root);
+  window.addEventListener("resize", layout);
+
+  // ---------- rendering from the game's existing state (read only) ----------
+  function render() {
+    const m = (typeof state !== "undefined" && state.miners) || {};
+    const lv = Math.max(1, Math.min(4, Number(m.pickaxe) || 1));
+    const n = Number(m.pickaxeCount || 0);
+    const rules = (typeof miningRules !== "undefined" && miningRules) || { bonusMax: 4, dailyCap: 1000 };
+    const mult = Math.min(rules.bonusMax, 1 + Math.log10(1 + n));
+    const today = new Date().toISOString().slice(0, 10);
+    const extra = state.miningBonus && state.miningBonus.day === today ? Math.min(state.miningBonus.extra, rules.dailyCap) : 0;
+    const actions = (state.miningStats && state.miningStats.actions) || 0;
+    el("smCrystals").textContent = el("smCrystals2").textContent = fmt(m.crystal);
+    el("smStone").textContent = fmt(m.stone); el("smCopper").textContent = fmt(m.copper);
+    el("smIron").textContent = fmt(m.iron); el("smCrystal").textContent = fmt(m.crystal);
+    el("smPickLv").innerHTML = "Pick<br>Lv " + lv;
+    el("smPickRing").style.background = `conic-gradient(#f3c96b 0 ${lv * 25}%, #2a1747 ${lv * 25}% 100%)`;
+    el("smMult").textContent = "×" + mult.toFixed(2);
+    el("smPicks").textContent = fmt(n) + " picks";
+    el("smBonusText").textContent = "bonus today " + fmt(extra) + " / " + fmt(rules.dailyCap);
+    el("smVein").style.width = ((actions % 20) / 20 * 100 + 5) + "%";
+    const c = CAVES[ui.cave];
+    el("smVein").style.background = `linear-gradient(90deg, ${c.bar}, #f3c96b)`;
+  }
+
+  function setView(view) {
+    ui.view = view;
+    const map = view === "map";
+    el("smMapLayer").classList.toggle("sm-hide", !map);
+    el("smMineLayer").classList.toggle("sm-hide", map);
+    for (const id of ["smTopMine", "smSideL", "smSideR", "smPanel", "smControls"]) el(id).classList.toggle("sm-hide", map);
+    el("smTopMap").classList.toggle("sm-hide", !map);
+    el("smCard").classList.toggle("sm-hide", !map);
+    if (map) { stopAuto(); selectCave(ui.sel); }
+    root.dataset.view = view;
+    layout(); render();
+  }
+
+  function enterCave(i) {
+    ui.cave = i;
+    const c = CAVES[i];
+    el("smMineLayer").innerHTML = mineScene(c);
+    el("smCaveName").textContent = c.name;
+    el("smCaveSub").textContent = c.playable ? "Cave " + (i + 1) : "Preview · coming soon";
+    el("smMine").disabled = !c.playable;
+    el("smAuto").disabled = !c.playable;
+    el("smMineLabel").textContent = c.playable ? "MINE" : "SOON";
+    root.dataset.cave = String(i);
+    setView("mine");
+    if (!c.playable) toast(c.name + " opens in a coming update. " + c.req.replace("Opens in the next update · ", "Needs ") + ".", 4000);
+  }
+
+  function selectCave(i) {
+    ui.sel = i;
+    const c = CAVES[i];
+    CAVES.forEach((_, j) => el("smCave" + j).setAttribute("aria-pressed", String(j === i)));
+    const card = el("smCard");
+    card.style.borderColor = c.ring;
+    el("smCardName").textContent = c.name; el("smCardName").style.color = c.ring;
+    el("smCardOres").textContent = c.ores;
+    el("smCardReq").textContent = c.req;
+    const tag = el("smCardTag");
+    tag.textContent = c.playable ? (ui.cave === i ? "You are here" : "Open") : "Coming soon";
+    tag.style.background = c.playable ? c.ring : "#2a1747"; tag.style.color = c.playable ? "#12061d" : "#e6d8ff";
+    const enter = el("smEnter");
+    enter.textContent = c.playable ? "Enter " + c.name : "Preview " + c.name;
+    enter.style.background = c.playable ? "linear-gradient(#fff1c2,#f3c96b 50%,#b8801c)" : "#2a1747";
+    enter.style.color = c.playable ? "#2a0e33" : "#e6d8ff";
+    enter.style.border = c.playable ? "0" : "2px solid " + c.ring;
+    el("smMapSub").textContent = CAVES.filter((x) => x.playable).length + " of 4 open";
+  }
+
+  function toast(text, ms) {
+    const t = el("smToast");
+    t.textContent = text; t.classList.remove("sm-hide");
+    clearTimeout(ui.toastTimer);
+    ui.toastTimer = setTimeout(() => t.classList.add("sm-hide"), ms || 2500);
+  }
+
+  // ---------- mining: always through the existing button ----------
+  function swing() {
+    root.classList.remove("sm-hit"); void root.offsetWidth; root.classList.add("sm-hit");
+    setTimeout(() => root.classList.remove("sm-hit"), 500);
+  }
+  function mineOnce() {
+    if (!CAVES[ui.cave].playable) return;
+    const btn = el("mineButton");
+    if (!btn) return;
+    swing();
+    btn.click();
+  }
+  function effects(base, extra) {
+    const fx = el("smFx"); if (!fx) return;
+    fx.innerHTML = "";
+    const colors = ["#3fd6e8", "#f3c96b", "#9167e8", "#c9d6e6", "#ffffff", "#7ff0b4"];
+    const dirs = [[-34, -46], [30, -58], [-4, -70], [44, -20], [-46, -12], [16, -34]];
+    dirs.forEach(([dx, dy], i) => {
+      const s = document.createElement("div");
+      s.className = "sm-spark";
+      s.style.cssText = `left:290px;top:520px;--dx:${dx}px;--dy:${dy}px;background:${colors[i]};box-shadow:0 0 8px ${colors[i]}`;
+      fx.appendChild(s);
+    });
+    const f = document.createElement("div");
+    f.className = "sm-float";
+    const a = document.createElement("span"); a.style.color = "#fff"; a.textContent = base;
+    f.appendChild(a);
+    if (extra) { const b = document.createElement("span"); b.style.color = "#7ff0b4"; b.textContent = extra; f.appendChild(b); }
+    fx.appendChild(f);
+    const crack = document.getElementById("smCrack"); if (crack) crack.setAttribute("opacity", "1");
+  }
+  // Reads what the existing mining code wrote; never changes progress itself.
+  function onMineLog() {
+    const text = (el("mineLog") && el("mineLog").textContent) || "";
+    if (text === ui.lastLog) return;
+    ui.lastLog = text;
+    const m = text.match(/^You mined: \+(\d+) stone, \+(\d+) copper, \+(\d+) iron, \+(\d+) crystals\./);
+    if (m) {
+      const parts = [["stone", m[1]], ["copper", m[2]], ["iron", m[3]], ["crystal", m[4]]].filter(([, v]) => v !== "0").map(([k, v]) => "+" + v + " " + k);
+      const b = text.match(/Pickaxe bonus ×([\d.]+): \+(\d+) extra/);
+      const capped = /Daily pickaxe bonus limit reached/.test(text);
+      effects(parts.join("  ") || "+0", b ? "+" + b[2] + " bonus ×" + b[1] : (capped ? "Daily bonus limit reached" : ""));
+      render();
+      return;
+    }
+    if (/Mining too fast/.test(text)) { toast("Mining too fast. Slowing down…"); return; }
+    if (text && !/Your mine is ready/.test(text)) {
+      if (ui.auto) stopAuto();
+      toast(text, 3500);
+    }
+  }
+  // Re-render whenever the existing code updates its own counters (sign-in, sync, forge, market).
+  for (const id of ["oreStone", "oreCrystal", "pickaxeLevel", "pickaxeBonus"]) {
+    const t = el(id); if (t && window.MutationObserver) new MutationObserver(() => render()).observe(t, { childList: true, characterData: true, subtree: true });
+  }
+  const logEl = el("mineLog");
+  if (logEl && window.MutationObserver) new MutationObserver(() => setTimeout(onMineLog, 0)).observe(logEl, { childList: true, characterData: true, subtree: true });
+
+  // ---------- Auto mine: a normal mining action every 2 s while the mine is on screen ----------
+  function minesVisible() {
+    const sec = document.getElementById("miners");
+    return sec && !sec.classList.contains("hidden") && !document.hidden && ui.view === "mine";
+  }
+  function stopAuto() {
+    ui.auto = false; clearInterval(ui.timer); ui.timer = null;
+    el("smAuto").setAttribute("aria-pressed", "false"); el("smAutoLabel").textContent = "Auto OFF";
+  }
+  function startAuto() {
+    if (!CAVES[ui.cave].playable) return;
+    ui.auto = true; el("smAuto").setAttribute("aria-pressed", "true"); el("smAutoLabel").textContent = "Auto ON";
+    clearInterval(ui.timer);
+    ui.timer = setInterval(() => { if (!minesVisible()) { stopAuto(); return; } mineOnce(); }, 2000);
+    mineOnce();
+  }
+  document.addEventListener("visibilitychange", () => { if (document.hidden && ui.auto) stopAuto(); });
+
+  // ---------- controls ----------
+  el("smMine").addEventListener("click", mineOnce);
+  el("smAuto").addEventListener("click", () => (ui.auto ? stopAuto() : startAuto()));
+  el("smBtnMap").addEventListener("click", () => setView("map"));
+  el("smMapBack").addEventListener("click", () => enterCave(CAVES[ui.cave].playable ? ui.cave : 0));
+  el("smEnter").addEventListener("click", () => enterCave(ui.sel));
+  CAVES.forEach((_, i) => el("smCave" + i).addEventListener("click", () => selectCave(i)));
+  const goTab = (name) => { const b = document.querySelector('[data-tab="' + name + '"]'); if (b) b.click(); };
+  el("smBtnBag").addEventListener("click", () => goTab("inventory"));
+  el("smBtnShop").addEventListener("click", () => goTab("shop"));
+  el("smBtnDaily").addEventListener("click", () => goTab("rewards"));
+  el("smBtnForge").addEventListener("click", () => { const f = el("forgeButton"); if (f) f.scrollIntoView({ behavior: "smooth", block: "center" }); });
+  el("smBtnRanks").addEventListener("click", () => toast("Rankings arrive in a coming update."));
+  el("smBtnEvents").addEventListener("click", () => toast("Events arrive in a coming update."));
+  document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener("click", () => { if (b.dataset.tab !== "miners") stopAuto(); else setTimeout(() => { layout(); render(); }, 0); }));
+
+  enterCave(0);
+  setInterval(() => { if (minesVisible()) render(); }, 1000);
+  window.savoMinersWorld = { render, layout, enterCave, setView, selectCave, stopAuto, caves: CAVES.map((c) => c.name) };
+})();
 </script><script type="module">
 import { web } from "https://sdk.kleverscan.org/kleverchain-sdk-web-esm-1-0-x.js";
 
