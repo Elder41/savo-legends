@@ -326,6 +326,9 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
       <div class="item"><div class="emoji">⛓️</div><b id="invIron">0</b><span class="muted">Mine Iron</span></div>
       <div class="item"><div class="emoji">⛏️</div><b id="invPickaxe">Bronze</b><span class="muted">Mining Tool</span></div>
       <div class="item"><div class="emoji">🧰</div><b id="invPickaxeCount">0</b><span class="muted">Pickaxes owned</span></div>
+      <div class="item"><div class="emoji">🔮</div><b id="invPurple">0</b><span class="muted">Purple Crystals · Gold or Diamond pickaxe</span></div>
+      <div class="item"><div class="emoji">🪙</div><b id="invGold">0</b><span class="muted">Gold Ore · Gold or Diamond pickaxe</span></div>
+      <div class="item"><div class="emoji">💎</div><b id="invGem">0</b><span class="muted">Rare Gems · Diamond pickaxe, very rare</span></div>
     </div>
     <div class="log" id="inventorySummary">Open chests to collect items. Your latest drops will appear here.</div>
     <p class="notice">When you sign in with Klever Wallet, your inventory is saved to your wallet account on the game server. Items can be traded with other players in the Trade Hall. They are game items, not blockchain assets.</p>
@@ -921,6 +924,7 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
       if (acceptVersion(data.version)) {
         const m = data.miners;
         state.miners = { ...state.miners, stone: m.stone, copper: m.copper, iron: m.iron, crystal: m.crystal, pickaxe: m.pickaxe, pickaxeCount: isCount(m.pickaxeCount) ? m.pickaxeCount : (state.miners.pickaxeCount || 0) };
+        for (const k of ["purple", "gold", "gem"]) if (isCount(m[k])) state.miners[k] = m[k];
         const b = data.bonus;
         if (b && isCount(b.todayExtra)) state.miningBonus = { day: new Date().toISOString().slice(0, 10), extra: b.todayExtra };
         if (typeof minerState !== "undefined") minerState = state.miners;
@@ -934,6 +938,11 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
       log.textContent = "You mined: +" + d.stone + " stone, +" + d.copper + " copper, +" + d.iron + " iron, +" + d.crystal + " crystals.";
       const bonus = data.bonus;
       if (data.daily && data.daily.xpGained === 1) log.textContent += " +1 XP.";
+      const sp = data.special;
+      if (sp && isProgressObject(sp)) {
+        const found = [["purple", "Purple Crystal"], ["gold", "Gold Ore"], ["gem", "Rare Gem"]].filter(([k]) => isCount(sp[k]) && sp[k] > 0).map(([k, n]) => "+" + sp[k] + " " + n);
+        if (found.length) log.textContent += " Found: " + found.join(", ") + "!";
+      }
       if (bonus && bonus.extra && isValidDrops({ ...bonus.extra, crystal: 0 })) {
         const extra = bonus.extra.stone + bonus.extra.copper + bonus.extra.iron;
         if (extra > 0) log.textContent += " Pickaxe bonus ×" + bonus.multiplier + ": +" + extra + " extra.";
@@ -1067,6 +1076,7 @@ function update(){
   $("totalChests").textContent=Object.values(state.chests).reduce((sum,count)=>sum+Number(count||0),0);
   $("inventorySummary").textContent=state.lastDrops||"Open chests to collect items.";
   for(const key of ["stone","copper","iron"])$("inv"+key[0].toUpperCase()+key.slice(1)).textContent=state.miners[key]||0;
+  {const sm=state.miners||{};for(const[k,id]of[["purple","invPurple"],["gold","invGold"],["gem","invGem"]])$(id).textContent=Number.isSafeInteger(sm[k])&&sm[k]>=0?sm[k]:0;}
   $("invPickaxe").textContent=["Bronze","Silver","Gold","Diamond"][state.miners.pickaxe-1]+" Lv."+state.miners.pickaxe;
   $("invPickaxeCount").textContent=state.miners.pickaxeCount||0;
   if(typeof showHero==="function")showHero();
@@ -2065,7 +2075,7 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
         const r = await srv.miningCollect();
         if (r.error) { toast(r.error, 3500); await cycleRefresh(); return; }
         const g = r.data.collected || {};
-        const parts = [["stone", g.stone], ["copper", g.copper], ["iron", g.iron], ["crystals", g.crystal]].filter(([, v]) => v > 0).map(([k, v]) => "+" + v + " " + k);
+        const parts = [["stone", g.stone], ["copper", g.copper], ["iron", g.iron], ["crystals", g.crystal], ["purple", g.purple], ["gold ore", g.gold], ["gems", g.gem]].filter(([, v]) => v > 0).map(([k, v]) => "+" + v + " " + k);
         cyc.cycle = null;
         effects(parts.join("  ") || "+0", r.data.alreadyCollected ? "Already collected" : "Mining cycle collected");
         render();
