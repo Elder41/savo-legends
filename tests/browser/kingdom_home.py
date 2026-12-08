@@ -56,6 +56,12 @@ with sync_playwright() as p:
     ok("the kingdom is the first screen", vis() and pg.evaluate("document.body.classList.contains('kgOn')"))
     ok("guest: no invented balances or name", T("kgName") == "Guest" and T("kgSavoVal") == "—" and T("kgKlvVal") == "—")
     ok("all labels are in English", pg.evaluate("!/[áéíóúñ¡¿]|Inicio|Misiones|Cofres|Torneos|Ruleta|Logros/.test(document.getElementById('kg').innerText + document.getElementById('kgHome').innerText)"))
+    ok("kingdom art is inside the page (works even when only index.html is served)", pg.evaluate("""(() => {
+        const bg = getComputedStyle(document.querySelector('.kgBg')).backgroundImage, logo = getComputedStyle(document.querySelector('.kgLogoImg')).backgroundImage;
+        const cards = [...document.querySelectorAll('.kgCard')].every(c => getComputedStyle(c).backgroundImage.startsWith('url("data:image/webp'));
+        const icons = [...document.querySelectorAll('#kg .kgIc')].every(i => getComputedStyle(i).backgroundImage.startsWith('url("data:image/webp'));
+        return bg.startsWith('url("data:image/webp') && logo.startsWith('url("data:image/webp') && cards && icons; })()"""))
+    ok("no request for separate image files", not any("/assets/" in c for c in srv["calls"]))
     ok("no energy shown (not a game system yet)", pg.evaluate("!/energ/i.test(document.getElementById('kg').innerText)"))
     pg.evaluate(f"savoSyncProgress('TOKEN-A','{A}')"); pg.wait_for_timeout(900)
     pg.evaluate("document.getElementById('savoBalance').textContent='3,069,081.119 SAVO'; document.getElementById('klvBalance').textContent='13,340.158 KLV'"); pg.wait_for_timeout(200)
