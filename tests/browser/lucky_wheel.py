@@ -62,7 +62,7 @@ with sync_playwright() as p:
     pg = ctx.new_page(); pg.route("**/*", handle)
     errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.add_init_script("localStorage.clear();")
-    pg.goto("file://" + REPO + "/index.html"); pg.wait_for_timeout(1200)
+    pg.goto("file://" + REPO + "/index.html#game"); pg.wait_for_timeout(1200)
     vis = lambda i: pg.evaluate(f"!document.getElementById('{i}').classList.contains('hidden')")
     T = lambda i: pg.evaluate(f"document.getElementById('{i}').innerText")
     shot = lambda name: SHOTS and pg.screenshot(path=os.path.join(SHOTS, name))

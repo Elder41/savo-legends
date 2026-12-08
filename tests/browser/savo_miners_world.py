@@ -50,7 +50,7 @@ with sync_playwright() as p:
     pg = b.new_page(viewport={"width": 390, "height": 844}); pg.route("**/*", handle)
     errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.add_init_script("localStorage.clear();")
-    pg.goto("file://" + REPO + "/index.html"); pg.wait_for_timeout(700)
+    pg.goto("file://" + REPO + "/index.html#game"); pg.wait_for_timeout(700)
     pg.click('[data-tab="miners"]'); pg.wait_for_timeout(300)
     T = lambda i: pg.evaluate(f"document.getElementById('{i}').textContent")
     vis = lambda i: pg.evaluate(f"(()=>{{const e=document.getElementById('{i}');return !!e && !e.classList.contains('sm-hide') && !e.closest('.sm-hide') && e.getBoundingClientRect().width>0}})()")

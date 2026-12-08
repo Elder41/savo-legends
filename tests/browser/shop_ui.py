@@ -53,7 +53,7 @@ with sync_playwright() as p:
     dialogs = []; pg.on("dialog", lambda d: (dialogs.append(d.message), d.accept()))
     # An old local save from before Phase 2 (no pickaxeCount) must still load.
     pg.add_init_script("localStorage.clear(); localStorage.setItem('savoLegendsV2', JSON.stringify({inventoryVersion:2, miners:{stone:3,copper:0,iron:0,crystal:0,pickaxe:2}})); window.__kw = {address: '%s', built: [], memoFails: false};" % A)
-    pg.goto("file://" + REPO + "/index.html"); pg.wait_for_timeout(700)
+    pg.goto("file://" + REPO + "/index.html#game"); pg.wait_for_timeout(700)
     T = lambda i: pg.evaluate(f"document.getElementById('{i}').innerText")
     ok("old save loads: pickaxe level kept, count 0", pg.evaluate("state.miners.pickaxe") == 2 and pg.evaluate("state.miners.pickaxeCount") == 0)
     pg.click('[data-tab="shop"]'); pg.wait_for_timeout(400)

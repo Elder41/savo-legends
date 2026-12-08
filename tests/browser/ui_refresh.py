@@ -33,7 +33,7 @@ with sync_playwright() as p:
     pg = ctx.new_page(); pg.route("**/*", handle)
     errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.add_init_script("localStorage.clear();")
-    pg.goto("file://" + REPO + "/index.html"); pg.wait_for_timeout(800)
+    pg.goto("file://" + REPO + "/index.html#game"); pg.wait_for_timeout(800)
     body = lambda: pg.evaluate("document.body.innerText")
     ok("old prototype texts are gone", all(t not in body() for t in ["No token rewards are paid by this prototype", "Planned regular game reward", "WALLET-SAVED TEST BUILD", "Test build · Progress saved per wallet"]))
     pg.evaluate(f"savoSyncProgress('TOKEN-A','{A}')"); pg.wait_for_timeout(900)
