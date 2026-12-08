@@ -276,8 +276,8 @@ body.kgOn .kgHome{display:none}
 @media (max-width:520px){.kgHome{position:static;transform:none;margin:0 auto 8px}header{display:flex;flex-direction:column;align-items:center}}
 /* small phones */
 @media (max-height:720px){.kg{--kgTop:138px;--kgNavH:38px;--kgCardH:86px;--kgTileH:62px}.kgCard .t2{font-size:21px;line-height:22px}}
-@media (max-width:440px){.kgCoin i{width:22px;height:22px;font-size:12px}.kgCoin b{font-size:11px}.kgTop{gap:4px;padding-left:6px;padding-right:6px}.kgXp{width:44px}.kgAva{width:40px;height:40px}.kgCard .t3{font-size:9px;padding:2px 5px}}
-@media (max-width:370px){.kg{--kgLW:112px;--kgRW:134px;--kgTileW:58px}.kgNav{font-size:11.5px;gap:5px;padding:0 6px}.kgNav em{font-size:17px;width:20px}.kgCoin small{display:none}.kgPlayer{max-width:38%}}
+@media (max-width:440px){.kgCoin i{width:22px;height:22px;font-size:12px}.kgCoin b{font-size:11px}.kgTop{gap:4px;padding-left:6px;padding-right:6px}.kgXp{width:44px}.kgAva{width:40px;height:40px}.kgCard .t3{font-size:9px;padding:2px 5px}.kg{--kgTileW:68px}.kgBottom{gap:5px}.kgTile b{font-size:10px;letter-spacing:-.2px;white-space:nowrap}}
+@media (max-width:370px){.kg{--kgLW:112px;--kgRW:134px;--kgTileW:58px}.kgNav{font-size:11.5px;gap:5px;padding:0 5px}.kgNav .kgBadge{min-width:16px;height:16px;font-size:10px;padding:0 3px}.kgTile b{font-size:8.5px;letter-spacing:-.3px}.kgNav em{font-size:17px;width:20px}.kgCoin small{display:none}.kgPlayer{max-width:38%}}
 /* tablets, computers and phones on their side: the same layout as the reference picture */
 @media (min-width:760px) and (min-aspect-ratio:5/4){
   .kg{--kgTop:96px;--kgLW:210px;--kgNavH:50px;--kgRW:300px;--kgCardH:124px;--kgTileW:124px;--kgTileH:92px}
@@ -309,7 +309,7 @@ body.kgOn .kgHome{display:none}
   <div class="kgBg" aria-hidden="true"></div>
   <span class="kgSpark" style="left:44%;top:62%"></span><span class="kgSpark" style="left:58%;top:70%;animation-delay:1.8s"></span><span class="kgSpark" style="left:70%;top:55%;animation-delay:3.2s"></span><span class="kgSpark" style="left:36%;top:78%;animation-delay:4.4s"></span>
   <div class="kgTop">
-    <button type="button" class="kgPlayer" id="kgPlayer" aria-label="Your player and wallet"><span class="kgAva" id="kgAva">S</span><span class="kgWho"><b id="kgName">Invitado</b><span class="kgLv"><span id="kgLvl">Lv. 1</span><span class="kgXp"><i id="kgXpBar"></i></span></span></span></button>
+    <button type="button" class="kgPlayer" id="kgPlayer" aria-label="Your player and wallet"><span class="kgAva" id="kgAva">S</span><span class="kgWho"><b id="kgName">Guest</b><span class="kgLv"><span id="kgLvl">Lv. 1</span><span class="kgXp"><i id="kgXpBar"></i></span></span></span></button>
     <span class="kgSp"></span>
     <button type="button" class="kgCoin kgFrame" id="kgSavo" aria-label="SAVO balance"><i class="s">S</i><span><small>SAVO</small><b id="kgSavoVal">—</b></span></button>
     <button type="button" class="kgCoin kgFrame" id="kgKlv" aria-label="KLV balance"><i class="k">K</i><span><small>KLV</small><b id="kgKlvVal">—</b></span></button>
@@ -318,38 +318,38 @@ body.kgOn .kgHome{display:none}
   </div>
   <div class="kgLogo" aria-hidden="true"><div class="plq"><b>SAVO</b><span>LEGENDS</span></div><i class="gem t"></i><i class="gem b"></i></div>
   <nav class="kgLeft" aria-label="Main menu">
-    <button type="button" class="kgNav on" data-kg="home" aria-current="page"><em>🏠</em>Inicio</button>
-    <button type="button" class="kgNav" data-kg="missions"><em>📜</em>Misiones<span class="kgBadge" id="kgMisBadge" hidden>0</span></button>
-    <button type="button" class="kgNav" data-kg="mining"><em>⛏️</em>Minería</button>
-    <button type="button" class="kgNav" data-kg="battles"><em>⚔️</em>Batallas</button>
-    <button type="button" class="kgNav" data-kg="inventory"><em>🎒</em>Inventario</button>
-    <button type="button" class="kgNav" data-kg="market"><em>🏪</em>Mercado</button>
-    <button type="button" class="kgNav" data-kg="events"><em>📅</em>Eventos</button>
+    <button type="button" class="kgNav on" data-kg="home" aria-current="page"><em>🏠</em>Home</button>
+    <button type="button" class="kgNav" data-kg="missions"><em>📜</em>Missions<span class="kgBadge" id="kgMisBadge" hidden>0</span></button>
+    <button type="button" class="kgNav" data-kg="mining"><em>⛏️</em>Mining</button>
+    <button type="button" class="kgNav" data-kg="battles"><em>⚔️</em>Battles</button>
+    <button type="button" class="kgNav" data-kg="inventory"><em>🎒</em>Inventory</button>
+    <button type="button" class="kgNav" data-kg="market"><em>🏪</em>Market</button>
+    <button type="button" class="kgNav" data-kg="events"><em>📅</em>Events</button>
     <button type="button" class="kgNav" data-kg="ranking"><em>📊</em>Ranking</button>
   </nav>
   <div class="kgRight">
-    <button type="button" class="kgCard c1" data-kg="chests"><span class="t1">Cofres</span><span class="t2">SAVO</span><span class="t3" id="kgChestsTxt">¡Abre cofres y gana premios!</span>
+    <button type="button" class="kgCard c1" data-kg="chests"><span class="t1">Chests</span><span class="t2">SAVO</span><span class="t3" id="kgChestsTxt">Open chests, win prizes!</span>
       <svg viewBox="0 0 120 100" aria-hidden="true"><defs><linearGradient id="kgW" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8692e"/><stop offset="1" stop-color="#5a3315"/></linearGradient><linearGradient id="kgG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1c2"/><stop offset=".5" stop-color="#f3c96b"/><stop offset="1" stop-color="#b8801c"/></linearGradient><linearGradient id="kgP" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3e3ff"/><stop offset=".5" stop-color="#b07cff"/><stop offset="1" stop-color="#5b2fb0"/></linearGradient></defs>
         <polygon points="34,44 42,14 50,6 56,20 52,44" fill="url(#kgP)"/><polygon points="54,44 62,4 72,-4 78,14 72,44" fill="url(#kgP)"/><polygon points="74,44 80,20 88,14 92,26 88,44" fill="url(#kgP)"/>
         <path d="M14 46 Q14 30 60 28 Q106 30 106 46Z" fill="url(#kgW)" stroke="url(#kgG)" stroke-width="4"/><rect x="14" y="46" width="92" height="44" rx="5" fill="url(#kgW)" stroke="url(#kgG)" stroke-width="4"/><rect x="14" y="54" width="92" height="7" fill="url(#kgG)"/><rect x="51" y="50" width="18" height="24" rx="4" fill="url(#kgG)" stroke="#8a5a1a" stroke-width="2"/><circle cx="60" cy="61" r="4" fill="#5b2fb0"/></svg></button>
-    <button type="button" class="kgCard c2" data-kg="tournaments"><span class="t1">Torneos</span><span class="t2">KLV</span><span class="t3">Compite y gana KLV</span>
+    <button type="button" class="kgCard c2" data-kg="tournaments"><span class="t1">Tournaments</span><span class="t2">KLV</span><span class="t3">Compete and win KLV</span>
       <svg viewBox="0 0 120 110" aria-hidden="true"><path d="M30 14 H90 V40 Q90 72 60 76 Q30 72 30 40Z" fill="url(#kgG)" stroke="#8a5a1a" stroke-width="3"/><path d="M30 22 Q10 22 12 40 Q14 56 34 58" fill="none" stroke="url(#kgG)" stroke-width="7"/><path d="M90 22 Q110 22 108 40 Q106 56 86 58" fill="none" stroke="url(#kgG)" stroke-width="7"/><rect x="52" y="74" width="16" height="14" fill="url(#kgG)"/><rect x="38" y="88" width="44" height="14" rx="3" fill="url(#kgG)" stroke="#8a5a1a" stroke-width="2"/><path d="M42 22 Q44 52 60 60" stroke="#fffbe6" stroke-width="4" fill="none" opacity=".7"/><text x="60" y="52" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="900" font-size="24" fill="#8a5a1a">K</text></svg></button>
-    <button type="button" class="kgCard c3" data-kg="wheel"><span class="t1">Ruleta</span><span class="t2">SAVO</span><span class="t3" id="kgWheelTxt">¡Giros diarios y premios!</span>
+    <button type="button" class="kgCard c3" data-kg="wheel"><span class="t1">Lucky Wheel</span><span class="t2">SAVO</span><span class="t3" id="kgWheelTxt">Daily spins and prizes!</span>
       <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="58" fill="url(#kgG)"/><circle cx="60" cy="60" r="51" fill="#2a1747"/>
         <path d="M60 60 L60 9 A51 51 0 0 1 96 24Z" fill="#9b5cf6"/><path d="M60 60 L96 24 A51 51 0 0 1 111 60Z" fill="#ff6bd5"/><path d="M60 60 L111 60 A51 51 0 0 1 96 96Z" fill="#9b5cf6"/><path d="M60 60 L96 96 A51 51 0 0 1 60 111Z" fill="#ff6bd5"/><path d="M60 60 L60 111 A51 51 0 0 1 24 96Z" fill="#9b5cf6"/><path d="M60 60 L24 96 A51 51 0 0 1 9 60Z" fill="#ff6bd5"/><path d="M60 60 L9 60 A51 51 0 0 1 24 24Z" fill="#9b5cf6"/><path d="M60 60 L24 24 A51 51 0 0 1 60 9Z" fill="#ff6bd5"/>
         <circle cx="60" cy="60" r="12" fill="url(#kgG)"/><circle cx="60" cy="60" r="6" fill="#3f7dff"/></svg></button>
   </div>
   <nav class="kgBottom" aria-label="More">
-    <button type="button" class="kgTile" data-kg="craft"><em>⚒️</em><b>Crafteo</b><small>(Fabricar)</small></button>
-    <button type="button" class="kgTile" data-kg="upgrades"><em>⏫</em><b>Mejoras</b></button>
-    <button type="button" class="kgTile" data-kg="trade"><em>🤝</em><b>Comercio</b><small>(Entre jugadores)</small></button>
-    <button type="button" class="kgTile" data-kg="clan"><em>🚩</em><b>Clan</b><small>(Gremios)</small></button>
-    <button type="button" class="kgTile" data-kg="achievements"><em>🏆</em><b>Logros</b></button>
+    <button type="button" class="kgTile" data-kg="craft"><em>⚒️</em><b>Crafting</b><small>(Forge)</small></button>
+    <button type="button" class="kgTile" data-kg="upgrades"><em>⏫</em><b>Upgrades</b></button>
+    <button type="button" class="kgTile" data-kg="trade"><em>🤝</em><b>Trade</b><small>(Players)</small></button>
+    <button type="button" class="kgTile" data-kg="clan"><em>🚩</em><b>Clan</b><small>(Guilds)</small></button>
+    <button type="button" class="kgTile" data-kg="achievements"><em>🏆</em><b>Achievements</b></button>
   </nav>
   <button type="button" class="kgChat kgFrame" data-kg="chat" aria-label="Campfire Chat">💬</button>
   <div class="kgToast kgFrame" id="kgToast" role="status" aria-live="polite"></div>
 </div>
-<header style="position:relative"><button type="button" class="kgHome" id="kgHome" aria-label="Back to the kingdom">🏰 Inicio</button><h1>SAVO LEGENDS</h1><p>One kingdom · Two adventures · Shared player world</p></header>
+<header style="position:relative"><button type="button" class="kgHome" id="kgHome" aria-label="Back to the kingdom">🏰 Home</button><h1>SAVO LEGENDS</h1><p>One kingdom · Two adventures · Shared player world</p></header>
 <div class="wrap">
   <div class="stats">
     <div class="metric">⚔️ LEVEL<strong id="level">1</strong></div>
@@ -373,7 +373,7 @@ body.kgOn .kgHome{display:none}
   </section>
 
   <nav class="tabs" aria-label="Game sections">
-    <button type="button" class="kgTabHome" id="kgTabHome">🏰 Inicio</button><button class="active" data-tab="city">🏰 City</button><button data-tab="miners">⛏️ SAVO Miners</button><button data-tab="heroes">Heroes</button><button data-tab="campfire">🔥 Campfire Chat</button><button data-tab="battle">Battle</button><button data-tab="chests">Chests</button><button data-tab="rewards">Rewards</button><button data-tab="inventory">Inventory</button><button data-tab="nfts">NFT Collection</button><button data-tab="market">Marketplace</button><button data-tab="shop">🛒 Shop</button>
+    <button type="button" class="kgTabHome" id="kgTabHome">🏰 Home</button><button class="active" data-tab="city">🏰 City</button><button data-tab="miners">⛏️ SAVO Miners</button><button data-tab="heroes">Heroes</button><button data-tab="campfire">🔥 Campfire Chat</button><button data-tab="battle">Battle</button><button data-tab="chests">Chests</button><button data-tab="rewards">Rewards</button><button data-tab="inventory">Inventory</button><button data-tab="nfts">NFT Collection</button><button data-tab="market">Marketplace</button><button data-tab="shop">🛒 Shop</button>
   </nav>
 
   <section id="city" class="panel">
@@ -3225,19 +3225,19 @@ signInBtn.addEventListener("click", async () => {
     battles: () => { leave(); const b = $("toBattle"); if (b) b.click(); setTimeout(() => { const s = $("battle"); if (s) s.scrollIntoView({ block: "start" }); }, 60); },
     inventory: () => openTab("inventory"),
     market: () => openTab("market"),
-    events: () => toast("Los eventos llegarán pronto. Mientras tanto, mira los torneos."),
+    events: () => toast("Events are coming soon. Check the tournaments meanwhile."),
     ranking: () => { if (window.savoRankings) window.savoRankings.open(); else openTab("miners"); },
     chests: () => openTab("chests"),
     tournaments: () => openTab("rewards", "tournamentList"),
     wheel: () => {
       const entry = $("lwEntry"), btn = $("lwOpen");
       if (entry && !entry.classList.contains("hidden") && btn) btn.click();
-      else toast("La Ruleta SAVO se abrirá pronto para todos los jugadores.");
+      else toast("The SAVO Lucky Wheel opens for all players soon.");
     },
     craft: () => openTab("miners", "forgeButton"),
     upgrades: () => openTab("heroes", "upgradeHero"),
     trade: () => openTab("market"),
-    clan: () => toast("Los clanes llegarán pronto."),
+    clan: () => toast("Clans are coming soon."),
     achievements: () => openTab("miners", "miningJournal"),
     chat: () => openTab("campfire")
   };
@@ -3268,7 +3268,7 @@ signInBtn.addEventListener("click", async () => {
     let name = "";
     try { name = (localStorage.getItem("savoLegendsChatName") || "").trim().slice(0, 24); } catch (e) {}
     if (!name && wallet) name = wallet.slice(0, 6) + "…" + wallet.slice(-4);
-    $("kgName").textContent = name || "Invitado";
+    $("kgName").textContent = name || "Guest";
     $("kgAva").textContent = (name || "S").replace(/^klv1/, "").charAt(0).toUpperCase() || "S";
     const lv = Math.max(1, Number(st.level) || 1), xp = Math.max(0, Math.min(99, Number(st.xp) || 0));
     $("kgLvl").textContent = "Lv. " + lv;
@@ -3277,9 +3277,9 @@ signInBtn.addEventListener("click", async () => {
     $("kgKlvVal").textContent = compact($("klvBalance") && $("klvBalance").textContent);
     const c = st.chests || {};
     const chests = ["common", "rare", "epic", "legendary"].reduce((a, k) => a + Math.max(0, Number(c[k]) || 0), 0);
-    $("kgChestsTxt").textContent = chests > 0 ? "Tienes " + chests + (chests === 1 ? " cofre" : " cofres") : "¡Abre cofres y gana premios!";
+    $("kgChestsTxt").textContent = chests > 0 ? "You have " + chests + (chests === 1 ? " chest" : " chests") : "Open chests, win prizes!";
     const entry = $("lwEntry");
-    $("kgWheelTxt").textContent = entry && !entry.classList.contains("hidden") ? "¡Tu giro te espera!" : "¡Giros diarios y premios!";
+    $("kgWheelTxt").textContent = entry && !entry.classList.contains("hidden") ? "Your spin is ready!" : "Daily spins and prizes!";
   }
   async function refreshMissions() {
     const srv = window.savoServer;

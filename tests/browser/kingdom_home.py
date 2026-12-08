@@ -51,13 +51,14 @@ with sync_playwright() as p:
     T = lambda i: pg.evaluate(f"document.getElementById('{i}').textContent")
     visible_section = lambda: pg.evaluate("[...document.querySelectorAll('section[id]')].filter(s => !s.classList.contains('hidden')).map(s => s.id)")
     ok("the kingdom is the first screen", vis() and pg.evaluate("document.body.classList.contains('kgOn')"))
-    ok("guest: no invented balances or name", T("kgName") == "Invitado" and T("kgSavoVal") == "—" and T("kgKlvVal") == "—")
+    ok("guest: no invented balances or name", T("kgName") == "Guest" and T("kgSavoVal") == "—" and T("kgKlvVal") == "—")
+    ok("all labels are in English", pg.evaluate("!/[áéíóúñ¡¿]|Inicio|Misiones|Cofres|Torneos|Ruleta|Logros/.test(document.getElementById('kg').innerText + document.getElementById('kgHome').innerText)"))
     ok("no energy shown (not a game system yet)", pg.evaluate("!/energ/i.test(document.getElementById('kg').innerText)"))
     pg.evaluate(f"savoSyncProgress('TOKEN-A','{A}')"); pg.wait_for_timeout(900)
     pg.evaluate("document.getElementById('savoBalance').textContent='3,069,081.119 SAVO'; document.getElementById('klvBalance').textContent='13,340.158 KLV'"); pg.wait_for_timeout(200)
     ok("signed in: wallet name, real level and XP", T("kgName") == "klv1x6…du7s" and T("kgLvl") == "Lv. 3" and pg.evaluate("document.getElementById('kgXpBar').style.width") == "40%")
     ok("balances come from the wallet lookup", T("kgSavoVal") == "3.06M" and T("kgKlvVal") == "13.34K", T("kgSavoVal") + " " + T("kgKlvVal"))
-    ok("chests card shows the real chest count", T("kgChestsTxt") == "Tienes 2 cofres")
+    ok("chests card shows the real chest count", T("kgChestsTxt") == "You have 2 chests")
     ok("missions badge counts missions ready to claim", T("kgMisBadge") == "1" and not pg.evaluate("document.getElementById('kgMisBadge').hidden"))
     SHOTS and pg.screenshot(path=os.path.join(SHOTS, "kingdom_390.png"))
     cases = [("missions", "rewards"), ("mining", "miners"), ("battles", "battle"), ("inventory", "inventory"), ("market", "market"),
@@ -68,7 +69,7 @@ with sync_playwright() as p:
         opened = (not vis()) and sec in visible_section()
         pg.go_back(); pg.wait_for_timeout(250)
         ok(f"{key} opens '{sec}' and Back returns to the kingdom", opened and vis(), visible_section())
-    for key, word in [("events", "eventos"), ("clan", "clanes"), ("wheel", "ruleta")]:
+    for key, word in [("events", "events"), ("clan", "clans"), ("wheel", "wheel")]:
         pg.click(f'#kg [data-kg="{key}"]'); pg.wait_for_timeout(200)
         ok(f"{key}: stays home with an honest 'coming soon' message", vis() and word in T("kgToast").lower(), T("kgToast"))
     pg.click('#kg [data-kg="ranking"]'); pg.wait_for_timeout(300)
