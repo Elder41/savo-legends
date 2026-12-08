@@ -33,7 +33,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page(viewport={"width": 390, "height": 844}); pg.route("**/*", handle)
     errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.add_init_script("localStorage.clear();")
-    pg.goto("file://" + REPO + "/index.html"); pg.wait_for_timeout(800)
+    pg.goto("file://" + REPO + "/index.html#game"); pg.wait_for_timeout(800)
     T = lambda i: pg.evaluate(f"document.getElementById('{i}').innerText")
     pg.evaluate(f"savoSyncProgress('TOKEN-A','{A}')"); pg.wait_for_timeout(900)
     pg.click('[data-tab="inventory"]'); pg.wait_for_timeout(300)

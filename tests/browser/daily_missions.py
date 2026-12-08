@@ -45,7 +45,7 @@ with sync_playwright() as p:
     pg = ctx.new_page(); pg.route("**/*", handle)
     errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.add_init_script("localStorage.clear();")
-    pg.goto("file://" + REPO + "/index.html"); pg.wait_for_timeout(800)
+    pg.goto("file://" + REPO + "/index.html#game"); pg.wait_for_timeout(800)
     hidden = lambda: pg.evaluate("document.getElementById('dmPanel').classList.contains('hidden')")
     T = lambda i: pg.evaluate(f"document.getElementById('{i}').innerText")
     pg.evaluate(f"savoSyncProgress('TOKEN-A','{A}')"); pg.wait_for_timeout(800)

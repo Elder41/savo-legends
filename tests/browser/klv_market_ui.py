@@ -57,7 +57,7 @@ with sync_playwright() as p:
     dialogs = []
     pg.on("dialog", lambda d: (dialogs.append(d.message), d.accept()))
     pg.add_init_script("localStorage.clear(); window.__kw = {address: '%s', built: [], reject: false};" % A)
-    pg.goto("file://" + REPO + "/index.html"); pg.wait_for_timeout(600)
+    pg.goto("file://" + REPO + "/index.html#game"); pg.wait_for_timeout(600)
     T = lambda i: pg.evaluate(f"document.getElementById('{i}').innerText")
     pg.click('[data-tab="market"]'); pg.wait_for_timeout(400)
     ok("KLV board shows offer and price", "4 Iron for 20 KLV" in T("klvBoard") and "Seller ✓ klv1ge…sw5p" in T("klvBoard"))
