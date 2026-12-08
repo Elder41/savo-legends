@@ -38,7 +38,10 @@ OVERLAP = """() => {
       if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) bad.push(boxes[i].id + ' x ' + boxes[j].id); }
   }
   for (const b of document.querySelectorAll('#kg button')) { const r = b.getBoundingClientRect(); if (r.width && (r.width < 40 || r.height < 34)) small.push(b.dataset.kg || b.id); }
-  return { bad, out, small };
+  const clipped = [...document.querySelectorAll('.kgTile b, .kgTile small, .kgNav, .kgCard .t1')].filter(e => {
+    const box = (e.closest('.kgTile') || e.closest('.kgCard') || e).getBoundingClientRect(), r = e.getBoundingClientRect();
+    return e.scrollWidth > e.clientWidth + 1 || r.left < box.left - 1 || r.right > box.right + 1; }).map(e => e.textContent.trim());
+  return { bad, out, small, clipped };
 }"""
 with sync_playwright() as p:
     b = p.chromium.launch()
@@ -88,11 +91,18 @@ with sync_playwright() as p:
     pg2 = ctx.new_page(); pg2.route("**/*", handle); pg2.goto("file://" + REPO + "/index.html#game"); pg2.wait_for_timeout(600)
     ok("a #game link opens the classic screens directly", pg2.evaluate("document.getElementById('kg').classList.contains('hidden')"))
     pg2.close()
-    for (w, h) in [(360, 640), (375, 667), (390, 844), (430, 932), (844, 390), (1280, 720), (1440, 900), (1920, 1080)]:
+    for (w, h) in [(320, 568), (360, 640), (375, 667), (390, 844), (430, 932), (844, 390), (1280, 720), (1440, 900), (1920, 1080)]:
         pg.set_viewport_size({"width": w, "height": h}); pg.wait_for_timeout(250)
         r = pg.evaluate(OVERLAP)
-        ok(f"{w}x{h}: nothing overlaps or leaves the screen, buttons big enough", not r["bad"] and not r["out"] and not r["small"], r)
+        ok(f"{w}x{h}: nothing overlaps or leaves the screen, buttons big enough", not r["bad"] and not r["out"] and not r["small"] and not r["clipped"], r)
         SHOTS and pg.screenshot(path=os.path.join(SHOTS, f"kingdom_{w}x{h}.png"))
+    # A phone with a wider, bigger font (in-app browsers, accessibility text size)
+    pg.set_viewport_size({"width": 375, "height": 812}); pg.wait_for_timeout(150)
+    pg.add_style_tag(content=".kgTile b,.kgTile small{font-family:'DejaVu Sans',Verdana,sans-serif!important;letter-spacing:.4px!important}")
+    pg.evaluate("window.savoKingdom.fitLabels()"); pg.wait_for_timeout(100)
+    r = pg.evaluate(OVERLAP)
+    ok("wide phone font: all five bottom labels still fit (Achievements included)", not r["clipped"] and not r["out"], r)
+    SHOTS and pg.screenshot(path=os.path.join(SHOTS, "kingdom_widefont.png"))
     ok("no page errors", not errs, errs)
     b.close()
 print(f"{sum(res)}/{len(res)} passed"); sys.exit(0 if all(res) else 1)
