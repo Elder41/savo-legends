@@ -204,8 +204,8 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
 @media (prefers-reduced-motion:reduce){.lwEntry svg,.lwSpin.go,.lwModal>div{animation:none}}
 /* ===== SAVO LEGENDS kingdom home screen (visual layer over the existing game) ===== */
 body.kgOn{overflow:hidden}
-.kg{position:fixed;inset:0;z-index:950;overflow:hidden;background:#12081f;color:#fff8ef;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent;user-select:none;
-  --kgTop:150px;--kgLW:118px;--kgNavH:44px;--kgRW:152px;--kgCardH:98px;--kgTileW:64px;--kgTileH:70px;--kgGold:linear-gradient(160deg,#fff1c2,#f3c96b 28%,#b8801c 58%,#f3c96b 82%,#8a5a1a)}
+.kg{position:fixed;inset:0;z-index:950;overflow:hidden;background:#12081f;color:#fff8ef;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-text-size-adjust:100%;text-size-adjust:100%;
+  --kgTop:150px;--kgLW:124px;--kgNavH:44px;--kgRW:152px;--kgCardH:98px;--kgTileW:64px;--kgTileH:70px;--kgGold:linear-gradient(160deg,#fff1c2,#f3c96b 28%,#b8801c 58%,#f3c96b 82%,#8a5a1a)}
 .kg.hidden{display:none}
 .kgBg{position:absolute;inset:0;background:#1a0d30 url(assets/kingdom-bg.jpg) 60% 50%/cover no-repeat}
 .kgBg::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 52% 58%,transparent 42%,rgba(10,4,24,.6) 100%),linear-gradient(180deg,rgba(10,4,24,.6),transparent 22%,transparent 66%,rgba(10,4,24,.78))}
@@ -263,6 +263,7 @@ body.kgOn{overflow:hidden}
 .kgTile{position:relative;width:var(--kgTileW);height:var(--kgTileH);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0;border:0;background:var(--kgGold);clip-path:polygon(14% 0,86% 0,100% 14%,100% 86%,86% 100%,14% 100%,0 86%,0 14%)}
 .kgTile::before{content:"";position:absolute;inset:2px;background:radial-gradient(circle at 50% 20%,rgba(155,92,246,.55),transparent 60%),linear-gradient(180deg,#2e1660,#0e0720);clip-path:polygon(14% 0,86% 0,100% 14%,100% 86%,86% 100%,14% 100%,0 86%,0 14%)}
 .kgTile em,.kgTile b,.kgTile small{position:relative}
+.kgTile b,.kgTile small{display:block;max-width:calc(100% - 6px);white-space:nowrap;text-align:center}
 .kgTile em{font-style:normal;font-size:24px;line-height:28px;filter:drop-shadow(0 3px 3px rgba(0,0,0,.7))}
 .kgTile b{font-size:11px;font-weight:900;text-shadow:0 2px 0 rgba(0,0,0,.6)}
 .kgTile small{font-size:8px;color:#d9c8f0;line-height:9px}
@@ -276,8 +277,8 @@ body.kgOn .kgHome{display:none}
 @media (max-width:520px){.kgHome{position:static;transform:none;margin:0 auto 8px}header{display:flex;flex-direction:column;align-items:center}}
 /* small phones */
 @media (max-height:720px){.kg{--kgTop:138px;--kgNavH:38px;--kgCardH:86px;--kgTileH:62px}.kgCard .t2{font-size:21px;line-height:22px}}
-@media (max-width:440px){.kgCoin i{width:22px;height:22px;font-size:12px}.kgCoin b{font-size:11px}.kgTop{gap:4px;padding-left:6px;padding-right:6px}.kgXp{width:44px}.kgAva{width:40px;height:40px}.kgCard .t3{font-size:9px;padding:2px 5px}.kg{--kgTileW:68px}.kgBottom{gap:5px}.kgTile b{font-size:10px;letter-spacing:-.2px;white-space:nowrap}}
-@media (max-width:370px){.kg{--kgLW:112px;--kgRW:134px;--kgTileW:58px}.kgNav{font-size:11.5px;gap:5px;padding:0 5px}.kgNav .kgBadge{min-width:16px;height:16px;font-size:10px;padding:0 3px}.kgTile b{font-size:8.5px;letter-spacing:-.3px}.kgNav em{font-size:17px;width:20px}.kgCoin small{display:none}.kgPlayer{max-width:38%}}
+@media (max-width:440px){.kgCoin i{width:22px;height:22px;font-size:12px}.kgCoin b{font-size:11px}.kgTop{gap:4px;padding-left:6px;padding-right:6px}.kgXp{width:44px}.kgAva{width:40px;height:40px}.kgCard .t3{font-size:9px;padding:2px 5px}.kg{--kgTileW:min(72px,calc((100vw - 36px) / 5))}.kgBottom{gap:5px}.kgTile b{font-size:10px;letter-spacing:-.2px}}
+@media (max-width:370px){.kg{--kgLW:118px;--kgRW:132px}.kgNav{font-size:11.5px;gap:5px;padding:0 5px}.kgNav .kgBadge{min-width:16px;height:16px;font-size:10px;padding:0 3px}.kgNav em{font-size:17px;width:20px}.kgCoin small{display:none}.kgPlayer{max-width:38%}}
 /* tablets, computers and phones on their side: the same layout as the reference picture */
 @media (min-width:760px) and (min-aspect-ratio:5/4){
   .kg{--kgTop:96px;--kgLW:210px;--kgNavH:50px;--kgRW:300px;--kgCardH:124px;--kgTileW:124px;--kgTileH:92px}
@@ -3306,7 +3307,27 @@ signInBtn.addEventListener("click", async () => {
   }
   // The kingdom is the first screen. A link ending in #game opens the classic screens directly.
   if (location.hash === "#game") hideHome(); else showHome();
-  window.savoKingdom = { show: showHome, hide: hideHome, refresh };
+  // Every bottom label must fit inside its tile, whatever font size the phone uses.
+  function fitLabels() {
+    if (K.classList.contains("hidden")) return;
+    for (const el of K.querySelectorAll(".kgTile b, .kgTile small")) {
+      el.style.fontSize = "";
+      let size = parseFloat(getComputedStyle(el).fontSize) || 10;
+      const room = el.parentElement.clientWidth - 8;
+      while (el.scrollWidth > room && size > 6.5) { size -= 0.5; el.style.fontSize = size + "px"; }
+    }
+    for (const el of K.querySelectorAll(".kgNav")) {
+      el.style.fontSize = "";
+      let size = parseFloat(getComputedStyle(el).fontSize) || 13;
+      while (el.scrollWidth > el.clientWidth && size > 9) { size -= 0.5; el.style.fontSize = size + "px"; }
+    }
+  }
+  window.addEventListener("resize", fitLabels);
+  const showFit = showHome;
+  showHome = function () { showFit(); requestAnimationFrame(fitLabels); };
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitLabels);
+  setTimeout(fitLabels, 0);
+  window.savoKingdom = { show: () => showHome(), hide: hideHome, refresh, fitLabels };
 })();
 </script>
 </body></html>
