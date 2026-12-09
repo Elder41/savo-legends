@@ -48,16 +48,23 @@ NEW_MATERIALS_ENABLED = "true"
 #   2. deploy the separate signer Worker (signer/) and set its secrets;
 #   3. uncomment the [[services]] binding and the cron below, and set SIGNER_SHARED_SECRET here as a secret;
 #   4. set WHEEL_REWARDS_WALLET (public address), then WHEEL_TEST_WALLETS for a test, then WHEEL_PAYOUTS_ENABLED.
+# Anti multi-wallet: SAVO, KLV and NFT prizes need WHEEL_MIN_MINE_ACTIONS (default 50) active mining
+# actions AND active mining on WHEEL_MIN_MINE_DAYS (default 3) different UTC days.
 # WHEEL_SAVO_DAILY_POOL_UNITS defaults to 1,000 SAVO (1000000 units, SAVO has 3 decimals).
 # KLV prizes stay off until WHEEL_KLV_PRIZE_UNITS and WHEEL_KLV_DAILY_POOL_UNITS are set; NFT prizes
 # until WHEEL_NFT_COLLECTIONS and WHEEL_NFT_DAILY_LIMIT are set.
 #
-# [[services]]
-# binding = "REWARD_SIGNER"
-# service = "savo-rewards-signer"
-#
-# [triggers]
-# crons = ["* * * * *"]
+# Connection to the reward signer (deployed by the owner on 2026-12-09 as savo-rewards-signer, with its
+# secrets set). SIGNER_SHARED_SECRET is a secret of this Worker too. Payouts still stay OFF until
+# WHEEL_PAYOUTS_ENABLED = "true" is set below.
+[[services]]
+binding = "REWARD_SIGNER"
+service = "savo-rewards-signer"
+
+# Every minute: pays queued wheel prizes and re-checks NFT stock. Does nothing while payouts are off.
+[triggers]
+crons = ["* * * * *"]
+
 # SAVO MINERS mining cycles (Stage 1). OFF: MINING_CYCLES_ENABLED is not set. Turning it on needs the
 # owner's written authorization: apply worker/migrations/0005_mining_cycles.sql, then test with
 # MINING_CYCLES_TEST_WALLETS, then MINING_CYCLES_ENABLED = "true". Defaults: MINING_CYCLE_SECONDS = 1800

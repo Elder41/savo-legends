@@ -53,7 +53,8 @@ owner authorizes each step below in writing.
 
 When the KLV or NFT slice is hidden, the published odds are recomputed from the visible slices
 (exactly what the server draws). SAVO, KLV and NFT prizes unlock after 50 mining actions
-(`WHEEL_MIN_MINE_ACTIONS`), against farming with many new wallets. Average SAVO per spin: 6.3 (6.7 while the KLV and NFT slices are hidden).
+(`WHEEL_MIN_MINE_ACTIONS`) on at least 3 different UTC days (`WHEEL_MIN_MINE_DAYS`), against farming
+with many new wallets. Average SAVO per spin: 6.3 (6.7 while the KLV and NFT slices are hidden).
 
 ## NFTs
 

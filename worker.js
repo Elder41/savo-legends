@@ -619,6 +619,9 @@ function sanitizeProgress(raw) {
   const stats = raw.miningStats || {};
   out.miningStats.actions = progressInt(stats.actions, big);
   out.miningStats.total = progressInt(stats.total, big);
+  // Distinct UTC days with at least one active mining action (server-only). Wallets that mined before
+  // this counter existed start at 1.
+  out.miningStats.days = stats.days === undefined ? (out.miningStats.actions > 0 ? 1 : 0) : progressInt(stats.days, big);
   out.battleStartedAt = progressInt(raw.battleStartedAt, 10000000000000);
   // Today's active mining (Stage 2): server-only counters, reset every UTC day.
   const daily = raw.daily || {};
@@ -689,6 +692,7 @@ function enforceServerAuthority(next, prev) {
   }
   next.miningStats.actions = prev.miningStats.actions;
   next.miningStats.total = prev.miningStats.total;
+  next.miningStats.days = prev.miningStats.days;
   next.battleStartedAt = prev.battleStartedAt;
   next.daily = { ...prev.daily };
   return next;
@@ -719,6 +723,7 @@ function capInitialProgress(next) {
   for (const name of PROGRESS_HEROES) next.heroLevels[name] = Math.min(next.heroLevels[name], c.hero);
   next.miningStats.actions = 0;
   next.miningStats.total = 0;
+  next.miningStats.days = 0;
   next.battleStartedAt = 0;
   next.marketOffers = [];
   next.daily = { day: "", mineActions: 0, mineXp: 0 };
@@ -817,7 +822,10 @@ async function handlePlayerMine(request, env) {
     // Stage 2: daily active-mining counter, optional daily limit, and mining XP.
     const s2 = stage2Config(env);
     const today = utcDay(Date.now());
-    if (progress.daily.day !== today) progress.daily = { day: today, mineActions: 0, mineXp: 0 };
+    if (progress.daily.day !== today) {
+      progress.daily = { day: today, mineActions: 0, mineXp: 0 };
+      progress.miningStats.days += 1; // first active mining action of this UTC day
+    }
     if (s2.dailyLimit > 0 && progress.daily.mineActions >= s2.dailyLimit) {
       return json(request, { ok: false, limitReached: true, error: "Daily mining limit reached. Come back tomorrow, or let your miners work in a mining cycle." }, 429);
     }
@@ -2090,8 +2098,15 @@ function wheelConfig(env) {
     klvPrize, klvPool, klvEnabled: klvPrize > 0 && klvPool >= klvPrize,
     nftCollections, nftDaily, nftEnabled: nftDaily > 0 && nftCollections.length > 0,
     minMineActions: envInt(env, "WHEEL_MIN_MINE_ACTIONS", 50, 1000000),
+    // Anti multi-wallet: on-chain prizes also need active mining on this many different UTC days.
+    minMineDays: envInt(env, "WHEEL_MIN_MINE_DAYS", 3, 365),
     api: (env.KLEVER_API || "https://api.mainnet.klever.org").replace(/\/+$/, "")
   };
+}
+// SAVO, KLV and NFT prizes need real play: enough active mining actions AND active mining on enough
+// different UTC days, so a bot cannot create a fresh wallet, mine for two minutes and drain the pool.
+function onchainUnlocked(progress, cfg) {
+  return !!progress && progress.miningStats.actions >= cfg.minMineActions && progress.miningStats.days >= cfg.minMineDays;
 }
 function nftCollectionOf(assetId) {
   const m = typeof assetId === "string" && assetId.match(/^([A-Z0-9]{3,10}-[A-Z0-9]{4})\/(\d{1,12})$/);
@@ -2192,7 +2207,7 @@ async function handleWheelStatus(request, env) {
       nft: cfg.nftEnabled ? { dailyLimit: cfg.nftDaily, wonToday: avail.used.nft, available: avail.nftItems.map(i => ({ name: i.name, category: i.category })) } : null
     },
     payouts: { automatic: cfg.payoutsEnabled, paused: !cfg.payoutsEnabled || (!!breaker && Number(breaker.expires_at) > now) },
-    rules: { cooldownHours: 24, minMineActions: cfg.minMineActions, onePerDay: true }
+    rules: { cooldownHours: 24, minMineActions: cfg.minMineActions, minMineDays: cfg.minMineDays, onePerDay: true }
   };
   if (wallet) {
     const mine = await readProgressRow(env.DB, wallet);
@@ -2202,9 +2217,10 @@ async function handleWheelStatus(request, env) {
     const last = spins[0];
     const nextSpinAt = last ? Math.max(last.created_at + WHEEL_COOLDOWN_SECONDS, last.day === day ? Math.floor(Date.parse(day + "T00:00:00Z") / 1000) + 86400 : 0) : 0;
     const actions = mine ? mine.progress.miningStats.actions : 0;
+    const mineDays = mine ? mine.progress.miningStats.days : 0;
     out.me = {
       canSpin: !!mine && nextSpinAt <= now, nextSpinAt, synced: !!mine,
-      mineActions: actions, onchainPrizesUnlocked: actions >= cfg.minMineActions,
+      mineActions: actions, mineDays, onchainPrizesUnlocked: onchainUnlocked(mine && mine.progress, cfg),
       history: spins.map(s => publicSpin(s, byId.get(s.id)))
     };
   }
@@ -2242,13 +2258,13 @@ async function handleWheelSpin(request, env, ctx) {
     const mine = await readProgressRow(db, wallet);
     if (!mine) return json(request, { ok: false, error: "Sync your progress first." }, 409);
     const avail = attempt === 0 ? avail0 : await wheelAvailability(db, cfg, day);
-    const unlocked = mine.progress.miningStats.actions >= cfg.minMineActions;
+    const unlocked = onchainUnlocked(mine.progress, cfg);
 
     // ---- decide what this slice pays right now ----
     let kind = "game", assetId = null, units = 0, give = slice.give || null, note = null, nftItem = null, label = slice.label;
     if (slice.kind !== "game") {
       let ok = unlocked;
-      if (!unlocked) note = "SAVO, KLV and NFT prizes unlock after " + cfg.minMineActions + " mining actions.";
+      if (!unlocked) note = "SAVO, KLV and NFT prizes unlock after " + cfg.minMineActions + " mining actions on at least " + cfg.minMineDays + " different days.";
       if (ok && slice.kind === "savo" && avail.used.savo + slice.units > cfg.savoPool) { ok = false; note = "Today's SAVO pool is used up."; }
       if (ok && slice.kind === "klv" && (!cfg.klvEnabled || avail.used.klv + cfg.klvPrize > cfg.klvPool)) { ok = false; note = "Today's KLV pool is used up."; }
       if (ok && slice.kind === "nft") {

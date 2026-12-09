@@ -48,14 +48,14 @@ function makeDb({ wheelTables = true } = {}) {
     }
   };
 }
-function P(actions = 100) {
+function P(actions = 100, days = 5) {
   return { level: 1, xp: 0, wins: 0, crystals: 0, potions: 0, materials: 0, shards: 0, relics: 0,
     chests: { common: 0, rare: 0, epic: 0, legendary: 0 },
     heroLevels: { Zarion: 1, Aquaria: 1, Terrak: 1, Zephir: 1, Solarius: 1, Noctaris: 1 },
-    miners: { stone: 0, copper: 0, iron: 0, crystal: 0, pickaxe: 1, pickaxeCount: 0 }, miningStats: { actions, total: 0 }, battleStartedAt: 0, marketOffers: [] };
+    miners: { stone: 0, copper: 0, iron: 0, crystal: 0, pickaxe: 1, pickaxeCount: 0 }, miningStats: { actions, total: 0, days }, battleStartedAt: 0, marketOffers: [] };
 }
-function seed(db, wallet, actions = 100) {
-  db.sqlite.prepare("INSERT INTO player_progress (wallet_address, progress_json, version) VALUES (?, ?, 1)").run(wallet, JSON.stringify(P(actions)));
+function seed(db, wallet, actions = 100, days = 5) {
+  db.sqlite.prepare("INSERT INTO player_progress (wallet_address, progress_json, version) VALUES (?, ?, 1)").run(wallet, JSON.stringify(P(actions, days)));
 }
 const progressOf = (db, w) => JSON.parse(db.sqlite.prepare("SELECT progress_json FROM player_progress WHERE wallet_address = ?").get(w).progress_json);
 const b64url = b => Buffer.from(b).toString("base64url");
@@ -282,9 +282,36 @@ test("on-chain prizes unlock only after the minimum mining actions (anti multi-w
     const fresh = randomAddress(); seed(t.db, fresh, 3);
     const r = await t.spin(fresh, "savo_100");
     assert.equal(r.data.result.kind, "game");
-    assert.match(r.data.result.note, /unlock after 50 mining actions/);
+    assert.match(r.data.result.note, /unlock after 50 mining actions on at least 3 different days/);
     assert.equal(progressOf(t.db, fresh).miners.crystal, 25);
     assert.equal(t.payouts().length, 0);
+  } finally { t.restore(); }
+});
+
+test("a farming wallet with many mining actions on only 1-2 days gets no on-chain prize", async () => {
+  const t = await setup();
+  try {
+    const farm = randomAddress(); seed(t.db, farm, 500, 2);
+    const st = await t.status(farm);
+    assert.equal(st.data.me.onchainPrizesUnlocked, false);
+    assert.equal(st.data.me.mineDays, 2);
+    assert.equal(st.data.rules.minMineDays, 3);
+    const r = await t.spin(farm, "savo_100");
+    assert.equal(r.data.result.kind, "game");
+    assert.match(r.data.result.note, /3 different days/);
+    assert.equal(t.payouts().length, 0);
+    // A real player on day 3 is unlocked.
+    const real = randomAddress(); seed(t.db, real, 60, 3);
+    assert.equal((await t.status(real)).data.me.onchainPrizesUnlocked, true);
+    assert.equal((await t.spin(real, "savo_10", { quiet: true })).data.result.kind, "savo");
+  } finally { t.restore(); }
+});
+
+test("WHEEL_MIN_MINE_DAYS can be changed by the owner", async () => {
+  const t = await setup({ WHEEL_MIN_MINE_DAYS: "1" });
+  try {
+    const w = randomAddress(); seed(t.db, w, 60, 1);
+    assert.equal((await t.status(w)).data.me.onchainPrizesUnlocked, true);
   } finally { t.restore(); }
 });
 
@@ -473,5 +500,36 @@ test("history shows prizes, payout status and transaction links, newest first, o
     assert.equal(me.canSpin, false);
     const anon = (await t.status(null)).data;
     assert.equal(anon.me, undefined);
+  } finally { t.restore(); }
+});
+
+test("mining days: counted once per UTC day by the server, and a progress upload cannot raise them", async () => {
+  const t = await setup();
+  try {
+    const w = randomAddress(); seed(t.db, w, 0, 0);
+    const days = () => progressOf(t.db, w).miningStats.days;
+    assert.equal((await t.call(w, "POST", "/api/player/mine", {})).status, 200);
+    assert.equal((await t.call(w, "POST", "/api/player/mine", {})).status, 200);
+    assert.equal(days(), 1);
+    clock += 25 * 3600 * 1000;
+    assert.equal((await t.call(w, "POST", "/api/player/mine", {})).status, 200);
+    assert.equal(days(), 2);
+    const p = progressOf(t.db, w);
+    p.miningStats.days = 99;
+    const v = t.db.sqlite.prepare("SELECT version FROM player_progress WHERE wallet_address = ?").get(w).version;
+    assert.equal((await t.call(w, "PUT", "/api/player/progress", { progress: p, baseVersion: v })).status, 200);
+    assert.equal(days(), 2);
+  } finally { t.restore(); }
+});
+
+test("wallets that mined before the day counter existed start at 1 day", async () => {
+  const t = await setup();
+  try {
+    const w = randomAddress();
+    const old = P(80); delete old.miningStats.days;
+    t.db.sqlite.prepare("INSERT INTO player_progress (wallet_address, progress_json, version) VALUES (?, ?, 1)").run(w, JSON.stringify(old));
+    const st = await t.status(w);
+    assert.equal(st.data.me.mineDays, 1);
+    assert.equal(st.data.me.onchainPrizesUnlocked, false);
   } finally { t.restore(); }
 });
