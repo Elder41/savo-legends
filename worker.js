@@ -800,6 +800,12 @@ function applyMiningBonus(progress, drops, cfg, nowMs) {
   return { extra, multiplier: mult, capped: progress.miningBonus.extra >= cfg.dailyCap };
 }
 
+// Active mining actions needed on one UTC day for that day to count (MINING_DAY_MIN_ACTIONS,
+// default 10; never above the daily mining limit when one is set).
+function miningDayThreshold(env, s2) {
+  const n = envInt(env, "MINING_DAY_MIN_ACTIONS", 10, 1000) || 1;
+  return s2 && s2.dailyLimit > 0 ? Math.min(n, s2.dailyLimit) : n;
+}
 async function handlePlayerMine(request, env) {
   if (!env.PLAYER_SESSION_SECRET) {
     return json(request, { ok: false, error: "Player sign-in is not enabled yet." }, 503);
@@ -822,14 +828,15 @@ async function handlePlayerMine(request, env) {
     // Stage 2: daily active-mining counter, optional daily limit, and mining XP.
     const s2 = stage2Config(env);
     const today = utcDay(Date.now());
-    if (progress.daily.day !== today) {
-      progress.daily = { day: today, mineActions: 0, mineXp: 0 };
-      progress.miningStats.days += 1; // first active mining action of this UTC day
-    }
+    if (progress.daily.day !== today) progress.daily = { day: today, mineActions: 0, mineXp: 0 };
     if (s2.dailyLimit > 0 && progress.daily.mineActions >= s2.dailyLimit) {
       return json(request, { ok: false, limitReached: true, error: "Daily mining limit reached. Come back tomorrow, or let your miners work in a mining cycle." }, 429);
     }
     progress.daily.mineActions += 1;
+    // A UTC day counts as a verified mining day once that day's active mining reaches the threshold
+    // (counted by the server, once per day). Days follow the server clock: three days cannot be made
+    // in a few minutes.
+    if (progress.daily.mineActions === miningDayThreshold(env, s2)) progress.miningStats.days += 1;
     let xpGained = 0;
     if (s2.openFor(wallet) && progress.daily.mineActions % s2.xpEvery === 0 && progress.daily.mineXp < s2.xpDailyCap) {
       xpGained = 1;

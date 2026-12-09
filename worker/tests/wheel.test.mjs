@@ -508,11 +508,15 @@ test("mining days: counted once per UTC day by the server, and a progress upload
   try {
     const w = randomAddress(); seed(t.db, w, 0, 0);
     const days = () => progressOf(t.db, w).miningStats.days;
-    assert.equal((await t.call(w, "POST", "/api/player/mine", {})).status, 200);
-    assert.equal((await t.call(w, "POST", "/api/player/mine", {})).status, 200);
-    assert.equal(days(), 1);
+    const mine = async (n) => { for (let i = 0; i < n; i++) assert.equal((await t.call(w, "POST", "/api/player/mine", {})).status, 200); };
+    await mine(9);
+    assert.equal(days(), 0); // 9 actions: the day does not count yet
+    await mine(1);
+    assert.equal(days(), 1); // 10th action of the day
+    await mine(15);
+    assert.equal(days(), 1); // counted once per day
     clock += 25 * 3600 * 1000;
-    assert.equal((await t.call(w, "POST", "/api/player/mine", {})).status, 200);
+    await mine(10);
     assert.equal(days(), 2);
     const p = progressOf(t.db, w);
     p.miningStats.days = 99;

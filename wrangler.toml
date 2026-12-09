@@ -49,7 +49,8 @@ NEW_MATERIALS_ENABLED = "true"
 #   3. uncomment the [[services]] binding and the cron below, and set SIGNER_SHARED_SECRET here as a secret;
 #   4. set WHEEL_REWARDS_WALLET (public address), then WHEEL_TEST_WALLETS for a test, then WHEEL_PAYOUTS_ENABLED.
 # Anti multi-wallet: SAVO, KLV and NFT prizes need WHEEL_MIN_MINE_ACTIONS (default 50) active mining
-# actions AND active mining on WHEEL_MIN_MINE_DAYS (default 3) different UTC days.
+# actions AND WHEEL_MIN_MINE_DAYS (default 3) verified mining days: a UTC day counts once the server has
+# recorded MINING_DAY_MIN_ACTIONS (default 10) active mining actions on it.
 # WHEEL_SAVO_DAILY_POOL_UNITS defaults to 1,000 SAVO (1000000 units, SAVO has 3 decimals).
 # KLV prizes stay off until WHEEL_KLV_PRIZE_UNITS and WHEEL_KLV_DAILY_POOL_UNITS are set; NFT prizes
 # until WHEEL_NFT_COLLECTIONS and WHEEL_NFT_DAILY_LIMIT are set.
