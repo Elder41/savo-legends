@@ -47,8 +47,11 @@ test("addresses: checksum, length and round trip", () => {
 });
 
 // ---------- a signer wired to the simulated chain ----------
-let clock = 0;
 const realNow = Date.now;
+// Daily caps follow UTC days: the tests run on a clock that starts at 12:00 UTC, so running them
+// close to midnight cannot split one test across two days.
+const NOON = (() => { const d = new Date(realNow()); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1, 12) - realNow(); })();
+let clock = NOON;
 Date.now = () => realNow() + clock;
 
 async function setup(extraEnv = {}) {

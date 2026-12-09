@@ -630,6 +630,25 @@ function sanitizeProgress(raw) {
     mineActions: progressInt(daily.mineActions, big),
     mineXp: progressInt(daily.mineXp, big)
   };
+  // Rewarded battle wins today (server-only, reset every UTC day).
+  const bd = raw.battleDaily || {};
+  out.battleDaily = {
+    day: typeof bd.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(bd.day) ? bd.day : "",
+    rewarded: progressInt(bd.rewarded, big)
+  };
+  // Starter items (server-only): what a brand-new wallet received on its first upload. They can be
+  // played with, but never offered, paid or transferred on any market. Never more than the player holds.
+  const lk = raw.locked || {};
+  const lc = lk.chests || {};
+  out.locked = { chests: {} };
+  for (const k of LOCKABLE_MATERIALS) out.locked[k] = Math.min(progressInt(lk[k], big), out.miners[k]);
+  for (const t of CHEST_TYPES) out.locked.chests[t] = Math.min(progressInt(lc[t], big), out.chests[t]);
+  // Wallets that already played before these protections (no starter-lock record yet, 30+ active
+  // mining actions) keep market access instead of waiting for new verified days. Decided once, then
+  // kept by the server; new wallets never get it.
+  out.marketGrandfathered = raw.marketGrandfathered === undefined
+    ? raw.locked === undefined && out.miningStats.actions >= 30
+    : raw.marketGrandfathered === true;
   out.marketOffers = [];
   if (Array.isArray(raw.marketOffers)) {
     for (const offer of raw.marketOffers.slice(0, 50)) {
@@ -641,6 +660,26 @@ function sanitizeProgress(raw) {
     }
   }
   return out;
+}
+
+const LOCKABLE_MATERIALS = ["stone", "copper", "iron", "crystal"];
+const CHEST_TYPES = ["common", "rare", "epic", "legendary"];
+// Keeps every starter lock within what the player holds (spending reduces the lock first).
+function clampLocks(progress) {
+  for (const k of LOCKABLE_MATERIALS) progress.locked[k] = Math.max(0, Math.min(progress.locked[k], progress.miners[k]));
+  for (const t of CHEST_TYPES) progress.locked.chests[t] = Math.max(0, Math.min(progress.locked.chests[t], progress.chests[t]));
+}
+// Spends materials in a game action (training, forge): starter items are used first.
+function spendMaterials(progress, cost) {
+  for (const k of Object.keys(cost)) {
+    progress.miners[k] -= cost[k];
+    progress.locked[k] = Math.max(0, progress.locked[k] - cost[k]);
+  }
+  progress.crystals = progress.miners.crystal;
+}
+// What may leave the wallet on a market: everything except starter items.
+function tradeableCount(progress, item) {
+  return Math.max(0, itemCount(progress, item) - (progress.locked[item] || 0));
 }
 
 const PICKAXE_MULT = [1, 2, 3, 5];
@@ -695,6 +734,11 @@ function enforceServerAuthority(next, prev) {
   next.miningStats.days = prev.miningStats.days;
   next.battleStartedAt = prev.battleStartedAt;
   next.daily = { ...prev.daily };
+  next.battleDaily = { ...prev.battleDaily };
+  // Starter locks only change through server actions; an upload that spends items shrinks them.
+  next.locked = { ...prev.locked, chests: { ...prev.locked.chests } };
+  clampLocks(next);
+  next.marketGrandfathered = prev.marketGrandfathered;
   return next;
 }
 
@@ -727,6 +771,12 @@ function capInitialProgress(next) {
   next.battleStartedAt = 0;
   next.marketOffers = [];
   next.daily = { day: "", mineActions: 0, mineXp: 0 };
+  next.battleDaily = { day: "", rewarded: 0 };
+  // Everything a new wallet starts with is a starter item: usable in the game, never tradeable.
+  next.locked = { chests: {} };
+  for (const k of LOCKABLE_MATERIALS) next.locked[k] = next.miners[k];
+  for (const t of CHEST_TYPES) next.locked.chests[t] = next.chests[t];
+  next.marketGrandfathered = false;
   return next;
 }
 
@@ -866,6 +916,7 @@ async function handlePlayerMine(request, env) {
       "UPDATE player_progress SET progress_json = ?, version = version + 1, updated_at = CURRENT_TIMESTAMP WHERE wallet_address = ? AND version = ?"
     ).bind(JSON.stringify(progress), wallet, row.version).run();
     if (result && result.meta && result.meta.changes === 1) {
+      if (s2.dailyLimit > 0 && progress.daily.mineActions === s2.dailyLimit) await logRisk(env, request, wallet, "mining_daily_limit", "limit " + s2.dailyLimit);
       return json(request, {
         ok: true,
         drops,
@@ -896,6 +947,9 @@ const CHEST_TABLE = {
   legendary: [["crystals", 40, 60, 1], ["materials", 8, 12, 1], ["potions", 3, 5, 1], ["shards", 3, 5, 1], ["relics", 1, 1, 1]]
 };
 const MIN_BATTLE_MS = 5000;
+// Rewarded battle wins per wallet per UTC day (BATTLE_REWARD_DAILY_LIMIT, default 50). Further wins
+// still count as wins, without crystals, chests or XP.
+function battleRewardLimit(env) { return cycleInt(env || {}, "BATTLE_REWARD_DAILY_LIMIT", 50, 1, 10000); }
 const MAX_BATTLE_AGE_MS = 30 * 60 * 1000;
 
 function randomIntBetween(min, max) {
@@ -918,32 +972,45 @@ const ACTIONS = {
     if (!Object.prototype.hasOwnProperty.call(CHEST_TABLE, type)) return { error: "Unknown chest.", status: 400 };
     if (progress.chests[type] <= 0) return { error: "You do not have this chest.", status: 409 };
     progress.chests[type] -= 1;
+    // A starter chest is opened first, and its crystals stay starter items (not tradeable).
+    const starter = progress.locked.chests[type] > 0;
+    if (starter) progress.locked.chests[type] -= 1;
     const drops = {};
     for (const [key, min, max, chance] of CHEST_TABLE[type]) {
       if (chance < 1 && randomFloat() >= chance) continue;
       const amount = randomIntBetween(min, max);
       drops[key] = amount;
-      if (key === "crystals") addCrystalsTo(progress, amount);
+      if (key === "crystals") { addCrystalsTo(progress, amount); if (starter) progress.locked.crystal += amount; }
       else progress[key] += amount;
     }
-    return { result: { type, drops } };
+    return { result: { type, drops, starter } };
   },
   "battle/start": (progress, body, now) => {
     const age = now - progress.battleStartedAt;
     if (!progress.battleStartedAt || age < 0 || age > MAX_BATTLE_AGE_MS) progress.battleStartedAt = now;
     return { result: {} };
   },
-  "battle/win": (progress, body, now) => {
+  "battle/win": (progress, body, now, env) => {
     const age = now - progress.battleStartedAt;
     if (!progress.battleStartedAt) return { error: "No battle in progress.", status: 409 };
     if (age < MIN_BATTLE_MS) return { error: "That battle was too short to count.", status: 409 };
     progress.battleStartedAt = 0;
     progress.wins += 1;
+    // Rewarded wins per UTC day are limited (bots can win a battle every 5 seconds all day).
+    const today = utcDay(now);
+    if (progress.battleDaily.day !== today) progress.battleDaily = { day: today, rewarded: 0 };
+    const limit = battleRewardLimit(env);
+    if (progress.battleDaily.rewarded >= limit) {
+      return { result: { xp: 0, crystals: 0, commonChests: 0, dailyLimitReached: true, rewardedToday: progress.battleDaily.rewarded, limit } };
+    }
+    progress.battleDaily.rewarded += 1;
+
     progress.xp += 30;
     while (progress.xp >= 100) { progress.xp -= 100; progress.level += 1; }
     addCrystalsTo(progress, 5);
     progress.chests.common += 1;
-    return { result: { xp: 30, crystals: 5, commonChests: 1 } };
+    const risk = progress.battleDaily.rewarded === limit ? { kind: "battle_reward_limit", detail: "limit " + limit } : null;
+    return { result: { xp: 30, crystals: 5, commonChests: 1, rewardedToday: progress.battleDaily.rewarded, limit }, risk };
   },
   "hero/upgrade": (progress, body) => {
     const hero = body && body.hero;
@@ -952,8 +1019,7 @@ const ACTIONS = {
     if (level >= 10) return { error: "Maximum hero level reached.", status: 409 };
     const cost = heroTrainingCostFor(level);
     if (!Object.keys(cost).every(k => progress.miners[k] >= cost[k])) return { error: "Not enough materials.", status: 409 };
-    for (const k of Object.keys(cost)) progress.miners[k] -= cost[k];
-    progress.crystals = progress.miners.crystal;
+    spendMaterials(progress, cost);
     progress.heroLevels[hero] = level + 1;
     return { result: { hero, level: level + 1 } };
   },
@@ -962,8 +1028,7 @@ const ACTIONS = {
     if (target > 4) return { error: "Your pickaxe is already at maximum level.", status: 409 };
     const cost = { ...PICKAXE_UPGRADE_COST[target], crystal: target === 4 ? 8 : 0 };
     if (!Object.keys(cost).every(k => progress.miners[k] >= cost[k])) return { error: "Not enough materials.", status: 409 };
-    for (const k of Object.keys(cost)) progress.miners[k] -= cost[k];
-    progress.crystals = progress.miners.crystal;
+    spendMaterials(progress, cost);
     progress.miners.pickaxe = target;
     return { result: { pickaxe: target } };
   }
@@ -993,17 +1058,46 @@ async function handlePlayerAction(request, env, action) {
     try { progress = row ? sanitizeProgress(JSON.parse(row.progress_json)) : null; } catch {}
     if (!progress) return json(request, { ok: false, error: "Sync your progress first." }, 409);
 
-    const outcome = ACTIONS[action](progress, body, Date.now());
+    const outcome = ACTIONS[action](progress, body, Date.now(), env);
     if (outcome.error) return json(request, { ok: false, error: outcome.error }, outcome.status || 400);
 
     const result = await env.DB.prepare(
       "UPDATE player_progress SET progress_json = ?, version = version + 1, updated_at = CURRENT_TIMESTAMP WHERE wallet_address = ? AND version = ?"
     ).bind(JSON.stringify(progress), wallet, row.version).run();
     if (result && result.meta && result.meta.changes === 1) {
+      if (outcome.risk) await logRisk(env, request, wallet, outcome.risk.kind, outcome.risk.detail);
       return json(request, { ok: true, result: outcome.result, version: row.version + 1, progress });
     }
   }
   return json(request, { ok: false, error: "Version conflict. Try again." }, 409);
+}
+
+// ---- Anti-abuse log ----------------------------------------------------------------------------
+// Signals for the owner to review (bots, multi-wallet farms): limits reached, refused market moves,
+// lopsided trades, new wallets per network. Best effort: it never blocks or breaks a player action,
+// and does nothing until migration 0007 creates the table. Only a hash of the IP is kept.
+async function logRisk(env, request, wallet, kind, detail) {
+  try {
+    const ip = request && request.headers ? await hashClientIp(request.headers.get("CF-Connecting-IP")) : null;
+    await env.DB.prepare("INSERT INTO risk_events (wallet, kind, detail, ip_hash, created_at) VALUES (?, ?, ?, ?, ?)")
+      .bind(wallet || null, kind, String(detail || "").slice(0, 200), ip, nowSeconds()).run();
+  } catch {}
+}
+
+// ---- Market eligibility --------------------------------------------------------------------------
+// Offering, buying or reserving on any market needs MARKET_MIN_MINE_DAYS (default 3) verified
+// mining days, counted by the server. A wallet made a minute ago cannot be used to move items.
+function marketMinDays(env) { return cycleInt(env, "MARKET_MIN_MINE_DAYS", 3, 0, 365); }
+function marketEligible(progress, env) { return progress.marketGrandfathered || progress.miningStats.days >= marketMinDays(env); }
+function notEligibleError(request, env) {
+  return json(request, { ok: false, notEligible: true, error: "Trading opens after " + marketMinDays(env) + " days of verified mining." }, 403);
+}
+// Reference values used ONLY to flag lopsided trades for review (never to block a trade).
+const MARKET_REF_VALUE = { stone: 1, copper: 2, iron: 4, crystal: 8 };
+function tradeRatio(offer) {
+  const give = MARKET_REF_VALUE[offer.give_item] * offer.give_amount;
+  const want = MARKET_REF_VALUE[offer.want_item] * offer.want_amount;
+  return Math.max(give, want) / Math.max(1, Math.min(give, want));
 }
 
 // ---- Shared Trade Hall ----------------------------------------------------------------------
@@ -1102,7 +1196,12 @@ async function handleMarketAction(request, env, action) {
         return json(request, { ok: false, error: "Choose two different items." }, 400);
       }
       if (!giveAmount || !wantAmount) return json(request, { ok: false, error: "Amounts must be whole numbers from 1 to 1,000,000." }, 400);
+      if (!marketEligible(mine.progress, env)) { await logRisk(env, request, wallet, "market_not_eligible", "create"); return notEligibleError(request, env); }
       if (itemCount(mine.progress, giveItem) < giveAmount) return json(request, { ok: false, error: "You do not have enough " + giveItem + "." }, 409);
+      if (tradeableCount(mine.progress, giveItem) < giveAmount) {
+        await logRisk(env, request, wallet, "starter_items_blocked", "market create " + giveAmount + " " + giveItem);
+        return json(request, { ok: false, starterLocked: true, error: "Starter items cannot be traded. You can offer up to " + tradeableCount(mine.progress, giveItem) + " " + giveItem + "." }, 409);
+      }
       const progress = mine.progress;
       addItem(progress, giveItem, -giveAmount);
       const results = await runGuardedBatch(db, [
@@ -1142,10 +1241,15 @@ async function handleMarketAction(request, env, action) {
 
     // accept
     if (offer.seller_wallet === wallet) return json(request, { ok: false, error: "You cannot accept your own offer." }, 409);
+    if (!marketEligible(mine.progress, env)) { await logRisk(env, request, wallet, "market_not_eligible", "accept " + offerId); return notEligibleError(request, env); }
     const seller = await readProgressRow(db, offer.seller_wallet);
     if (!seller) return json(request, { ok: false, error: "This offer is no longer available." }, 409);
     if (itemCount(mine.progress, offer.want_item) < offer.want_amount) {
       return json(request, { ok: false, error: "You do not have enough " + offer.want_item + "." }, 409);
+    }
+    if (tradeableCount(mine.progress, offer.want_item) < offer.want_amount) {
+      await logRisk(env, request, wallet, "starter_items_blocked", "market accept " + offerId);
+      return json(request, { ok: false, starterLocked: true, error: "Starter items cannot be used to pay. You can pay with up to " + tradeableCount(mine.progress, offer.want_item) + " " + offer.want_item + "." }, 409);
     }
     const fee = marketFee(offer);
     const buyerProgress = mine.progress;
@@ -1162,6 +1266,8 @@ async function handleMarketAction(request, env, action) {
       updateProgressStatement(db, offer.seller_wallet, sellerProgress)
     ]);
     if (!results) continue;
+    const ratio = tradeRatio(offer);
+    if (ratio >= 10) await logRisk(env, request, wallet, "lopsided_trade", "offer " + offerId + " seller " + offer.seller_wallet + " ratio " + Math.round(ratio));
     return json(request, {
       ok: true,
       result: { offerId, paid: { [offer.want_item]: offer.want_amount }, received: { [offer.give_item]: offer.give_amount - (offer.give_item === "crystal" ? fee : 0) }, fee },
@@ -1363,7 +1469,12 @@ async function handleKlvMarketAction(request, env, action) {
       if (!units) return json(request, { ok: false, error: "Enter a KLV price (up to 6 decimals)." }, 400);
       if (units < cfg.minUnits) return json(request, { ok: false, error: "The minimum price is " + formatKlv(cfg.minUnits) + " KLV." }, 400);
       if (wallet === cfg.feeWallet) return json(request, { ok: false, error: "The fee wallet cannot sell for KLV." }, 409);
+      if (!marketEligible(mine.progress, env)) { await logRisk(env, request, wallet, "market_not_eligible", "klv create"); return notEligibleError(request, env); }
       if (itemCount(mine.progress, item) < amount) return json(request, { ok: false, error: "You do not have enough " + item + "." }, 409);
+      if (tradeableCount(mine.progress, item) < amount) {
+        await logRisk(env, request, wallet, "starter_items_blocked", "klv create " + amount + " " + item);
+        return json(request, { ok: false, starterLocked: true, error: "Starter items cannot be sold. You can sell up to " + tradeableCount(mine.progress, item) + " " + item + "." }, 409);
+      }
       const progress = mine.progress;
       addItem(progress, item, -amount);
       const results = await runGuardedBatch(db, [
@@ -1466,7 +1577,9 @@ async function handleKlvMarketAction(request, env, action) {
         if (live.buyer_wallet === wallet) return json(request, { ok: false, error: "Your reservation expired. If you already paid, wait for the confirmation; otherwise try again in a few minutes." }, 409);
         return json(request, { ok: false, error: "Another player is paying for this offer. Try again in a few minutes." }, 409);
       }
-      if (!(await readProgressRow(db, wallet))) return json(request, { ok: false, error: "Sync your progress first." }, 409);
+      const buyer = await readProgressRow(db, wallet);
+      if (!buyer) return json(request, { ok: false, error: "Sync your progress first." }, 409);
+      if (!marketEligible(buyer.progress, env)) { await logRisk(env, request, wallet, "market_not_eligible", "klv reserve " + offerId); return notEligibleError(request, env); }
       const split = klvSplit(offer.price_units, cfg.bps);
       const id = randomId();
       const results = await runGuardedBatch(db, [
@@ -1786,7 +1899,8 @@ function stage2Config(env) {
   return {
     enabled, testMode, active: enabled || testMode,
     openFor: wallet => enabled || (testMode && !!wallet && testWallets.includes(wallet)),
-    dailyLimit: cycleInt(env, "ACTIVE_MINING_DAILY_LIMIT", 0, 1, 100000),
+    // Active mining actions per wallet per UTC day, counted by the server (default 500).
+    dailyLimit: cycleInt(env, "ACTIVE_MINING_DAILY_LIMIT", 500, 1, 100000),
     xpEvery: cycleInt(env, "STAGE2_XP_EVERY", 10, 1, 1000),
     xpDailyCap: cycleInt(env, "STAGE2_XP_DAILY_CAP", 50, 0, 1000)
   };
@@ -1983,6 +2097,8 @@ async function handlePlayerProgress(request, env) {
     try { serverProgress = current ? JSON.parse(current.progress_json) : null; } catch {}
     return json(request, { ok: false, error: "Version conflict.", version: current ? current.version : 0, progress: serverProgress }, 409);
   }
+  // A new wallet: logged with the network hash, so many new wallets from one network show up.
+  if (!row) await logRisk(env, request, wallet, "new_wallet", "");
   return json(request, { ok: true, version: currentVersion + 1 });
 }
 

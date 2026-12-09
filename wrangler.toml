@@ -34,6 +34,10 @@ WHEEL_TEST_WALLETS = "klv1egf0ls9utkgxxn2avnuvq5nzau5jzdd483340eaq3zkjgxvdjrvqxv
 # Public address of the dedicated Lucky Wheel rewards wallet (owner, 2026-12-07). Used to double-check
 # every payout on the blockchain. Payouts stay OFF until WHEEL_PAYOUTS_ENABLED and the signer binding exist.
 WHEEL_REWARDS_WALLET = "klv1zaqzl590ucyrjhv3k4vk3t890zd5ecc4084w7d022sne7fy775fqx92wst"
+# Anti-abuse (defaults in code, no variable needed): ACTIVE_MINING_DAILY_LIMIT = 500 mining actions per
+# wallet per day, BATTLE_REWARD_DAILY_LIMIT = 50 rewarded wins per day, MARKET_MIN_MINE_DAYS = 3 verified
+# mining days to trade. Starter items are never tradeable. Risk log: worker/migrations/0007_risk_events.sql.
+# Details: worker/README.md, "Anti-abuse protections".
 # Daily missions and mining XP: open to every signed-in player (owner, 2026-12-07).
 # To turn off again: remove this line.
 DAILY_MISSIONS_ENABLED = "true"

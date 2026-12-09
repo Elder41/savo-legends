@@ -36,3 +36,38 @@ This folder is the first backend scaffold for SAVO LEGENDS. It is deliberately *
 - Do not put signing keys in the browser or this repository.
 - No KLV/SAVO transfers are implemented.
 - Do not enable token payouts until reward verification, treasury controls, and a full testnet audit are complete.
+
+## Anti-abuse protections (bots and multi-wallet farms)
+
+All of these are decided and counted by the server. Nothing the page or the phone sends can change them.
+
+| Protection | Rule | Setting (server only) |
+| --- | --- | --- |
+| Starter items | What a new wallet brings on its first upload (materials, crystals, chests) can be used in the game but never offered, used to pay, or sold for KLV. Crystals from a starter chest are starter items too. Game spending (training, forge) uses starter items first. | — |
+| Verified mining days to trade | Creating or accepting an offer, and creating or reserving a KLV offer, needs 3 verified mining days (a UTC day counts after 10 active mining actions). Cancelling your own offer always works. Wallets that already played before this change (30+ mining actions) keep access. | `MARKET_MIN_MINE_DAYS` (default 3) |
+| Daily mining limit | 500 active mining actions per wallet per UTC day. Per wallet, not per device. | `ACTIVE_MINING_DAILY_LIMIT` (default 500) |
+| Daily battle rewards | 50 rewarded wins per wallet per UTC day; later wins count, without crystals, chests or XP. | `BATTLE_REWARD_DAILY_LIMIT` (default 50) |
+| Risk log | `risk_events` (migration 0007): new wallets, limits reached, refused market moves, lopsided trades (value ratio 10× or more). Only a hash of the IP is stored. Logging never blocks a player. | — |
+
+### Reviewing the risk log (D1 console, read only)
+
+```sql
+-- Networks that created many wallets in the last 7 days
+SELECT ip_hash, COUNT(*) AS wallets FROM risk_events
+WHERE kind = 'new_wallet' AND created_at > strftime('%s','now') - 7*86400
+GROUP BY ip_hash HAVING wallets >= 3 ORDER BY wallets DESC;
+
+-- Wallets that hit the mining or battle limit on many days
+SELECT wallet, kind, COUNT(*) AS days FROM risk_events
+WHERE kind IN ('mining_daily_limit', 'battle_reward_limit')
+GROUP BY wallet, kind ORDER BY days DESC LIMIT 50;
+
+-- Lopsided trades (possible transfers between wallets of one person)
+SELECT wallet AS buyer, detail, datetime(created_at, 'unixepoch') AS at FROM risk_events
+WHERE kind = 'lopsided_trade' ORDER BY created_at DESC LIMIT 100;
+
+-- Attempts to move starter items or to trade without verified days
+SELECT wallet, kind, COUNT(*) AS n FROM risk_events
+WHERE kind IN ('starter_items_blocked', 'market_not_eligible')
+GROUP BY wallet, kind ORDER BY n DESC LIMIT 50;
+```
