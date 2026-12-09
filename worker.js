@@ -2203,7 +2203,7 @@ async function handleWheelStatus(request, env) {
   if (!cfg.openFor(wallet) || !(await wheelTablesReady(env.DB))) return json(request, { ok: true, open: false });
   const now = nowSeconds(), day = utcDay(now * 1000);
   const avail = await wheelAvailability(env.DB, cfg, day);
-  const breaker = await env.DB.prepare("SELECT expires_at FROM wheel_state WHERE key = 'breaker'").first();
+  const pause = await wheelPauseState(env.DB, now);
   const out = {
     ok: true, open: true, testMode: cfg.testMode,
     slices: wheelSlices(cfg, avail).map(publicSlice),
@@ -2213,7 +2213,7 @@ async function handleWheelStatus(request, env) {
       klv: cfg.klvEnabled ? { total: formatKlv(cfg.klvPool), used: formatKlv(Math.min(avail.used.klv, cfg.klvPool)), left: formatKlv(Math.max(0, cfg.klvPool - avail.used.klv)) } : null,
       nft: cfg.nftEnabled ? { dailyLimit: cfg.nftDaily, wonToday: avail.used.nft, available: avail.nftItems.map(i => ({ name: i.name, category: i.category })) } : null
     },
-    payouts: { automatic: cfg.payoutsEnabled, paused: !cfg.payoutsEnabled || (!!breaker && Number(breaker.expires_at) > now) },
+    payouts: { automatic: cfg.payoutsEnabled, paused: !cfg.payoutsEnabled || pause.paused },
     rules: { cooldownHours: 24, minMineActions: cfg.minMineActions, minMineDays: cfg.minMineDays, onePerDay: true }
   };
   if (wallet) {
@@ -2360,10 +2360,27 @@ function checkPayoutTx(tx, payout, cfg) {
   if (c[0].parameter.toAddress !== payout.wallet || Number(c[0].parameter.amount) !== payout.units || transferAsset(tx, 0) !== payout.asset_id) return "mismatch";
   return null;
 }
+// Pauses ALL payouts. The current reason is kept in wheel_state 'breaker'; every pause is also logged
+// as its own row ('pause_log:<time>:<id>') so the history of reasons stays in D1.
 async function tripWheelBreaker(db, reason, seconds) {
   const now = nowSeconds();
-  await db.prepare("INSERT INTO wheel_state (key, value, expires_at) VALUES ('breaker', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at")
-    .bind(String(reason).slice(0, 200), now + seconds).run();
+  const text = String(reason).slice(0, 200);
+  await db.batch([
+    db.prepare("INSERT INTO wheel_state (key, value, expires_at) VALUES ('breaker', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at")
+      .bind(text, now + seconds),
+    db.prepare("INSERT INTO wheel_state (key, value, expires_at) VALUES (?, ?, 0)").bind("pause_log:" + now + ":" + randomId(), text)
+  ]);
+}
+// Payouts are paused while the 24-hour breaker runs AND, after it, for as long as any payout is still
+// in 'review'. A payout leaves 'review' only by a manual decision of the owner in D1 (see
+// signer/README.md, "Resolving a pause"); nothing resumes payouts automatically while one is unresolved.
+async function wheelPauseState(db, now) {
+  const breaker = await db.prepare("SELECT value, expires_at FROM wheel_state WHERE key = 'breaker'").first();
+  const row = await db.prepare("SELECT COUNT(*) AS n FROM wheel_payouts WHERE status = 'review'").first();
+  const unresolved = row ? Number(row.n) : 0;
+  const active = !!breaker && Number(breaker.expires_at) > now;
+  if (!active && !unresolved) return { paused: false, unresolved: 0 };
+  return { paused: true, reason: breaker ? breaker.value : "payout in review", until: active ? Number(breaker.expires_at) : null, manualReviewNeeded: unresolved > 0, unresolved };
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -2385,8 +2402,8 @@ async function processWheelPayouts(env, budgetMs = 25000) {
   try {
     while (Date.now() - started < budgetMs) {
       const now = nowSeconds();
-      const breaker = await db.prepare("SELECT value, expires_at FROM wheel_state WHERE key = 'breaker'").first();
-      if (breaker && Number(breaker.expires_at) > now) { done.stopped = "breaker"; break; }
+      // Checked before EVERY payout: nothing is sent while a pause is active.
+      if ((await wheelPauseState(db, now)).paused) { done.stopped = "breaker"; break; }
       const p = await db.prepare(
         "SELECT * FROM wheel_payouts WHERE status IN ('sending', 'queued', 'waiting') ORDER BY CASE status WHEN 'sending' THEN 0 ELSE 1 END, created_at, id LIMIT 1"
       ).first();
@@ -2435,10 +2452,11 @@ async function processWheelPayouts(env, budgetMs = 25000) {
         done.stopped = r.status; break;
       }
       if (r.status === "review" || r.status === "refused") {
+        // Any payout in review, whatever the cause (refusal, 3 failed transactions, executed but not
+        // visible after an hour...), pauses ALL payouts: 24 hours, then until a person resolves it.
         await setStatus("review", { error: r.status + (r.error ? ": " + r.error : "") }).run();
-        // A refusal is never expected: pause all payouts for a person to look.
-        if (r.status === "refused") { await tripWheelBreaker(db, "signer refused payout " + p.id, 24 * 3600); done.stopped = "refused"; break; }
-        continue;
+        await tripWheelBreaker(db, (r.status === "refused" ? "signer refused payout " : "payout in review ") + p.id + (r.error ? ": " + r.error : ""), 24 * 3600);
+        done.stopped = r.status; break;
       }
       done.stopped = "unavailable"; break; // network trouble: try again on the next run
     }
