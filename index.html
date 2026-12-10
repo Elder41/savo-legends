@@ -3476,7 +3476,7 @@ signInBtn.addEventListener("click", async () => {
   const WAVES = 3;                        // waves per level
   const LEVELS = 50;                      // Phase A: world 1 (levels 1-50); the plan goes to 500
   const SAVE_KEY = "savoSwampDefense.v1"; // practice progress, on this phone only
-  const CABIN_REPAIR = 20;                // life the cabin gets back after each cleared wave
+  const CABIN_REPAIR = 30;                // life the cabin gets back after each cleared wave
   const isBossLevel = (L) => L % 10 === 0;
   const STEP = 1 / 60;
 
@@ -3502,10 +3502,11 @@ signInBtn.addEventListener("click", async () => {
   function ink(c, fill, stroke = "#1b1220", lw = 2.5) { c.fillStyle = fill; c.fill(); c.lineWidth = lw; c.strokeStyle = stroke; c.stroke(); }
 
   // Level L (1-50), wave w (1-3). Monsters get stronger every level; a boss closes every 10th level.
-  function levelMul(L) { const k = L > 10 && L % 10 ? 1.07 : 1; /* from level 11: +7% on regular levels, boss levels unchanged */ return { k, hp: k * (1 + 0.1 * (L - 1) + (L > 20 ? 0.02 * (L - 20) : 0)), dmg: k * (1.6 + 0.06 * (L - 1)), spd: 1 + Math.min(0.4, 0.001 * L) }; }
+  function levelMulNow(L) { const k = L > 10 && L % 10 ? 1.07 : 1; return { hp: k * (1 + 0.1 * (L - 1) + (L > 20 ? 0.02 * (L - 20) : 0)), dmg: k * (1.6 + 0.06 * (L - 1)) }; }
+  function levelMul(L) { const soft = L > 20 && L < 30 ? 1 - 0.08 * (30 - L) / 9 : 1; return { hp: soft * (1 + 0.045 * (L - 1) - (L > 40 ? 0.025 * (L - 40) : 0)), dmg: soft * (1.5 + 0.045 * (L - 1) - (L > 40 ? 0.025 * (L - 40) : 0)), spd: 1 + Math.min(0.4, 0.001 * L), now: levelMulNow(L) }; }
   function wavePlan(w, L = (G && G.level) || 1) {
     const list = [], add = (t, k) => { for (let i = 0; i < k; i++) list.push(t); };
-    const boss = isBossLevel(L) && w === WAVES, base = Math.min(30, 8 + Math.floor(L / 8) + (L <= 20 && !boss ? 3 : 0));
+    const boss = isBossLevel(L) && w === WAVES, base = Math.min(30, 10 + Math.floor(L / 7));
     let n = Math.round(base * (w <= 1 ? 0.8 : w === 2 ? 1 : 1.25)); if (boss) n = Math.round(n * 0.6);
     const big = L >= 5 ? Math.min(Math.floor(n / 4), 1 + Math.floor(L / 15) + (w === 3 ? 1 : 0)) : 0;
     const spit = L >= 3 ? Math.min(2, (w >= 2 ? 1 : 0) + (L >= 20 ? 1 : 0)) : 0;
@@ -3514,7 +3515,7 @@ signInBtn.addEventListener("click", async () => {
     for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
     if (boss) list.splice(3, 0, "boss");
     const m = levelMul(L);
-    return { list, interval: boss ? 1.5 : Math.max(0.85, (L <= 20 ? 1.85 - 0.027 * (L - 1) : 1.45 - 0.006 * L) - 0.08 * (w - 1)), hpMul: m.hp, dmgMul: m.dmg, spdMul: m.spd, bossMul: 0.6 + L / 500 };
+    return { list, interval: boss ? 1.5 : Math.max(0.85, (L <= 20 ? 1.85 - 0.027 * (L - 1) : 1.45 - 0.006 * L) - 0.08 * (w - 1)), hpMul: m.hp, dmgMul: m.dmg, spdMul: m.spd, bossMul: (0.6 + L / 500) * m.now.hp / m.hp * 0.7 * (1 + 0.1 * 0.22 * L) / (1 + 0.2 * 0.22 * L), bossBite: Math.sqrt(m.now.dmg) };
   }
 
   // ---------------------------------------------------------------- practice progress and upgrades
@@ -3528,11 +3529,12 @@ signInBtn.addEventListener("click", async () => {
     shield: { name: "Shield time",   max: 10,  cost: u => Math.round(300 * Math.pow(1.6, u)),          effect: u => (6 + 0.5 * u) + " s" }
   };
   const UPG_KEYS = ["dmg", "rate", "hp", "ammo", "shield"];
-  function freshProgress() { return { v: 1, unlocked: 1, stars: {}, coins: 0, upg: { dmg: 0, rate: 0, hp: 0, ammo: 0, shield: 0 } }; }
+  function freshProgress() { return { v: 1, unlocked: 1, stars: {}, fails: {}, coins: 0, upg: { dmg: 0, rate: 0, hp: 0, ammo: 0, shield: 0 } }; }
   function cleanProgress(o) {
     const p = freshProgress(); if (!o || typeof o !== "object") return p;
     const int = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(Number(v)) || 0));
     p.unlocked = int(o.unlocked, 1, LEVELS); p.coins = int(o.coins, 0, 1e12);
+    if (o.fails && typeof o.fails === "object") for (let L = 1; L <= LEVELS; L++) { const v = int(o.fails[L], 0, 99); if (v) p.fails[L] = v; }
     for (const k of UPG_KEYS) p.upg[k] = int(o.upg && o.upg[k], 0, UPG[k].max);
     if (o.stars && typeof o.stars === "object") for (let L = 1; L <= LEVELS; L++) { const v = int(o.stars[L], 0, 3); if (v) p.stars[L] = v; }
     return p;
@@ -3545,7 +3547,7 @@ signInBtn.addEventListener("click", async () => {
     const c = U.cost(u); if (P.coins < c) return false;
     P.coins -= c; P.upg[k] = u + 1; saveProgress(); return true;
   }
-  function playerMul() { const u = P.upg; return { dmg: 1 + 0.2 * u.dmg, rate: 1 + 0.01 * u.rate, hp: 100 + 10 * u.hp, ammo: u.ammo, shield: 6 + 0.5 * u.shield }; }
+  function playerMul() { const u = P.upg; return { dmg: 1 + 0.1 * u.dmg, rate: 1 + 0.01 * u.rate, hp: 100 + 3 * u.hp, ammo: u.ammo, shield: 8 + 0.5 * u.shield }; }
 
   // ---------------------------------------------------------------- icons (inline SVG, original)
   const ICON = {
@@ -3640,6 +3642,7 @@ signInBtn.addEventListener("click", async () => {
 .sdUp .tx span{display:block;font-size:12px;color:#f3e2c6;font-family:system-ui,sans-serif}
 .sdUp .sdCardBtn{min-width:96px;height:40px;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:4px}
 .sdCardBtn[disabled]{filter:grayscale(.8) brightness(.7)}
+.sdTest{align-items:center;gap:6px;margin-top:4px}.sdTest b{color:#ffd23a;font-size:14px}.sdTest .sdCardBtn{min-width:0;height:34px;padding:0 10px;font-size:14px}
 .sdCard.sdMap,.sdCard.sdShop{padding:12px 16px}.sdMap .sdRow .sdCardBtn,.sdShop .sdRow .sdCardBtn{min-width:0;padding:0 14px;height:40px;font-size:15px}.sdShop .sdUp{padding:4px 8px;margin-bottom:5px}.sdShop .sdUp .ic{width:32px;height:32px}.sdShop .sdUp .sdCardBtn{height:34px}.sdShop .sdUp .tx b{font-size:15px}.sdShop .sdUp .tx span{font-size:11px}.sdShop .sdPractice,.sdMap .sdPractice{margin-top:6px}
 .sdCard .sdRow{flex-wrap:wrap}
 @media (prefers-reduced-motion:reduce){.sdLifeFill{transition:none}}
@@ -3673,11 +3676,17 @@ signInBtn.addEventListener("click", async () => {
   let G = null;
   const input = { down: false, x: 400, y: 360 };
 
+  const TOURNAMENT = false;
+  // Phone-test tools for the owner, shown only on the round-3 preview address (not on any other site):
+  // every level open, and a button that sets the upgrades a player usually has at levels 25/35/45/50.
+  const TEST_TOOLS = /^feature-sd-balance-r3\./.test(location.hostname);
+  function typicalUpgrades(L) { const end = { dmg: 11, rate: 12, hp: 13, ammo: 5, shield: 5 }, u = {}; for (const k of UPG_KEYS) u[k] = Math.round(end[k] * L / 50); return u; }   // a tournament mode would set this: no comeback help there
+  function comebackFor(L) { return !TOURNAMENT && (P.fails[L] || 0) >= 2 ? 1.1 : 1; }
   function newGame(level) {
     const M = playerMul();
     G = {
       state: "intro", level: level || P.unlocked, mul: M, time: 0, runTime: 0, wave: 0, spawnQ: [], spawnT: 0, plan: null, bannerT: 0,
-      cabin: { hp: M.hp, max: M.hp, hitT: 0 }, shield: { on: 0, cd: 0, n: 2 },
+      cabin: { hp: M.hp * comebackFor(level || P.unlocked), max: M.hp * comebackFor(level || P.unlocked), hitT: 0 }, shield: { on: 0, cd: 0, n: 2 },
       hero: { aim: 0.1, recoil: 0, fireT: 0, throwT: 0 },
       weapon: "rifle", shells: 24, grenades: 5 + M.ammo, rockets: 3 + M.ammo, armed: null,   // armed: "grenade" | "rocket"
       enemies: [], shots: [], goo: [], fx: [], drops: [], floats: [],
@@ -3690,8 +3699,9 @@ signInBtn.addEventListener("click", async () => {
   // ---------------------------------------------------------------- waves and spawning
   function startWave(n) {
     G.wave = n; G.plan = wavePlan(n); G.spawnQ = G.plan.list.slice(); G.spawnT = 0.8;
+    if (n > 1) G.shield.n = Math.min(2, G.shield.n + 1);
     if (n > 1) { G.shells = Math.min(48, G.shells + 12); G.grenades = Math.min(9 + G.mul.ammo, G.grenades + 1); G.rockets = Math.min(6 + G.mul.ammo, G.rockets + 1); }
-    showBanner(n === 1 ? "Level " + G.level : "Wave " + n, isBossLevel(G.level) && n === WAVES ? "The Swamp King rises!" : n === 1 ? "Wave 1 of " + WAVES : "Defend the cabin!", 1.8);
+    showBanner(n === 1 ? "Level " + G.level : "Wave " + n, isBossLevel(G.level) && n === WAVES ? "The Swamp King rises!" : n === 1 ? (comebackFor(G.level) > 1 ? "Cabin +10% after " + P.fails[G.level] + " tries" : "Wave 1 of " + WAVES) : "Defend the cabin!", 1.8);
     G.state = "play"; updateHud();
   }
   function spawn(type) {
@@ -3743,7 +3753,8 @@ signInBtn.addEventListener("click", async () => {
   }
   function useShield() {
     if ((G.state !== "play" && G.state !== "between") || G.shield.on > 0 || G.shield.cd > 0 || G.shield.n <= 0) return;
-    G.shield.n -= 1; G.shield.on = G.mul.shield; G.shield.cd = 12; updateHud();
+    G.shield.n -= 1; G.shield.on = G.mul.shield; G.shield.cd = 8; updateHud();
+    for (const e of G.enemies) if (!e.dead && !ENEMY[e.type].boss && e.x < CABIN_X + 70 + 60) { e.x += 70; e.slow = 1.5; if (e.state === "bite") e.state = "swim"; }
   }
   function damage(e, dmg) {
     e.hp -= dmg; e.hit = 0.12;
@@ -3791,10 +3802,11 @@ signInBtn.addEventListener("click", async () => {
         else { e.spitT -= dt; if (e.spitT <= 0) { e.spitT = rnd(3.2, 4.2); const tx = CABIN_X - 30, ty = 290, T = 1.2; G.goo.push({ x: e.x - 12, y: e.y - 40, vx: (tx - e.x) / T, vy: (ty - (e.y - 40)) / T - 0.5 * 500 * T, g: 500, dmg: d.spit * G.plan.dmgMul }); } }
         continue;
       }
+      if (e.slow > 0 && !d.boss) continue;
       const sp = d.speed * (G.plan ? G.plan.spdMul : 1);
       if (d.air) { e.x -= sp * dt; if (e.x < 420) e.baseY += (250 - e.baseY) * Math.min(1, dt * 1.5); e.y = e.baseY + Math.sin(e.t * 3) * 20; if (e.x <= CABIN_X - 30) { e.x = CABIN_X - 30; hurtCabin(d.dps * dt * G.plan.dmgMul); } continue; }
       if (e.x > CABIN_X + e.r * 0.8) e.x -= sp * dt;
-      else { e.state = "bite"; hurtCabin(d.dps * dt * (d.boss ? Math.sqrt(G.plan.dmgMul) : G.plan.dmgMul)); }
+      else { e.state = "bite"; hurtCabin(d.dps * dt * (d.boss ? G.plan.bossBite : G.plan.dmgMul)); }
       if (d.boss) { e.summonT -= dt; if (e.summonT <= 0) { e.summonT = 7; G.shake = 0.3; spawn("croc"); spawn("croc"); G.floats.push({ x: e.x, y: e.y - 110, text: "ROAR!", t: 0, col: "#ffb347" }); } }
     }
     for (const s of G.shots) {
@@ -3845,6 +3857,7 @@ signInBtn.addEventListener("click", async () => {
     const L = G.level, earned = G.stats.score, stars = won ? starsFor() : 0;
     // practice progress: coins are kept win or lose, the next level opens on a win
     P.coins += earned;
+    if (won) delete P.fails[L]; else P.fails[L] = (P.fails[L] || 0) + 1;
     if (won) { P.stars[L] = Math.max(P.stars[L] || 0, stars); if (L < LEVELS) P.unlocked = Math.max(P.unlocked, L + 1); }
     saveProgress();
     const accu = G.stats.shots ? Math.round(100 * G.stats.hits / G.stats.shots) : 0;
@@ -3899,6 +3912,7 @@ ${done ? "<p>More worlds are coming. You can replay any level for more stars and
     sheet(`<div class="sdCard sdMap"><h2>Swamp Defense</h2><p class="sdWorld">World 1 \u00b7 Moon Swamp \u00b7 levels 1\u2013${LEVELS} \u00b7 \u2605 ${total}/${LEVELS * 3}</p>
 <div class="sdCoinLine"><i>${ICON.coin}</i><span id="sdMapCoins">${P.coins.toLocaleString("en-US")}</span> practice coins</div>
 <div class="sdGrid" id="sdGrid">${cells}</div>
+${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${[25, 35, 45, 50].map(L => `<button type="button" class="sdCardBtn" data-sd="kit" data-l="${L}">Lv ${L}</button>`).join("")}</div>` : ""}
 <div class="sdRow"><button type="button" class="sdCardBtn go" data-sd="start">Play level ${P.unlocked}</button><button type="button" class="sdCardBtn" data-sd="upgrades">Upgrades</button><button type="button" class="sdCardBtn" data-sd="help">How to play</button><button type="button" class="sdCardBtn" data-sd="exit">Exit</button></div>
 <p class="sdPractice">Practice mode \u00b7 progress is saved on this phone \u00b7 no SAVO, KLV or items are won or spent.</p></div>`);
     const nx = document.querySelector("#sdGrid .next"); if (nx && nx.scrollIntoView) nx.scrollIntoView({ block: "nearest" });
@@ -4392,6 +4406,7 @@ ${done ? "<p>More worlds are coming. You can replay any level for more stars and
         else if (a === "map") { if (G.state === "paused") { G.state = "intro"; G.enemies = []; } mapSheet(); }
         else if (a === "upgrades") upgradesSheet();
         else if (a === "help") helpSheet();
+        else if (a === "kit" && TEST_TOOLS) { const L = Number(b.dataset.l); P.unlocked = LEVELS; P.upg = typicalUpgrades(L); saveProgress(); playLevel(L); }
         else if (a === "buy") { buyUpgrade(b.dataset.u); upgradesSheet(); updateHud(); }
         else if (a === "exit") close();
         return;
@@ -4421,7 +4436,7 @@ ${done ? "<p>More worlds are coming. You can replay any level for more stars and
       bindInput();
     }
     root.classList.remove("hidden"); opened = true;
-    loadProgress(); newGame(P.unlocked); layout(); mapSheet(); draw();
+    loadProgress(); if (TEST_TOOLS) P.unlocked = LEVELS; newGame(P.unlocked); layout(); mapSheet(); draw();
     lastT = 0; acc = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
   }
   function close() {

@@ -9,7 +9,8 @@ Goals for a fun, fair campaign:
   - skilled: clears every level, almost always on the first try
   - average (about 63% accuracy, like the owner's test): wins 50-75% of new levels on the first
     try and finishes world 1 without getting stuck (at most a few retries per level)
-  - beginner: keeps progressing by replaying levels and buying upgrades
+  - beginner: keeps progressing by replaying levels and buying upgrades (past the level-20 boss)
+Every bot taps the shield when the cabin is below 60% and something is biting it.
   - a boss appears on every 10th level and the level-clear card shows after 3 waves
 """
 import statistics, sys
@@ -39,9 +40,10 @@ BOT = """
   if (B.wait > 0) { B.wait -= 1; } else { B.aim = t; B.wait = lv.react; }
   const a = B.aim && T.find(e => Math.abs(e.x - B.aim.x) < 60 && e.type === B.aim.type) || t;
   const n = () => (R() + R() + R() - 1.5) * lv.noise * 1.4;
+  B.max = Math.max(B.max || 0, st.cabin);   // every player taps the shield when the cabin is in trouble
+  if (st.cabin < 0.6 * B.max && T.some(e => e.bite) && st.shield.n > 0 && st.shield.on === 0 && st.shield.cd === 0) D.shield();
   if (lv.items) {
     const near = T.filter(e => e.x < 420).length;
-    if (st.cabin < 55 && T.some(e => e.bite) && st.shield.n > 0 && st.shield.on === 0 && st.shield.cd === 0) D.shield();
     if (!st.armed && st.rockets > 0 && T.some(e => (e.type === "boss" || e.type === "bigcroc") && e.hp > 90) && R() < 0.25) {
       const big = T.find(e => e.type === "boss") || T.find(e => e.type === "bigcroc"); D.arm("rocket"); D.aim(big.x + n(), big.y + n()); D.hold(true); return "rocket";
     }
@@ -129,7 +131,7 @@ if "average" in results:
     check(f"average player wins 45-85% of new levels 21-50 on the first try (got {100*fr:.0f}%; levels 1-20 are the gentle start)", 0.45 <= fr <= 0.85)
 if "beginner" in results:
     rows, stuck = results["beginner"]
-    check("beginner gets past level 10 by replaying and upgrading", rows[-1]["L"] > 10)
+    check("beginner gets past the level-20 boss by replaying and upgrading", rows[-1]["L"] > 20)
 allrows = [r for rs, _ in results.values() for r in rs]
 check("a boss appears on every 10th level that is played", all(r["boss_ok"] for r in allrows))
 check("the level-clear card shows after 3 waves", all(r["card"] for r in allrows))
