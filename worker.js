@@ -641,8 +641,8 @@ function sanitizeProgress(raw) {
   const lk = raw.locked || {};
   const lc = lk.chests || {};
   out.locked = { chests: {} };
-  for (const k of LOCKABLE_MATERIALS) out.locked[k] = Math.min(progressInt(lk[k], big), out.miners[k]);
-  for (const t of CHEST_TYPES) out.locked.chests[t] = Math.min(progressInt(lc[t], big), out.chests[t]);
+  for (const k of LOCKABLE_MATERIALS) out.locked[k] = progressInt(lk[k], big);
+  for (const t of CHEST_TYPES) out.locked.chests[t] = progressInt(lc[t], big);
   // Wallets that already played before these protections (no starter-lock record yet, 30+ active
   // mining actions) keep market access instead of waiting for new verified days. Decided once, then
   // kept by the server; new wallets never get it.
@@ -659,14 +659,17 @@ function sanitizeProgress(raw) {
       out.marketOffers.push({ id: String(offer.id || "").slice(0, 32), material: offer.material, quantity, price });
     }
   }
+  clampLocks(out);
   return out;
 }
 
 const LOCKABLE_MATERIALS = ["stone", "copper", "iron", "crystal"];
 const CHEST_TYPES = ["common", "rare", "epic", "legendary"];
-// Keeps every starter lock within what the player holds (spending reduces the lock first).
+// Keeps every starter lock within what the player holds, counting items parked in the old local
+// offer list too: moving starter items there and back must never shrink the lock.
 function clampLocks(progress) {
-  for (const k of LOCKABLE_MATERIALS) progress.locked[k] = Math.max(0, Math.min(progress.locked[k], progress.miners[k]));
+  const parked = offerTotals(progress);
+  for (const k of LOCKABLE_MATERIALS) progress.locked[k] = Math.max(0, Math.min(progress.locked[k], progress.miners[k] + parked[k]));
   for (const t of CHEST_TYPES) progress.locked.chests[t] = Math.max(0, Math.min(progress.locked.chests[t], progress.chests[t]));
 }
 // Spends materials in a game action (training, forge): starter items are used first.

@@ -340,3 +340,78 @@ test("a brand-new wallet is never grandfathered, whatever its first upload claim
   assert.equal(p.miningStats.days, 0);
   assert.equal((await create(db, w, "stone", 1, "copper", 1)).status, 403);
 });
+
+// ---------- attempts to unlock starter items indirectly ----------
+test("exploit attempt: parking starter items in the old local offer list and taking them back does not unlock them", async () => {
+  const db = makeDb();
+  const w = alt(17);
+  assert.equal((await upload(db, w, P(STARTER))).status, 200);
+  // Step 1: move 300 stone from the inventory into the old (local) offer list.
+  const a = prog(db, w);
+  a.miners.stone = 0;
+  a.marketOffers = [{ id: "x1", material: "stone", quantity: 300, price: 1 }];
+  assert.equal((await upload(db, w, a, ver(db, w))).status, 200);
+  // Step 2: remove the local offer and put the 300 stone back in the inventory.
+  const b = prog(db, w);
+  b.miners.stone = 300;
+  b.marketOffers = [];
+  assert.equal((await upload(db, w, b, ver(db, w))).status, 200);
+  const p = prog(db, w);
+  assert.equal(p.miners.stone, 300);
+  assert.equal(p.locked.stone, 300, "the lock must survive the round trip");
+  assert.equal((await create(db, w, "stone", 1, "copper", 1, OPEN)).status, 409);
+});
+
+test("exploit attempt: a first upload that claims its items are already unlocked is still locked", async () => {
+  const db = makeDb();
+  const w = alt(18);
+  const claim = P(STARTER);
+  claim.locked = { stone: 0, copper: 0, iron: 0, crystal: 0, chests: { common: 0, rare: 0, epic: 0, legendary: 0 } };
+  assert.equal((await upload(db, w, claim)).status, 200);
+  const p = prog(db, w);
+  assert.deepEqual([p.locked.stone, p.locked.copper, p.locked.iron, p.locked.crystal, p.locked.chests.common], [300, 200, 100, 100, 5]);
+});
+
+test("exploit attempt: crystals from starter chests cannot pay for an offer", async () => {
+  const db = makeDb();
+  seed(db, MAIN, { miners: { stone: 100 }, days: 5 });
+  const offer = await create(db, MAIN, "stone", 100, "crystal", 1, OPEN);
+  const w = alt(19);
+  assert.equal((await upload(db, w, P({ chests: { rare: 3 } }))).status, 200);
+  for (let i = 0; i < 3; i++) assert.equal((await call(db, w, "POST", "/api/player/chest/open", { type: "rare" })).status, 200);
+  assert.ok(prog(db, w).miners.crystal >= 30);
+  const r = await accept(db, w, offer.data.result.offerId, OPEN);
+  assert.equal(r.status, 409); assert.equal(r.data.starterLocked, true);
+});
+
+test("exploit attempt: many simultaneous offers cannot sell more than the tradeable part", async () => {
+  const db = makeDb();
+  const w = alt(20);
+  seed(db, w, { miners: { stone: 305 }, days: 5 });
+  const p = prog(db, w); p.locked = { stone: 300, copper: 0, iron: 0, crystal: 0, chests: { common: 0, rare: 0, epic: 0, legendary: 0 } };
+  db.sqlite.prepare("UPDATE player_progress SET progress_json = ? WHERE wallet_address = ?").run(JSON.stringify(p), w);
+  const results = await Promise.all(Array.from({ length: 10 }, () => create(db, w, "stone", 5, "copper", 1)));
+  assert.equal(results.filter(r => r.status === 200).length, 1);
+  assert.equal(prog(db, w).miners.stone, 300);
+  assert.equal(prog(db, w).locked.stone, 300);
+});
+
+test("current players lose nothing: an old open offer can still be cancelled or bought, and their items stay tradeable", async () => {
+  const db = makeDb();
+  const old = alt(21);
+  // A light player from before the change (under 30 mining actions): no market access for new moves...
+  seed(db, old, { miners: { stone: 120, copper: 4 }, actions: 5, days: 1 });
+  // ...but an offer they opened earlier is still theirs.
+  db.sqlite.exec("CREATE TABLE IF NOT EXISTS market_offers (id INTEGER PRIMARY KEY AUTOINCREMENT, seller_wallet TEXT NOT NULL, give_item TEXT NOT NULL, give_amount INTEGER NOT NULL, want_item TEXT NOT NULL, want_amount INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'open', buyer_wallet TEXT, fee INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, closed_at TEXT)");
+  db.sqlite.prepare("INSERT INTO market_offers (seller_wallet, give_item, give_amount, want_item, want_amount) VALUES (?, 'stone', 20, 'copper', 2)").run(old);
+  db.sqlite.prepare("INSERT INTO market_offers (seller_wallet, give_item, give_amount, want_item, want_amount) VALUES (?, 'stone', 10, 'copper', 1)").run(old);
+  assert.equal((await cancel(db, old, 1)).status, 200);
+  assert.equal(prog(db, old).miners.stone, 140);
+  seed(db, MAIN, { miners: { copper: 5 }, days: 5 });
+  assert.equal((await accept(db, MAIN, 2)).status, 200);
+  assert.equal(prog(db, old).miners.copper, 5); // seller paid as before
+  const p = prog(db, old);
+  assert.equal(p.locked.stone, 0); assert.equal(p.locked.copper, 0);
+  // Nothing they own was removed or locked by the change.
+  assert.equal(p.miners.stone, 140);
+});
