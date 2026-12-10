@@ -45,35 +45,43 @@ DAILY_MISSIONS_ENABLED = "true"
 # To turn off again: remove this line.
 NEW_MATERIALS_ENABLED = "true"
 
-# SAVO Lucky Wheel. Everything below is OFF: no WHEEL_* variable is set, so the wheel, its payouts
-# and its cron work do nothing. Turning it on needs the owner's written authorization, in this order
-# (details in signer/README.md):
-#   1. apply worker/migrations/0004_lucky_wheel.sql to D1;
-#   2. deploy the separate signer Worker (signer/) and set its secrets;
-#   3. uncomment the [[services]] binding and the cron below, and set SIGNER_SHARED_SECRET here as a secret;
-#   4. set WHEEL_REWARDS_WALLET (public address), then WHEEL_TEST_WALLETS for a test, then WHEEL_PAYOUTS_ENABLED.
+# ---- SAVO Lucky Wheel: current state ----------------------------------------------------------------
+# (1) Connection and cron: ACTIVE. The [[services]] binding to the reward signer (savo-rewards-signer,
+#     deployed by the owner on 2026-12-09) and the every-minute cron below are on. While payouts are
+#     off, the cron does nothing.
+# (2) Wheel: TEST MODE ONLY. WHEEL_ENABLED is not set; WHEEL_TEST_WALLETS (above) is the only wallet
+#     that sees and spins the wheel. It needs the tables of migration 0004 (applied by the owner in the
+#     D1 console on 2026-12-09; it only adds wheel_* tables). Game prizes are given; SAVO, KLV and NFT
+#     prizes wait as "queued".
+# (3) On-chain payouts: OFF. Nothing is sent while WHEEL_PAYOUTS_ENABLED is not "true". Even then the
+#     code also requires the REWARD_SIGNER binding, WHEEL_REWARDS_WALLET (above) and a
+#     SIGNER_SHARED_SECRET of at least 32 characters, stored as an encrypted Secret in BOTH Workers
+#     (never in this file).
+# Any payout in "review" pauses all payouts: 24 hours, then until the owner resolves it in D1
+# (signer/README.md, "Resolving a pause").
+#
+# Next steps, each only with the owner's written authorization (details in signer/README.md):
+#   a. confirm SIGNER_SHARED_SECRET exists as a Secret in savo-legends-chat and savo-rewards-signer;
+#   b. test with WHEEL_PAYOUTS_ENABLED = "true" for the test wallet only, rewards wallet unfunded
+#      (the signer answers "insufficient funds": the payout shows "waiting");
+#   c. a small real payout; d. WHEEL_ENABLED = "true" to open the wheel to everyone.
+#
 # Anti multi-wallet: SAVO, KLV and NFT prizes need WHEEL_MIN_MINE_ACTIONS (default 50) active mining
 # actions AND WHEEL_MIN_MINE_DAYS (default 3) verified mining days: a UTC day counts once the server has
 # recorded MINING_DAY_MIN_ACTIONS (default 10) active mining actions on it.
 # WHEEL_SAVO_DAILY_POOL_UNITS defaults to 1,000 SAVO (1000000 units, SAVO has 3 decimals).
 # KLV prizes stay off until WHEEL_KLV_PRIZE_UNITS and WHEEL_KLV_DAILY_POOL_UNITS are set; NFT prizes
 # until WHEEL_NFT_COLLECTIONS and WHEEL_NFT_DAILY_LIMIT are set.
-#
-# Connection to the reward signer (deployed by the owner on 2026-12-09 as savo-rewards-signer, with its
-# secrets set). SIGNER_SHARED_SECRET is a secret of this Worker too. Payouts still stay OFF until
-# WHEEL_PAYOUTS_ENABLED = "true" is set below.
 [[services]]
 binding = "REWARD_SIGNER"
 service = "savo-rewards-signer"
 
-# Every minute: pays queued wheel prizes and re-checks NFT stock. Does nothing while payouts are off.
 [triggers]
 crons = ["* * * * *"]
 
-# SAVO MINERS mining cycles (Stage 1). OFF: MINING_CYCLES_ENABLED is not set. Turning it on needs the
-# owner's written authorization: apply worker/migrations/0005_mining_cycles.sql, then test with
-# MINING_CYCLES_TEST_WALLETS, then MINING_CYCLES_ENABLED = "true". Defaults: MINING_CYCLE_SECONDS = 1800
-# (30 minutes), MINING_CYCLE_ROLLS = 20 (one cycle = 20 normal mining rolls of the current pickaxe).
+# SAVO MINERS mining cycles: OPEN to every player (MINING_CYCLES_ENABLED = "true" above). Tables:
+# worker/migrations/0005_mining_cycles.sql. Defaults: MINING_CYCLE_SECONDS = 1800 (30 minutes),
+# MINING_CYCLE_ROLLS = 20 (one cycle = 20 normal mining rolls of the current pickaxe).
 
 [observability]
 enabled = true
