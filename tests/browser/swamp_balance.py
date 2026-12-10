@@ -106,6 +106,8 @@ with sync_playwright() as p:
             band = [r for r in rows if a <= r["L"] < a + 10]
             if band: bands.append(f"{a}-{a+9}: first-try {100*sum(r['first'] for r in band)/len(band):.0f}%, tries {statistics.mean(r['tries'] for r in band):.1f}")
         last = rows[-1]
+        early = [r["time"] for r in rows if r["L"] <= 20]
+        print(f"   levels 1-20 median time {statistics.median(early):.0f}s" if early else "")
         print(f"{name:9s} reached L{last['L']}{' (stuck)' if stuck else ''}  acc {statistics.median(r['acc'] for r in rows)}%  level time {statistics.median(r['time'] for r in rows):.0f}s  upgrades at end {last['upg']}")
         for s in bands: print("   ", s)
         pg.close()
