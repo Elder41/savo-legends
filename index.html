@@ -4309,7 +4309,7 @@ ${done ? "<p>More worlds are coming. You can replay any level for more stars and
     if (fogSprite) { for (let i = 0; i < 3; i++) { const w = 340, x = ((t * (8 + i * 4) + i * 260) % (W + w)) - w * 0.6; c.globalAlpha = 0.55; c.drawImage(fogSprite, x, SHORE_Y - 20 + i * 46, w, 80); } c.globalAlpha = 1; }
     for (let i = 0; i < 10; i++) { const x = 250 + ((i * 71 + t * 12) % (W - 250)), y = 160 + Math.sin(t * 1.2 + i) * 30 + i * 9, a = 0.35 + 0.35 * Math.sin(t * 3 + i); glow(c, x, y, 8, `rgba(220,255,140,${(a * 0.5).toFixed(2)})`); c.fillStyle = `rgba(240,255,190,${a.toFixed(2)})`; c.beginPath(); c.arc(x, y, 1.8, 0, TAU); c.fill(); }
     drawLantern(c, t);
-    if (G.cabin.hitT > 0) { c.fillStyle = "rgba(255,60,60,.18)"; c.fillRect(0, 60, 252, 420); }
+    if (G.cabin.hitT > 0) glow(c, 110, 250, 230, "rgba(255,50,50,.30)");   // soft red glow on the cabin when it is hit
     const list = G.enemies.slice().sort((a, b) => (ENEMY[a.type].air ? 1 : 0) - (ENEMY[b.type].air ? 1 : 0) || a.y - b.y);
     for (const e of list) drawEnemy(c, e);
     drawRanger(c);
