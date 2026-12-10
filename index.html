@@ -71,6 +71,25 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
 .smw .sm-big.warn .txt{color:#ff7a7a}
 @keyframes sm-bigpop{0%{opacity:0;transform:translate(-50%,-30%) scale(.4)}14%{opacity:1;transform:translate(-50%,-50%) scale(1.12)}24%{transform:translate(-50%,-50%) scale(1)}78%{opacity:1}100%{opacity:0;transform:translate(-50%,-64%) scale(.96)}}
 @keyframes sm-spin{to{transform:rotate(360deg)}}
+/* finds showcase (server-confirmed materials, one after another, big in the middle) */
+.smw .sm-find{position:absolute;left:50%;top:30%;z-index:6;width:0;height:0;pointer-events:none}
+.smw .sm-find>*{position:absolute;left:0;top:0;transform:translate(-50%,-50%)}
+.smw .sm-find .halo{width:190px;height:190px;border-radius:50%;background:radial-gradient(circle,var(--c) 0%,rgba(0,0,0,0) 65%);opacity:.55;animation:sm-findhalo var(--dur) ease-out forwards}
+.smw .sm-find .rays{width:300px;height:300px;border-radius:50%;background:repeating-conic-gradient(from 0deg,rgba(255,255,255,0) 0deg 9deg,var(--c) 10deg 14deg,rgba(255,255,255,0) 15deg 24deg);-webkit-mask:radial-gradient(circle,#000 18%,transparent 68%);mask:radial-gradient(circle,#000 18%,transparent 68%);opacity:.5;animation:sm-findrays var(--dur) linear forwards}
+.smw .sm-find .art{width:112px;height:112px;filter:drop-shadow(0 6px 0 rgba(42,14,51,.55)) drop-shadow(0 0 18px var(--c));animation:sm-findpop var(--dur) cubic-bezier(.2,1.4,.4,1) forwards}
+.smw .sm-find .art svg{width:100%;height:100%;display:block}
+.smw .sm-find .parts i{position:absolute;left:0;top:0;width:9px;height:9px;margin:-4.5px;background:#fff;border-radius:2px;transform:rotate(45deg) scale(var(--s));box-shadow:0 0 10px var(--c),0 0 3px #fff;animation:sm-findpart var(--dur) ease-out forwards}
+.smw .sm-find .lbl{top:86px;white-space:nowrap;font-size:30px;font-weight:900;color:#fff8ef;-webkit-text-stroke:2px #2a0e33;paint-order:stroke fill;text-shadow:0 4px 0 #2a0e33,0 0 16px var(--c);animation:sm-findtxt var(--dur) ease-out forwards}
+.smw .sm-find .lbl .qt{color:#7ff0b4}
+.smw .sm-find .tier{top:-80px;white-space:nowrap;font-size:17px;font-weight:900;letter-spacing:.06em;color:#fff;padding:3px 12px;border-radius:12px;background:linear-gradient(var(--c),#2a0e33);border:2px solid #2a0e33;box-shadow:0 0 14px var(--c);animation:sm-findtxt var(--dur) ease-out forwards}
+.smw .sm-find.t-epic .art{width:128px;height:128px}
+.smw .sm-find.t-common .rays{opacity:.28}
+@keyframes sm-findpop{0%{opacity:0;transform:translate(-50%,-30%) scale(.2) rotate(-12deg)}22%{opacity:1;transform:translate(-50%,-50%) scale(1.15) rotate(4deg)}34%{transform:translate(-50%,-50%) scale(1) rotate(0)}80%{opacity:1;transform:translate(-50%,-52%) scale(1)}100%{opacity:0;transform:translate(-50%,-70%) scale(.85)}}
+@keyframes sm-findhalo{0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}25%{opacity:.6;transform:translate(-50%,-50%) scale(1.1)}80%{opacity:.45}100%{opacity:0;transform:translate(-50%,-50%) scale(1.3)}}
+@keyframes sm-findrays{0%{opacity:0;transform:translate(-50%,-50%) rotate(0) scale(.5)}20%{opacity:.55}100%{opacity:0;transform:translate(-50%,-50%) rotate(60deg) scale(1.15)}}
+@keyframes sm-findpart{0%{opacity:0;transform:translate(0,0) rotate(45deg) scale(.2)}15%{opacity:1}100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(225deg) scale(var(--s))}}
+@keyframes sm-findtxt{0%,12%{opacity:0;transform:translate(-50%,-30%) scale(.6)}30%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}40%{transform:translate(-50%,-50%) scale(1)}82%{opacity:1}100%{opacity:0;transform:translate(-50%,-70%)}}
+@media (prefers-reduced-motion:reduce){.smw .sm-find .art,.smw .sm-find .lbl,.smw .sm-find .tier,.smw .sm-find .halo,.smw .sm-find .rays{animation:none}.smw .sm-find .rays{display:none}}
 .smw .sm-autopill[aria-pressed="true"].stop{background:linear-gradient(180deg,#ff6a6a,#b3243a);border-color:#ffd0d0;animation:none;min-width:150px;justify-content:center;font-size:17px}
 .smw .sm-autopill.stop i{background:#fff!important;border-radius:3px;box-shadow:none!important}
 /* SAVO LEGENDS look: gold frames, deep purple, crest */
@@ -2336,15 +2355,62 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
   }
   // Big reward card in the middle of the cave: the best thing found on this dig.
   const DROP = { gem: ["Gem", "#ff4f8b"], gold: ["Gold", "#f3c96b"], purple: ["Purple", "#b07cff"], crystal: ["Crystal", "#3fd6e8"], iron: ["Iron", "#c9d6e6"], copper: ["Copper", "#e8873a"], stone: ["Stone", "#a99bb8"] };
-  const bigGem = (c) => `<svg width="58" height="58" viewBox="0 0 64 64" aria-hidden="true"><polygon points="32,4 58,22 48,60 16,60 6,22" fill="${c}"/><polygon points="32,4 44,22 32,60 20,22" fill="#fff" opacity=".28"/><polygon points="6,22 58,22 32,4" fill="#fff" opacity=".35"/><polygon points="16,60 6,22 20,22 32,60" fill="#000" opacity=".18"/><path d="M14 14l4 4M50 10l-3 4" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>`;
-  function bigDrop(key, n, warn) {
-    const fx = el("smFx"); if (!fx) return;
-    root.querySelectorAll(".sm-big").forEach((x) => x.remove());
-    const [name, c] = DROP[key] || [key, "#f3c96b"];
-    const d = document.createElement("div"); d.className = "sm-big" + (warn ? " warn" : ""); d.style.setProperty("--c", c);
-    d.innerHTML = `<div class="tile" style="position:relative">${bigGem(c)}</div><div class="txt"></div>`;
-    d.querySelector(".txt").textContent = warn ? name : name + " +" + n;
-    root.appendChild(d); setTimeout(() => d.remove(), 1600);
+  // ---------- finds showcase: each material the server confirmed for a dig, big in the middle ----------
+  // Only what the server confirmed (the savo:mined event) is shown; a dig with nothing confirmed
+  // shows nothing. It never changes progress or the inventory: those come from the server answer.
+  const FIND = {
+    gem:     { name: "Rare Gem",       c: "#ff4f8b", tier: "epic" },
+    gold:    { name: "Gold Ore",       c: "#ffd23a", tier: "rare" },
+    purple:  { name: "Purple Crystal", c: "#b07cff", tier: "rare" },
+    crystal: { name: "Crystal",        c: "#3fd6e8", tier: "uncommon" },
+    iron:    { name: "Iron",           c: "#c9d6e6", tier: "common" },
+    copper:  { name: "Copper",         c: "#e8873a", tier: "common" },
+    stone:   { name: "Stone",          c: "#a99bb8", tier: "common" }
+  };
+  const FIND_ORDER = ["gem", "gold", "purple", "crystal", "iron", "copper", "stone"];
+  const TIER_LABEL = { epic: "EPIC FIND!", rare: "RARE FIND!", uncommon: "", common: "" };
+  // Illustrated icons in the SAVO MINERS style: thick dark outline, light-to-dark fill, highlights.
+  function findArt(k) {
+    const O = 'stroke="#2a0e33" stroke-width="3.5" stroke-linejoin="round"';
+    const defs = (id, a, b, c) => `<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".55" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient></defs>`;
+    const svg = (inner) => `<svg viewBox="0 0 100 100" width="100" height="100" aria-hidden="true">${inner}</svg>`;
+    if (k === "stone") return svg(defs("fgS", "#d9cfe4", "#a99bb8", "#6a5c7a") + `<path d="M18 70 L24 44 L42 30 L66 34 L82 52 L78 74 L52 82 L28 80 Z" fill="url(#fgS)" ${O}/><path d="M42 30 L48 52 L24 44 M48 52 L78 74 M48 52 L52 82" fill="none" stroke="#6a5c7a" stroke-width="2.5"/><path d="M30 46 L40 36" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".7"/>`);
+    if (k === "copper") return svg(defs("fgC", "#ffc58a", "#e8873a", "#8a3e12") + `<path d="M20 64 C18 44 34 28 52 30 C72 30 84 44 80 62 C78 78 60 84 44 82 C30 80 22 74 20 64 Z" fill="url(#fgC)" ${O}/><circle cx="40" cy="50" r="7" fill="#ffb066" stroke="#8a3e12" stroke-width="2"/><circle cx="62" cy="62" r="5" fill="#ffb066" stroke="#8a3e12" stroke-width="2"/><path d="M34 40 C40 34 48 33 54 34" stroke="#fff" stroke-width="3.5" stroke-linecap="round" fill="none" opacity=".8"/>`);
+    if (k === "iron") return svg(defs("fgI", "#ffffff", "#c9d6e6", "#5a6a80") + `<path d="M14 66 L30 40 L86 40 L70 66 Z" fill="url(#fgI)" ${O}/><path d="M14 66 L70 66 L70 76 L14 76 Z" fill="#8a98ac" ${O}/><path d="M70 66 L86 40 L86 50 L70 76 Z" fill="#6a788c" ${O}/><path d="M34 46 L70 46" stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity=".9"/>`);
+    if (k === "gold") return svg(defs("fgG", "#fff6b0", "#ffd23a", "#b8740a") + `<path d="M16 66 C14 50 26 36 40 38 C46 26 64 24 72 36 C86 38 90 56 80 68 C74 80 56 84 42 80 C28 82 18 76 16 66 Z" fill="url(#fgG)" ${O}/><path d="M30 50 C34 44 40 42 46 43 M58 38 C64 36 68 38 70 42" stroke="#fff" stroke-width="3.5" stroke-linecap="round" fill="none"/><circle cx="62" cy="64" r="3" fill="#fff8d0"/>`);
+    if (k === "gem") return svg(defs("fgM", "#ffd0e2", "#ff4f8b", "#8a0e3a") + `<path d="M50 14 L84 38 L50 88 L16 38 Z" fill="url(#fgM)" ${O}/><path d="M16 38 L84 38 M34 26 L42 38 L50 88 L58 38 L66 26 M42 38 L50 14 L58 38" fill="none" stroke="#8a0e3a" stroke-width="2.2" opacity=".7"/><path d="M28 34 L36 24" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>`);
+    // crystals (cyan) and purple crystals: a cluster of three shards
+    const id = k === "purple" ? "fgP" : "fgK", g = k === "purple" ? defs(id, "#e6d4ff", "#b07cff", "#4a1a9a") : defs(id, "#d8fbff", "#3fd6e8", "#0e6a8a");
+    return svg(g + `<path d="M22 84 L28 46 L38 36 L44 50 L40 84 Z" fill="url(#${id})" ${O}/><path d="M60 84 L62 44 L70 36 L80 48 L76 84 Z" fill="url(#${id})" ${O}/><path d="M38 86 L42 26 L52 10 L62 26 L64 86 Z" fill="url(#${id})" ${O}/><path d="M46 30 L52 16" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><path d="M52 10 L52 86" stroke="#fff" stroke-width="1.6" opacity=".35"/>`);
+  }
+  const finds = { queue: [], t: null };
+  function showFinds(got) {
+    clearTimeout(finds.t); root.querySelectorAll(".sm-find").forEach((x) => x.remove());
+    // a new dig replaces what was still waiting, so the show always matches the latest server answer
+    finds.queue = FIND_ORDER.filter((k) => Number.isSafeInteger(got && got[k]) && got[k] > 0).map((k) => [k, got[k]]);
+    if (!finds.queue.length) return;
+    const each = Math.max(650, Math.min(1100, Math.round(2600 / finds.queue.length)));
+    const next = () => {
+      const item = finds.queue.shift(); if (!item) return;
+      const [k, n] = item, f = FIND[k];
+      const d = document.createElement("div");
+      d.className = "sm-find t-" + f.tier; d.dataset.mat = k; d.dataset.n = String(n);
+      d.style.setProperty("--c", f.c); d.style.setProperty("--dur", each + "ms");
+      let parts = "";
+      if (!REDUCED) for (let i = 0; i < (f.tier === "epic" ? 16 : f.tier === "rare" ? 12 : 8); i++) {
+        const a = (i / (f.tier === "epic" ? 16 : f.tier === "rare" ? 12 : 8)) * Math.PI * 2 + Math.random() * 0.4, r = 70 + Math.random() * 50;
+        parts += `<i style="--x:${Math.round(Math.cos(a) * r)}px;--y:${Math.round(Math.sin(a) * r)}px;--s:${(0.6 + Math.random() * 0.8).toFixed(2)}"></i>`;
+      }
+      d.innerHTML = `<div class="rays"></div><div class="halo"></div><div class="parts">${parts}</div><div class="art">${findArt(k)}</div>` +
+        (TIER_LABEL[f.tier] ? `<div class="tier"></div>` : "") + `<div class="lbl"><span class="nm"></span> <span class="qt"></span></div>`;
+      d.querySelector(".nm").textContent = f.name;
+      d.querySelector(".qt").textContent = "+" + n;
+      const tier = d.querySelector(".tier"); if (tier) tier.textContent = TIER_LABEL[f.tier];
+      root.appendChild(d);
+      setTimeout(() => d.remove(), each + 60);
+      finds.t = setTimeout(next, each);
+    };
+    next();
   }
   function effects(base, extra) {
     const fx = el("smFx"); if (!fx) return;
@@ -2384,8 +2450,8 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
       if (found) for (const [k, re] of [["gem", /(\d+) (?:rare )?gems?/i], ["gold", /(\d+) gold/i], ["purple", /(\d+) purple/i]]) { const x = found[1].match(re); if (x) got[k] = +x[1]; }
       if (confirmed) got = confirmed;
       breakVein(got);
-      const best = ["gem", "gold", "purple", "crystal", "iron", "copper", "stone"].find((k) => got[k] > 0);
-      if (best) bigDrop(best, got[best]);
+      // the big showcase only uses what the server confirmed for this dig
+      if (confirmed) showFinds(confirmed);
       render();
       return;
     }
