@@ -59,6 +59,7 @@ with sync_playwright() as p:
         pg.evaluate("(() => { const d = SwampDefense.debug; d.aim(330, 340); d.hold(true); })()")
         # walk the crocodile into the line of fire, then shoot
         for _ in range(40):
+            pg.evaluate("(() => { const d = SwampDefense.debug, t = d.targets()[0]; if (t && t.x < 600) d.aim(t.x, t.y); })()")
             D("step(0.25)")
             if S()["kills"] >= 1: break
         D("hold(false)"); D("step(1.2)")
