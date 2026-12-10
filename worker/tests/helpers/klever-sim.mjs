@@ -62,6 +62,7 @@ export class KleverSim {
     const { raw, hash, sender, contract } = entry;
     const acc = this.account(sender);
     const fee = raw.KAppFee + raw.BandwidthFee;
+    if (this.failAll) this.failNext = true; // test switch: every executed transaction fails on chain
     let ok = !this.failNext && (acc.assets.KLV || 0) >= fee + (contract.assetId === "KLV" ? contract.amount : 0) &&
       (contract.assetId === "KLV" || (acc.assets[contract.assetId] || 0) >= contract.amount);
     if (this.failNext) this.failNext = false;

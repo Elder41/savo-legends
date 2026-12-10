@@ -53,7 +53,9 @@ owner authorizes each step below in writing.
 
 When the KLV or NFT slice is hidden, the published odds are recomputed from the visible slices
 (exactly what the server draws). SAVO, KLV and NFT prizes unlock after 50 mining actions
-(`WHEEL_MIN_MINE_ACTIONS`), against farming with many new wallets. Average SAVO per spin: 6.3 (6.7 while the KLV and NFT slices are hidden).
+(`WHEEL_MIN_MINE_ACTIONS`) on at least 3 verified UTC days (`WHEEL_MIN_MINE_DAYS`; a day counts after 10 active mining actions,
+`MINING_DAY_MIN_ACTIONS`), against farming
+with many new wallets. Average SAVO per spin: 6.3 (6.7 while the KLV and NFT slices are hidden).
 
 ## NFTs
 
@@ -87,6 +89,33 @@ until `SIGNER_NFT_*` is set. Minting new NFTs is **not** part of this phase.
 Any of these stops payouts at once (spins and prizes keep being recorded and are paid later):
 `SIGNER_PAUSED = "true"` on the signer, or `WHEEL_PAYOUTS_ENABLED = "false"` on the game Worker.
 `WHEEL_ENABLED` unset closes the wheel.
+
+## Automatic pause (any payout in review)
+
+Any payout that goes to `review`, whatever the cause (the signer refused it, its transaction failed
+3 times, it executed but was not visible after one hour, or the on-chain check did not match), pauses
+**all** payouts for 24 hours. The reason is stored in D1 (`wheel_state` row `breaker`, and one
+`pause_log:<time>:<id>` row per pause). Payouts are checked against the pause before every single
+payout, so nothing is sent while it is active.
+
+After 24 hours payouts stay paused **as long as any payout is still in `review`**. Nothing resumes on
+its own: a person must look at each one and decide.
+
+### Resolving a pause (owner, in the D1 console)
+
+1. See what is paused and why:
+   ```sql
+   SELECT key, value, expires_at FROM wheel_state WHERE key = 'breaker' OR key LIKE 'pause_log:%' ORDER BY key;
+   SELECT id, wallet, asset_id, units, tx_hash, last_error FROM wheel_payouts WHERE status = 'review';
+   ```
+2. For each payout in review, check its wallet and `tx_hash` on kleverscan.org.
+   * Already paid on chain, or paid by hand from the rewards wallet: record it as paid.
+     ```sql
+     UPDATE wheel_payouts SET status = 'paid', tx_hash = '<hash>', last_error = 'resolved manually: <note>' WHERE id = '<id>';
+     ```
+   * Putting it back to `queued` does **not** pay it again: the signer keeps that payout id in review,
+     and the payout returns to review with a new 24-hour pause.
+3. When no payout is left in review, payouts resume once the last 24-hour pause has ended.
 
 ## Checking the production schema (read only)
 

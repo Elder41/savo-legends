@@ -619,6 +619,9 @@ function sanitizeProgress(raw) {
   const stats = raw.miningStats || {};
   out.miningStats.actions = progressInt(stats.actions, big);
   out.miningStats.total = progressInt(stats.total, big);
+  // Distinct UTC days with at least one active mining action (server-only). Wallets that mined before
+  // this counter existed start at 1.
+  out.miningStats.days = stats.days === undefined ? (out.miningStats.actions > 0 ? 1 : 0) : progressInt(stats.days, big);
   out.battleStartedAt = progressInt(raw.battleStartedAt, 10000000000000);
   // Today's active mining (Stage 2): server-only counters, reset every UTC day.
   const daily = raw.daily || {};
@@ -689,6 +692,7 @@ function enforceServerAuthority(next, prev) {
   }
   next.miningStats.actions = prev.miningStats.actions;
   next.miningStats.total = prev.miningStats.total;
+  next.miningStats.days = prev.miningStats.days;
   next.battleStartedAt = prev.battleStartedAt;
   next.daily = { ...prev.daily };
   return next;
@@ -719,6 +723,7 @@ function capInitialProgress(next) {
   for (const name of PROGRESS_HEROES) next.heroLevels[name] = Math.min(next.heroLevels[name], c.hero);
   next.miningStats.actions = 0;
   next.miningStats.total = 0;
+  next.miningStats.days = 0;
   next.battleStartedAt = 0;
   next.marketOffers = [];
   next.daily = { day: "", mineActions: 0, mineXp: 0 };
@@ -795,6 +800,12 @@ function applyMiningBonus(progress, drops, cfg, nowMs) {
   return { extra, multiplier: mult, capped: progress.miningBonus.extra >= cfg.dailyCap };
 }
 
+// Active mining actions needed on one UTC day for that day to count (MINING_DAY_MIN_ACTIONS,
+// default 10; never above the daily mining limit when one is set).
+function miningDayThreshold(env, s2) {
+  const n = envInt(env, "MINING_DAY_MIN_ACTIONS", 10, 1000) || 1;
+  return s2 && s2.dailyLimit > 0 ? Math.min(n, s2.dailyLimit) : n;
+}
 async function handlePlayerMine(request, env) {
   if (!env.PLAYER_SESSION_SECRET) {
     return json(request, { ok: false, error: "Player sign-in is not enabled yet." }, 503);
@@ -822,6 +833,10 @@ async function handlePlayerMine(request, env) {
       return json(request, { ok: false, limitReached: true, error: "Daily mining limit reached. Come back tomorrow, or let your miners work in a mining cycle." }, 429);
     }
     progress.daily.mineActions += 1;
+    // A UTC day counts as a verified mining day once that day's active mining reaches the threshold
+    // (counted by the server, once per day). Days follow the server clock: three days cannot be made
+    // in a few minutes.
+    if (progress.daily.mineActions === miningDayThreshold(env, s2)) progress.miningStats.days += 1;
     let xpGained = 0;
     if (s2.openFor(wallet) && progress.daily.mineActions % s2.xpEvery === 0 && progress.daily.mineXp < s2.xpDailyCap) {
       xpGained = 1;
@@ -2090,8 +2105,15 @@ function wheelConfig(env) {
     klvPrize, klvPool, klvEnabled: klvPrize > 0 && klvPool >= klvPrize,
     nftCollections, nftDaily, nftEnabled: nftDaily > 0 && nftCollections.length > 0,
     minMineActions: envInt(env, "WHEEL_MIN_MINE_ACTIONS", 50, 1000000),
+    // Anti multi-wallet: on-chain prizes also need active mining on this many different UTC days.
+    minMineDays: envInt(env, "WHEEL_MIN_MINE_DAYS", 3, 365),
     api: (env.KLEVER_API || "https://api.mainnet.klever.org").replace(/\/+$/, "")
   };
+}
+// SAVO, KLV and NFT prizes need real play: enough active mining actions AND active mining on enough
+// different UTC days, so a bot cannot create a fresh wallet, mine for two minutes and drain the pool.
+function onchainUnlocked(progress, cfg) {
+  return !!progress && progress.miningStats.actions >= cfg.minMineActions && progress.miningStats.days >= cfg.minMineDays;
 }
 function nftCollectionOf(assetId) {
   const m = typeof assetId === "string" && assetId.match(/^([A-Z0-9]{3,10}-[A-Z0-9]{4})\/(\d{1,12})$/);
@@ -2181,7 +2203,7 @@ async function handleWheelStatus(request, env) {
   if (!cfg.openFor(wallet) || !(await wheelTablesReady(env.DB))) return json(request, { ok: true, open: false });
   const now = nowSeconds(), day = utcDay(now * 1000);
   const avail = await wheelAvailability(env.DB, cfg, day);
-  const breaker = await env.DB.prepare("SELECT expires_at FROM wheel_state WHERE key = 'breaker'").first();
+  const pause = await wheelPauseState(env.DB, now);
   const out = {
     ok: true, open: true, testMode: cfg.testMode,
     slices: wheelSlices(cfg, avail).map(publicSlice),
@@ -2191,8 +2213,8 @@ async function handleWheelStatus(request, env) {
       klv: cfg.klvEnabled ? { total: formatKlv(cfg.klvPool), used: formatKlv(Math.min(avail.used.klv, cfg.klvPool)), left: formatKlv(Math.max(0, cfg.klvPool - avail.used.klv)) } : null,
       nft: cfg.nftEnabled ? { dailyLimit: cfg.nftDaily, wonToday: avail.used.nft, available: avail.nftItems.map(i => ({ name: i.name, category: i.category })) } : null
     },
-    payouts: { automatic: cfg.payoutsEnabled, paused: !cfg.payoutsEnabled || (!!breaker && Number(breaker.expires_at) > now) },
-    rules: { cooldownHours: 24, minMineActions: cfg.minMineActions, onePerDay: true }
+    payouts: { automatic: cfg.payoutsEnabled, paused: !cfg.payoutsEnabled || pause.paused },
+    rules: { cooldownHours: 24, minMineActions: cfg.minMineActions, minMineDays: cfg.minMineDays, onePerDay: true }
   };
   if (wallet) {
     const mine = await readProgressRow(env.DB, wallet);
@@ -2202,9 +2224,10 @@ async function handleWheelStatus(request, env) {
     const last = spins[0];
     const nextSpinAt = last ? Math.max(last.created_at + WHEEL_COOLDOWN_SECONDS, last.day === day ? Math.floor(Date.parse(day + "T00:00:00Z") / 1000) + 86400 : 0) : 0;
     const actions = mine ? mine.progress.miningStats.actions : 0;
+    const mineDays = mine ? mine.progress.miningStats.days : 0;
     out.me = {
       canSpin: !!mine && nextSpinAt <= now, nextSpinAt, synced: !!mine,
-      mineActions: actions, onchainPrizesUnlocked: actions >= cfg.minMineActions,
+      mineActions: actions, mineDays, onchainPrizesUnlocked: onchainUnlocked(mine && mine.progress, cfg),
       history: spins.map(s => publicSpin(s, byId.get(s.id)))
     };
   }
@@ -2242,13 +2265,13 @@ async function handleWheelSpin(request, env, ctx) {
     const mine = await readProgressRow(db, wallet);
     if (!mine) return json(request, { ok: false, error: "Sync your progress first." }, 409);
     const avail = attempt === 0 ? avail0 : await wheelAvailability(db, cfg, day);
-    const unlocked = mine.progress.miningStats.actions >= cfg.minMineActions;
+    const unlocked = onchainUnlocked(mine.progress, cfg);
 
     // ---- decide what this slice pays right now ----
     let kind = "game", assetId = null, units = 0, give = slice.give || null, note = null, nftItem = null, label = slice.label;
     if (slice.kind !== "game") {
       let ok = unlocked;
-      if (!unlocked) note = "SAVO, KLV and NFT prizes unlock after " + cfg.minMineActions + " mining actions.";
+      if (!unlocked) note = "SAVO, KLV and NFT prizes unlock after " + cfg.minMineActions + " mining actions on at least " + cfg.minMineDays + " different days.";
       if (ok && slice.kind === "savo" && avail.used.savo + slice.units > cfg.savoPool) { ok = false; note = "Today's SAVO pool is used up."; }
       if (ok && slice.kind === "klv" && (!cfg.klvEnabled || avail.used.klv + cfg.klvPrize > cfg.klvPool)) { ok = false; note = "Today's KLV pool is used up."; }
       if (ok && slice.kind === "nft") {
@@ -2337,10 +2360,27 @@ function checkPayoutTx(tx, payout, cfg) {
   if (c[0].parameter.toAddress !== payout.wallet || Number(c[0].parameter.amount) !== payout.units || transferAsset(tx, 0) !== payout.asset_id) return "mismatch";
   return null;
 }
+// Pauses ALL payouts. The current reason is kept in wheel_state 'breaker'; every pause is also logged
+// as its own row ('pause_log:<time>:<id>') so the history of reasons stays in D1.
 async function tripWheelBreaker(db, reason, seconds) {
   const now = nowSeconds();
-  await db.prepare("INSERT INTO wheel_state (key, value, expires_at) VALUES ('breaker', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at")
-    .bind(String(reason).slice(0, 200), now + seconds).run();
+  const text = String(reason).slice(0, 200);
+  await db.batch([
+    db.prepare("INSERT INTO wheel_state (key, value, expires_at) VALUES ('breaker', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at")
+      .bind(text, now + seconds),
+    db.prepare("INSERT INTO wheel_state (key, value, expires_at) VALUES (?, ?, 0)").bind("pause_log:" + now + ":" + randomId(), text)
+  ]);
+}
+// Payouts are paused while the 24-hour breaker runs AND, after it, for as long as any payout is still
+// in 'review'. A payout leaves 'review' only by a manual decision of the owner in D1 (see
+// signer/README.md, "Resolving a pause"); nothing resumes payouts automatically while one is unresolved.
+async function wheelPauseState(db, now) {
+  const breaker = await db.prepare("SELECT value, expires_at FROM wheel_state WHERE key = 'breaker'").first();
+  const row = await db.prepare("SELECT COUNT(*) AS n FROM wheel_payouts WHERE status = 'review'").first();
+  const unresolved = row ? Number(row.n) : 0;
+  const active = !!breaker && Number(breaker.expires_at) > now;
+  if (!active && !unresolved) return { paused: false, unresolved: 0 };
+  return { paused: true, reason: breaker ? breaker.value : "payout in review", until: active ? Number(breaker.expires_at) : null, manualReviewNeeded: unresolved > 0, unresolved };
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -2362,8 +2402,8 @@ async function processWheelPayouts(env, budgetMs = 25000) {
   try {
     while (Date.now() - started < budgetMs) {
       const now = nowSeconds();
-      const breaker = await db.prepare("SELECT value, expires_at FROM wheel_state WHERE key = 'breaker'").first();
-      if (breaker && Number(breaker.expires_at) > now) { done.stopped = "breaker"; break; }
+      // Checked before EVERY payout: nothing is sent while a pause is active.
+      if ((await wheelPauseState(db, now)).paused) { done.stopped = "breaker"; break; }
       const p = await db.prepare(
         "SELECT * FROM wheel_payouts WHERE status IN ('sending', 'queued', 'waiting') ORDER BY CASE status WHEN 'sending' THEN 0 ELSE 1 END, created_at, id LIMIT 1"
       ).first();
@@ -2412,10 +2452,11 @@ async function processWheelPayouts(env, budgetMs = 25000) {
         done.stopped = r.status; break;
       }
       if (r.status === "review" || r.status === "refused") {
+        // Any payout in review, whatever the cause (refusal, 3 failed transactions, executed but not
+        // visible after an hour...), pauses ALL payouts: 24 hours, then until a person resolves it.
         await setStatus("review", { error: r.status + (r.error ? ": " + r.error : "") }).run();
-        // A refusal is never expected: pause all payouts for a person to look.
-        if (r.status === "refused") { await tripWheelBreaker(db, "signer refused payout " + p.id, 24 * 3600); done.stopped = "refused"; break; }
-        continue;
+        await tripWheelBreaker(db, (r.status === "refused" ? "signer refused payout " : "payout in review ") + p.id + (r.error ? ": " + r.error : ""), 24 * 3600);
+        done.stopped = r.status; break;
       }
       done.stopped = "unavailable"; break; // network trouble: try again on the next run
     }
