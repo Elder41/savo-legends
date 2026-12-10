@@ -393,14 +393,12 @@ body.kgOn .kgHome{display:none}
 @media (max-height:500px) and (min-aspect-ratio:5/4){.kg{--kgTop:56px;--kgRW:168px}.kgLogoImg{width:120px}.kgLogo{top:calc(2px + env(safe-area-inset-top))}.kgCard .t1{font-size:12px}.kgCard .t2{font-size:18px;line-height:20px}.kgNav .kgIc{width:20px;height:20px}.kgTile .kgIc{width:30px;height:24px}}
 
 @media (prefers-reduced-motion:reduce){.kgSpark,.kgCard.c3 svg{animation:none}}
-/* short phones in portrait: slightly smaller feature cards so the fourth one clears the chat button */
-@media (max-aspect-ratio:1/1) and (max-height:720px){.kg{--kgRW:148px}.kgRight{gap:7px}}
-@media (max-aspect-ratio:1/1) and (max-height:650px){.kg{--kgRW:132px}.kgRight{gap:6px}}
-@media (max-aspect-ratio:1/1) and (max-height:590px){.kg{--kgRW:116px}.kgRight{gap:5px}}
-/* short landscape screens: the four feature cards sit in a 2 x 2 grid so Swamp Defense fits under Lucky Wheel */
-@media (max-height:900px) and (min-aspect-ratio:5/4){.kgRight{display:grid!important;grid-template-columns:1fr 1fr;width:min(calc(var(--kgRW) * 2 + 8px), 34vw)!important;gap:8px}}
-@media (max-height:500px) and (min-aspect-ratio:5/4){.kgRight{width:min(calc(var(--kgRW) * 2 + 8px), 42vw)!important}}
-@media (max-height:500px) and (min-aspect-ratio:5/4) and (max-width:720px){.kgCard .t3{display:none}}
+/* Swamp Defense card: only this card is placed; Chests, Tournaments and Lucky Wheel keep their layout.
+   Under Lucky Wheel where there is room; on landscape screens beside Lucky Wheel (to its left). */
+@media (min-aspect-ratio:5/4){.kgCard.c4{position:absolute!important;right:calc(100% + 8px);top:calc(var(--kgRW) * 176 / 356 + 9px);width:100%}}
+/* short phones in portrait: a slimmer Swamp Defense banner so it stays clear of the chat button */
+@media (max-aspect-ratio:1/1) and (max-height:720px){.kgCard.c4{aspect-ratio:auto!important;height:52px;background-size:cover!important;padding:5px 8px!important}.kgCard.c4 .t2{font-size:16px;line-height:17px}.kgCard.c4 .t3{display:none}}
+@media (max-aspect-ratio:1/1) and (max-height:600px){.kgCard.c4{width:calc(100% - 62px);height:62px}.kgCard.c4 .t1{font-size:11px;line-height:12px}}
 </style>
 </head>
 <body>
