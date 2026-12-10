@@ -269,6 +269,15 @@ body.kgOn{overflow:hidden}
 .kgTile small{font-size:8px;color:#d9c8f0;line-height:9px}
 .kgChat{position:absolute;right:12px;bottom:calc(var(--kgTileH) + 22px + env(safe-area-inset-bottom));width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-size:24px;z-index:2;padding:0}
 .kgToast{position:absolute;left:50%;bottom:calc(var(--kgTileH) + 26px);transform:translateX(-50%);z-index:4;max-width:86%;padding:10px 16px;border-radius:14px;font-weight:800;font-size:14px;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
+.kgPick{position:absolute;inset:0;z-index:6;background:rgba(6,3,12,.62);display:flex;align-items:center;justify-content:center}
+.kgPick.hidden{display:none}
+.kgPickCard{width:min(86%,340px);background:linear-gradient(#4a2e6e,#22143a);border:3px solid #f3c96b;border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:10px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.6)}
+.kgPickT{color:#ffd23a;font-size:20px;font-weight:900;text-shadow:0 2px 0 #2a1004}
+.kgPickBtn{border:2.5px solid #1b1220;border-radius:14px;padding:10px 12px;background:linear-gradient(#6a4a9e,#3a2462);color:#fff;text-align:left;box-shadow:0 3px 0 rgba(0,0,0,.45)}
+.kgPickBtn span{display:block;font-weight:900;font-size:17px}
+.kgPickBtn small{display:block;font-size:12px;color:#e8dcff;margin-top:2px}
+.kgPickBtn.sd{background:linear-gradient(#3f8a5a,#1f4f3a)}
+.kgPickX{border:0;background:none;color:#f3c96b;font-weight:800;font-size:14px;padding:6px}
 .kgToast.on{opacity:1}
 /* button on the classic screens that brings the kingdom back */
 .kgHome{position:absolute;left:10px;top:50%;transform:translateY(-50%);z-index:5;display:flex;align-items:center;gap:6px;height:44px;padding:0 14px 0 10px;border-radius:99px;color:#fff8ef;font-weight:900;font-size:14px;border:2px solid transparent;background:linear-gradient(90deg,#9b5cf6,#5b2fb0) padding-box,linear-gradient(160deg,#fff1c2,#f3c96b 30%,#b8801c 60%,#f3c96b) border-box;box-shadow:0 4px 14px rgba(0,0,0,.5);cursor:pointer}
@@ -420,6 +429,12 @@ body.kgOn .kgHome{display:none}
     <button type="button" class="kgTile" data-kg="achievements"><em class="kgIc kgI-ti_achievements" aria-hidden="true"></em><b>Achievements</b></button>
   </nav>
   <button type="button" class="kgChat kgFrame" data-kg="chat" aria-label="Campfire Chat"><i class="kgIc kgI-i_chat" aria-hidden="true"></i></button>
+  <div class="kgPick hidden" id="kgPick" role="dialog" aria-label="Choose a battle"><div class="kgPickCard">
+    <b class="kgPickT">Choose a battle</b>
+    <button type="button" class="kgPickBtn" data-pick="hero"><span>Hero Battle</span><small>Fight with your hero</small></button>
+    <button type="button" class="kgPickBtn sd" data-pick="swamp"><span>Swamp Defense</span><small>New · defend the cabin from the crocodiles (practice prototype)</small></button>
+    <button type="button" class="kgPickX" data-pick="close" aria-label="Close">Close</button>
+  </div></div>
   <div class="kgToast kgFrame" id="kgToast" role="status" aria-live="polite"></div>
 </div>
 <header style="position:relative"><button type="button" class="kgHome" id="kgHome" aria-label="Back to the kingdom">🏰 Home</button><h1>SAVO LEGENDS</h1><p>One kingdom · Two adventures · Shared player world</p></header>
@@ -3295,7 +3310,7 @@ signInBtn.addEventListener("click", async () => {
     home: () => {},
     missions: () => openTab("rewards", "dmPanel"),
     mining: () => openTab("miners", "smWorld"),
-    battles: () => { leave(); const b = $("toBattle"); if (b) b.click(); setTimeout(() => { const s = $("battle"); if (s) s.scrollIntoView({ block: "start" }); }, 60); },
+    battles: () => $("kgPick").classList.remove("hidden"),
     inventory: () => openTab("inventory"),
     market: () => openTab("market"),
     events: () => toast("Events are coming soon. Check the tournaments meanwhile."),
@@ -3314,7 +3329,24 @@ signInBtn.addEventListener("click", async () => {
     achievements: () => openTab("miners", "miningJournal"),
     chat: () => openTab("campfire")
   };
+  // Battles: the hero battle, or the Swamp Defense practice prototype (loaded only when opened;
+  // it never touches progress, inventory, wallets or rewards).
+  function heroBattle() { leave(); const b = $("toBattle"); if (b) b.click(); setTimeout(() => { const s = $("battle"); if (s) s.scrollIntoView({ block: "start" }); }, 60); }
+  function swampDefense() {
+    const go = () => { if (window.SwampDefense) window.SwampDefense.open(); };
+    if (window.SwampDefense) return go();
+    const sc = document.createElement("script"); sc.src = "swamp-defense.js"; sc.onload = go;
+    sc.onerror = () => toast("Swamp Defense could not load. Check your connection.");
+    document.head.appendChild(sc);
+  }
+  $("kgPick").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-pick]"); if (!b && e.target !== $("kgPick")) return;
+    $("kgPick").classList.add("hidden");
+    const k = b ? b.dataset.pick : "close";
+    if (k === "hero") heroBattle(); else if (k === "swamp") swampDefense();
+  });
   K.addEventListener("click", (e) => {
+    if (e.target.closest("#kgPick")) return;
     const b = e.target.closest("[data-kg]");
     if (b && ACTIONS[b.dataset.kg]) ACTIONS[b.dataset.kg]();
   });

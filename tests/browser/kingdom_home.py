@@ -70,9 +70,16 @@ with sync_playwright() as p:
     ok("chests card shows the real chest count", T("kgChestsTxt") == "You have 2 chests")
     ok("missions badge counts missions ready to claim", T("kgMisBadge") == "1" and not pg.evaluate("document.getElementById('kgMisBadge').hidden"))
     SHOTS and pg.screenshot(path=os.path.join(SHOTS, "kingdom_390.png"))
-    cases = [("missions", "rewards"), ("mining", "miners"), ("battles", "battle"), ("inventory", "inventory"), ("market", "market"),
+    cases = [("missions", "rewards"), ("mining", "miners"), ("inventory", "inventory"), ("market", "market"),
              ("chests", "chests"), ("tournaments", "rewards"), ("craft", "miners"), ("upgrades", "heroes"), ("trade", "market"),
              ("achievements", "miners"), ("chat", "campfire")]
+    # Battles opens a picker: Hero Battle goes to the battle section as before.
+    pg.click('#kg [data-kg="battles"]'); pg.wait_for_timeout(200)
+    ok("battles opens the battle picker", pg.evaluate("!document.getElementById('kgPick').classList.contains('hidden')"))
+    pg.click('#kgPick [data-pick="hero"]'); pg.wait_for_timeout(250)
+    opened = (not vis()) and "battle" in visible_section()
+    pg.go_back(); pg.wait_for_timeout(250)
+    ok("Hero Battle opens 'battle' and Back returns to the kingdom", opened and vis(), visible_section())
     for key, sec in cases:
         pg.click(f'#kg [data-kg="{key}"]'); pg.wait_for_timeout(250)
         opened = (not vis()) and sec in visible_section()
