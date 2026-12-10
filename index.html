@@ -3502,7 +3502,7 @@ signInBtn.addEventListener("click", async () => {
   function ink(c, fill, stroke = "#1b1220", lw = 2.5) { c.fillStyle = fill; c.fill(); c.lineWidth = lw; c.strokeStyle = stroke; c.stroke(); }
 
   // Level L (1-50), wave w (1-3). Monsters get stronger every level; a boss closes every 10th level.
-  function levelMul(L) { const k = L > 10 && L % 10 ? 1.15 : 1; /* from level 11: +15% on regular levels, boss levels unchanged */ return { k, hp: k * (1 + 0.1 * (L - 1) + (L > 20 ? 0.02 * (L - 20) : 0)), dmg: k * (1.6 + 0.06 * (L - 1)), spd: 1 + Math.min(0.4, 0.001 * L) }; }
+  function levelMul(L) { const k = L > 10 && L % 10 ? 1.07 : 1; /* from level 11: +7% on regular levels, boss levels unchanged */ return { k, hp: k * (1 + 0.1 * (L - 1) + (L > 20 ? 0.02 * (L - 20) : 0)), dmg: k * (1.6 + 0.06 * (L - 1)), spd: 1 + Math.min(0.4, 0.001 * L) }; }
   function wavePlan(w, L = (G && G.level) || 1) {
     const list = [], add = (t, k) => { for (let i = 0; i < k; i++) list.push(t); };
     const boss = isBossLevel(L) && w === WAVES, base = Math.min(30, 8 + Math.floor(L / 8) + (L <= 20 && !boss ? 3 : 0));
