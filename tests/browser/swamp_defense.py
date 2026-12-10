@@ -17,7 +17,7 @@ def handle(route, req):
 
 with sync_playwright() as p:
     b = p.chromium.launch()
-    for vw, vh, label in ((390, 844, "phone portrait"), (844, 390, "phone landscape"), (430, 932, "big phone portrait"), (375, 667, "small phone portrait")):
+    for vw, vh, label in ((390, 844, "phone portrait"), (844, 390, "phone landscape"), (844, 326, "landscape with browser bar"), (430, 932, "big phone portrait"), (375, 667, "small phone portrait")):
         ctx = b.new_context(viewport={"width": vw, "height": vh}, device_scale_factor=3 if SHOTS else 1, has_touch=True)
         pg = ctx.new_page(); pg.route("**/*", handle)
         errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))

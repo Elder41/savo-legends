@@ -3533,7 +3533,7 @@ signInBtn.addEventListener("click", async () => {
 .sdLife .hi{position:absolute;left:-2px;top:-6px;width:28px;height:28px}
 .sdLifeNum{display:flex;align-items:center;gap:4px;justify-content:center;margin:4px 0 0 18px;color:#fff;font-weight:900;font-size:18px;text-shadow:0 2px 0 #1b1220}
 .sdLifeNum i{width:18px;height:18px;display:block}
-.sdPause{position:absolute;right:16px;top:10px;width:46px;height:46px;border-radius:12px;border:2.5px solid #1b1220;background:linear-gradient(#3a3f4e,#1c1f28);display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 3px 0 rgba(0,0,0,.5)}
+.sdPause{position:absolute;right:16px;top:10px;width:54px;height:54px;border-radius:12px;border:2.5px solid #1b1220;background:linear-gradient(#3a3f4e,#1c1f28);display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 3px 0 rgba(0,0,0,.5)}
 .sdPause i{width:7px;height:20px;background:#fff;border-radius:2px;display:block}
 .sdCoins{position:absolute;right:16px;top:64px;height:32px;min-width:112px;border-radius:16px;background:rgba(12,8,18,.82);border:2px solid rgba(255,255,255,.12);display:flex;align-items:center;gap:6px;padding:0 12px 0 4px;color:#fff;font-weight:900;font-size:19px}
 .sdCoins i{width:28px;height:28px;display:block}
@@ -4074,8 +4074,8 @@ signInBtn.addEventListener("click", async () => {
   function layout() {
     if (!root) return;
     const vw = window.innerWidth, vh = window.innerHeight;
-    const ww = vw > vh ? Math.round(clamp(H * vw / vh, 540, 1300)) : 540;
-    const hh = vh > vw ? Math.round(clamp(540 * vh / vw, H, 1300)) : H;
+    const ww = vw > vh ? Math.round(clamp(H * vw / vh, 540, 1800)) : 540;
+    const hh = vh > vw ? Math.round(clamp(540 * vh / vw, H, 1800)) : H;
     if (hh !== HH || ww !== W || !bg) { W = ww; HH = hh; OFF = Math.round((HH - H) * 0.42); stage.style.width = W + "px"; stage.style.height = HH + "px"; buildBackground(); }
     const k = Math.min(vw / W, vh / HH);
     stage.style.transform = `scale(${k})`;
