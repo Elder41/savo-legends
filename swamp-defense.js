@@ -17,10 +17,11 @@
   if (window.SwampDefense) return;
 
   // ---------------------------------------------------------------- constants
-  const W = 540, H = 540;                 // logical world (square, like the concept)
-  // On a tall phone the stage grows taller (more sky above, more water below) instead of leaving
-  // black bars; the world itself keeps its 540 x 540 coordinates, shifted down by OFF.
-  let HH = H, OFF = 0;
+  const H = 540;                          // logical world height (the concept is 540 x 540)
+  // The stage always takes the exact shape of the screen, so there are no bars: on a wide screen
+  // the swamp gets wider (W grows, more water and trees on the right); on a tall phone it gets
+  // taller (HH grows: more sky above and water below, the 540-high world shifted down by OFF).
+  let W = 540, HH = H, OFF = 0;
   const SHORE_Y = 262;                    // far shore line; water below
   const CABIN_X = 236;                    // monsters stop and attack here (porch edge)
   const LANE_TOP = 318, LANE_BOTTOM = 420;
@@ -78,7 +79,7 @@
 #sdRoot{position:fixed;inset:0;z-index:2000;background:linear-gradient(#0d2238 50%,#0f2a36 50%);display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none;font-family:"Lilita One","Baloo 2",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 #sdRoot.hidden{display:none}
 #sdStage{position:relative;width:540px;height:540px;transform-origin:center center;flex:none}
-#sdCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;border-radius:16px;cursor:crosshair}
+#sdCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
 .sdHud{position:absolute;inset:0;pointer-events:none}
 .sdHud>*{pointer-events:auto}
 .sdLogo{position:absolute;left:12px;top:6px;width:196px;pointer-events:none;text-align:center}
@@ -117,7 +118,7 @@
 .sdBoss .sdLifeFill{background:linear-gradient(#ff8a5a,#d2362e)}
 .sdBanner{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);color:#fff;font-weight:900;font-size:40px;text-shadow:0 4px 0 #2a1004,0 0 18px rgba(255,200,80,.7);pointer-events:none;white-space:nowrap;text-align:center}
 .sdBanner small{display:block;font-size:16px;color:#ffd23a}
-.sdSheet{position:absolute;inset:0;background:rgba(6,3,12,.66);display:flex;align-items:center;justify-content:center;border-radius:16px}
+.sdSheet{position:absolute;inset:0;background:rgba(6,3,12,.66);display:flex;align-items:center;justify-content:center}
 .sdSheet[hidden]{display:none}
 .sdCard{background:linear-gradient(#5a3a1e,#2e1a0c);border:3px solid #ffd23a;border-radius:20px;padding:18px 20px;color:#fff;text-align:center;width:400px;box-shadow:0 10px 30px rgba(0,0,0,.6),inset 0 2px 0 rgba(255,220,160,.35)}
 .sdCard h2{margin:0 0 4px;font-size:28px;color:#ffd23a;text-shadow:0 3px 0 #2a1004}
@@ -183,8 +184,11 @@
   function spawn(type) {
     const d = ENEMY[type], hpMul = G.plan ? G.plan.hpMul : 1;
     const e = { id: G.nextId++, type, hp: d.hp * hpMul, max: d.hp * hpMul, r: d.r, x: W + d.r + 10, y: rnd(LANE_TOP, LANE_BOTTOM), t: rnd(0, 3), slow: 0, hit: 0, state: "swim", rise: 0, spitT: rnd(1.2, 2.2), summonT: 6 };
+    // On a wide screen monsters rise out of the water within reach instead of swimming across the
+    // whole extra width, so a wave takes the same time on every phone.
+    if (W > 640) e.x = d.boss ? 640 : d.air ? rnd(680, 780) : rnd(600, Math.min(W - 40, 760));
     if (d.air) { e.y = rnd(150, 230); e.baseY = e.y; }
-    if (type === "spitter") { e.x = rnd(330, 480); e.state = "rise"; }
+    if (type === "spitter") { e.x = rnd(330, W - 60); e.state = "rise"; }
     if (d.boss) { e.y = 392; const b = document.getElementById("sdBoss"); if (b) b.hidden = false; }
     G.enemies.push(e);
   }
@@ -298,7 +302,7 @@
     for (const d of G.drops) {
       d.t += dt;
       if (d.t < 0.55) { d.x += d.vx * dt; d.vy += 800 * dt; d.y += d.vy * dt; }
-      else { d.x += (440 - d.x) * Math.min(1, dt * 7); d.y += (80 - d.y) * Math.min(1, dt * 7); }
+      else { d.x += (W - 100 - d.x) * Math.min(1, dt * 7); d.y += (80 - OFF - d.y) * Math.min(1, dt * 7); }
       if (d.t > 1.05 && !d.done) { d.done = true; G.stats.score += d.value; }
     }
     for (const f of G.floats) f.t += dt;
@@ -376,7 +380,12 @@
     if (OFF > 0 || HH > H) {
       c.fillStyle = "#0d2238"; c.fillRect(0, 0, W, OFF + 2);
       c.fillStyle = "#fff"; for (let i = 0; i < 50; i++) { c.globalAlpha = rnd(0.2, 0.8); c.fillRect(rnd(0, W), rnd(0, OFF + 60), 1.6, 1.6); } c.globalAlpha = 1;
+      // canopy of old swamp trees across the top, with hanging moss
+      c.fillStyle = "#0a1824"; c.beginPath(); c.moveTo(0, 0); for (let x = 0; x <= W; x += 30) c.lineTo(x, Math.min(OFF * 0.55, 140) + Math.sin(x * 0.03) * 18 + rnd(-8, 8)); c.lineTo(W, 0); c.closePath(); c.fill();
+      c.strokeStyle = "rgba(70,120,95,.6)"; c.lineWidth = 2; for (let i = 0; i < 40; i++) { const x = rnd(0, W), y0 = Math.min(OFF * 0.5, 130) + rnd(-10, 10); c.beginPath(); c.moveTo(x, y0); c.quadraticCurveTo(x + 4, y0 + 30, x - 2, y0 + rnd(40, 110)); c.stroke(); }
+      c.strokeStyle = "#0a1824"; c.lineCap = "round"; c.lineWidth = 9; c.beginPath(); c.moveTo(W * 0.62, 0); c.quadraticCurveTo(W * 0.7, OFF * 0.6, W * 0.92, OFF * 0.75); c.stroke();
       c.fillStyle = "#0f2a36"; c.fillRect(0, OFF + H - 2, W, HH - OFF - H + 2);
+      for (let i = 0; i < 8; i++) { const x = rnd(20, W - 20), y = rnd(OFF + H + 20, HH - 20); c.fillStyle = "#2f6a3a"; c.beginPath(); c.ellipse(x, y, 20, 7, 0, 0.3, TAU - 0.1); c.lineTo(x, y); c.fill(); if (i % 3 === 0) { c.fillStyle = "#ff9ad0"; c.beginPath(); c.arc(x + 5, y - 4, 4, 0, TAU); c.fill(); } }
       for (let i = 0; i < 30; i++) { const x = rnd(0, W), y = rnd(OFF + H, HH + 20); c.strokeStyle = i % 2 ? "#1f4f34" : "#2a6a3e"; c.lineWidth = 4; c.beginPath(); c.moveTo(x, y + 10); c.quadraticCurveTo(x + rnd(-10, 10), y - 30, x + rnd(-14, 14), y - rnd(40, 80)); c.stroke(); }
       c.strokeStyle = "rgba(190,240,230,.08)"; c.lineWidth = 2; for (let y = OFF + H + 10; y < HH; y += 26) { c.beginPath(); c.moveTo(0, y); for (let x = 0; x <= W; x += 20) c.lineTo(x, y + Math.sin(x * .05 + y) * 2); c.stroke(); }
       c.translate(0, OFF);
@@ -400,20 +409,21 @@
     };
     deadTree(300, SHORE_Y + 4, 150, 0.7, "#1b3240"); deadTree(470, SHORE_Y + 8, 220, 1.1, "#132630"); deadTree(400, SHORE_Y, 120, 0.55, "#1f3a48");
     // big foreground tree right
-    deadTree(530, 300, 300, 1.4, "#0e1d26");
+    for (let x = 640; x < W - 80; x += 190) deadTree(x + rnd(-30, 30), SHORE_Y + 4, rnd(130, 220), rnd(0.6, 1), x % 2 ? "#1b3240" : "#132630");
+    deadTree(W - 10, 300, 300, 1.4, "#0e1d26");
     // water
     g = c.createLinearGradient(0, SHORE_Y, 0, H); g.addColorStop(0, "#2d6a74"); g.addColorStop(0.35, "#1f4f5c"); g.addColorStop(1, "#0f2a36");
     c.fillStyle = g; c.fillRect(0, SHORE_Y, W, H - SHORE_Y);
     c.fillStyle = "rgba(230,255,245,.25)"; for (let i = 0; i < 7; i++) c.fillRect(330 + rnd(-30, 30), SHORE_Y + 8 + i * 7, rnd(20, 60), 2);
-    c.fillStyle = "rgba(150,200,190,.12)"; for (let i = 0; i < 4; i++) { c.beginPath(); c.ellipse(rnd(250, 540), SHORE_Y + rnd(0, 30), rnd(60, 120), 10, 0, 0, TAU); c.fill(); }
+    c.fillStyle = "rgba(150,200,190,.12)"; for (let i = 0; i < 4; i++) { c.beginPath(); c.ellipse(rnd(250, W), SHORE_Y + rnd(0, 30), rnd(60, 120), 10, 0, 0, TAU); c.fill(); }
     // reeds bottom right, lily pads
-    for (let i = 0; i < 22; i++) { const x = rnd(300, 540), y = rnd(470, 540); c.strokeStyle = i % 2 ? "#2f6a3a" : "#3f8a46"; c.lineWidth = 4; c.beginPath(); c.moveTo(x, y + 10); c.quadraticCurveTo(x + rnd(-10, 10), y - 30, x + rnd(-14, 14), y - rnd(40, 70)); c.stroke(); }
-    for (let i = 0; i < 5; i++) { const x = rnd(260, 520), y = rnd(SHORE_Y + 30, 460); c.fillStyle = "#3f7a3a"; c.beginPath(); c.ellipse(x, y, 16, 5, 0, 0.3, TAU - 0.1); c.lineTo(x, y); c.fill(); }
+    for (let i = 0; i < Math.round(22 * W / 540); i++) { const x = rnd(300, W), y = rnd(470, 540); c.strokeStyle = i % 2 ? "#2f6a3a" : "#3f8a46"; c.lineWidth = 4; c.beginPath(); c.moveTo(x, y + 10); c.quadraticCurveTo(x + rnd(-10, 10), y - 30, x + rnd(-14, 14), y - rnd(40, 70)); c.stroke(); }
+    for (let i = 0; i < Math.round(5 * W / 540); i++) { const x = rnd(260, W - 20), y = rnd(SHORE_Y + 30, 460); c.fillStyle = "#3f7a3a"; c.beginPath(); c.ellipse(x, y, 16, 5, 0, 0.3, TAU - 0.1); c.lineTo(x, y); c.fill(); }
     drawCabin(c);
   }
   function drawCabin(c) {
     // stilts into the water
-    c.fillStyle = "#3a2212"; for (const x of [10, 80, 150, 212]) { rr(c, x, 330, 13, 160, 3); c.fill(); }
+    c.fillStyle = "#3a2212"; for (const x of [10, 80, 150, 212]) { rr(c, x, 330, 13, Math.max(160, HH - OFF - 330 + 20), 3); c.fill(); }
     c.fillStyle = "rgba(0,0,0,.25)"; c.fillRect(0, 352, 236, 10);
     // back wall planks + window
     c.fillStyle = "#6b4426"; c.fillRect(0, 150, 200, 190);
@@ -582,7 +592,7 @@
     // moving water lines and fireflies
     c.strokeStyle = "rgba(190,240,230,.16)"; c.lineWidth = 2;
     for (let i = 0; i < 6; i++) { const y = SHORE_Y + 12 + i * 22; c.beginPath(); for (let x = 236; x <= W; x += 16) c.lineTo(x, y + Math.sin(x * 0.05 + t * 1.4 + i) * 2); c.stroke(); }
-    for (let i = 0; i < 8; i++) { const x = 250 + ((i * 71 + t * 12) % 290), y = 170 + Math.sin(t * 1.2 + i) * 30 + i * 9; c.fillStyle = `rgba(220,255,150,${0.35 + 0.35 * Math.sin(t * 3 + i)})`; c.beginPath(); c.arc(x, y, 2.2, 0, TAU); c.fill(); }
+    for (let i = 0; i < 8; i++) { const x = 250 + ((i * 71 + t * 12) % (W - 250)), y = 170 + Math.sin(t * 1.2 + i) * 30 + i * 9; c.fillStyle = `rgba(220,255,150,${0.35 + 0.35 * Math.sin(t * 3 + i)})`; c.beginPath(); c.arc(x, y, 2.2, 0, TAU); c.fill(); }
     drawLantern(c, t);
     if (G.cabin.hitT > 0) { c.fillStyle = "rgba(255,60,60,.16)"; c.fillRect(0, 60, 250, 420); }
     const list = G.enemies.slice().sort((a, b) => (ENEMY[a.type].air ? 1 : 0) - (ENEMY[b.type].air ? 1 : 0) || a.y - b.y);
@@ -629,8 +639,9 @@
   function layout() {
     if (!root) return;
     const vw = window.innerWidth, vh = window.innerHeight;
-    const hh = vh > vw ? Math.round(clamp(W * vh / vw, H, 760)) : H;
-    if (hh !== HH || !bg) { HH = hh; OFF = Math.round((HH - H) * 0.42); stage.style.height = HH + "px"; buildBackground(); }
+    const ww = vw > vh ? Math.round(clamp(H * vw / vh, 540, 1300)) : 540;
+    const hh = vh > vw ? Math.round(clamp(540 * vh / vw, H, 1300)) : H;
+    if (hh !== HH || ww !== W || !bg) { W = ww; HH = hh; OFF = Math.round((HH - H) * 0.42); stage.style.width = W + "px"; stage.style.height = HH + "px"; buildBackground(); }
     const k = Math.min(vw / W, vh / HH);
     stage.style.transform = `scale(${k})`;
     const scale = Math.max(1, Math.min(3, k * (window.devicePixelRatio || 1)));

@@ -17,7 +17,7 @@ def handle(route, req):
 
 with sync_playwright() as p:
     b = p.chromium.launch()
-    for vw, vh, label in ((390, 844, "phone portrait"), (844, 390, "phone landscape")):
+    for vw, vh, label in ((390, 844, "phone portrait"), (844, 390, "phone landscape"), (430, 932, "big phone portrait"), (375, 667, "small phone portrait")):
         ctx = b.new_context(viewport={"width": vw, "height": vh}, device_scale_factor=3 if SHOTS else 1, has_touch=True)
         pg = ctx.new_page(); pg.route("**/*", handle)
         errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
@@ -27,12 +27,17 @@ with sync_playwright() as p:
         S = lambda: pg.evaluate("SwampDefense.debug.state()")
 
         pg.click('#kg [data-kg="battles"]'); pg.wait_for_timeout(200)
+        pg.click('#kgPick [data-pick="hero"]'); pg.wait_for_timeout(300)
+        ok(f"[{label}] Hero Battle still opens the battle arena", pg.locator("#battle").is_visible() and not pg.locator("#kg").is_visible())
+        pg.go_back(); pg.wait_for_timeout(300)
+        pg.click('#kg [data-kg="battles"]'); pg.wait_for_timeout(200)
         ok(f"[{label}] Battles shows Hero Battle and Swamp Defense", pg.locator('#kgPick [data-pick="hero"]').is_visible() and pg.locator('#kgPick [data-pick="swamp"]').is_visible())
         pg.click('#kgPick [data-pick="swamp"]'); pg.wait_for_timeout(600)
         ok(f"[{label}] Swamp Defense opens with its intro", pg.locator("#sdRoot").is_visible() and "Swamp Defense" in pg.inner_text("#sdSheet"))
         ok(f"[{label}] intro says it is practice (no SAVO, KLV or items)", "no SAVO, KLV or items" in pg.inner_text("#sdSheet"))
         box = pg.locator("#sdStage").bounding_box()
         ok(f"[{label}] the whole game fits the screen", box["x"] >= -1 and box["y"] >= -1 and box["x"] + box["width"] <= vw + 1 and box["y"] + box["height"] <= vh + 1, box)
+        ok(f"[{label}] the swamp fills the whole screen (no bars)", abs(box["width"] - vw) <= 2 and abs(box["height"] - vh) <= 2, box)
         small = pg.evaluate("[...document.querySelectorAll('#sdRoot .sdItem, #sdRoot .sdFire, #sdRoot .sdPause')].map(e => e.getBoundingClientRect()).filter(r => r.width < 30 || r.height < 30).length")
         ok(f"[{label}] buttons stay big enough to touch", small == 0, small)
         SHOTS and pg.screenshot(path=os.path.join(SHOTS, f"swamp_intro_{vw}x{vh}.png"))
@@ -43,6 +48,10 @@ with sync_playwright() as p:
         if label == "phone portrait":
             pg.evaluate("SwampDefense.debug.scene({wave:3,score:1240,enemies:[['croc',345,392],['croc',440,338],['bigcroc',470,410]],aimX:340,aimY:330})")
             SHOTS and pg.screenshot(path=os.path.join(SHOTS, "swamp_scene_390x844.png"))
+            D("wave(1)")
+        if label == "phone landscape":
+            pg.evaluate("SwampDefense.debug.scene({wave:3,score:1240,enemies:[['croc',345,392],['croc',520,338],['bigcroc',700,410],['flyer',820,190]],aimX:340,aimY:330})")
+            SHOTS and pg.screenshot(path=os.path.join(SHOTS, "swamp_scene_844x390.png"))
             D("wave(1)")
         # --- aim and fire at a crocodile
         D("clear()"); D("lock(true)")
@@ -72,7 +81,7 @@ with sync_playwright() as p:
         ok(f"[{label}] firing spends one rocket", S()["rockets"] == 2, S()["rockets"])
         # --- shield
         pg.evaluate("(() => { const d = SwampDefense.debug; d.clear(); d.spawn('bigcroc'); })()")
-        for _ in range(30):
+        for _ in range(60):
             D("step(0.5)")
             if S()["cabin"] < 100: break
         hp = S()["cabin"]; ok(f"[{label}] a crocodile at the porch hurts the cabin", hp < 100, hp)
