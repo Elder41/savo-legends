@@ -68,8 +68,11 @@ async function token(wallet) {
 }
 
 // ---- time and randomness under test control ----
-let clock = 0;
 const realNow = Date.now;
+// Daily pools follow UTC days: every setup starts the clock at 12:00 UTC, so running the tests close
+// to midnight cannot split one test across two days.
+const NOON = (() => { const d = new Date(realNow()); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1, 12) - realNow(); })();
+let clock = NOON;
 Date.now = () => realNow() + clock;
 // Forces the next prize draws: a queue of slice keys. Only the 4-byte draws are affected (ids stay random).
 const forced = [];
@@ -89,7 +92,7 @@ crypto.getRandomValues = (arr) => {
 
 // ---- a full setup: game Worker + signer + simulated chain ----
 async function setup(extraEnv = {}, signerEnvExtra = {}, opts = {}) {
-  clock = 0;
+  clock = NOON;
   forced.length = 0;
   const sim = new KleverSim();
   const restore = sim.install();
