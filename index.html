@@ -3729,7 +3729,9 @@ signInBtn.addEventListener("click", async () => {
  * the coin counter, four item buttons and the round fire button.
  *
  * PRACTICE ONLY. This file never calls the server, never reads or writes the inventory, wallets,
- * SAVO, KLV or NFTs, and never stores anything. Coins shown in a run are score, not items.
+ * SAVO, KLV or NFTs. Its only storage is its own practice progress (levels, stars, practice
+ * coins, upgrades) under the localStorage key "savoSwampDefense.v1" on this device. Practice coins
+ * are not items, SAVO or KLV and are never sent anywhere.
  * Server-side progress and rewards come in Phase 3, computed and authorized by the Worker.
  *
  * All art is drawn here in code; there are no image files.
@@ -3749,9 +3751,11 @@ signInBtn.addEventListener("click", async () => {
   const CABIN_X = 236;                    // monsters stop and attack here (porch edge)
   const LANE_TOP = 318, LANE_BOTTOM = 420;
   const GUN = { x: 150, y: 300 };         // the ranger's shoulder (aim pivot)
-  const WAVES = 5;
-  const CABIN_REPAIR = 30;                // life the cabin gets back after each cleared wave
-  const BOSS_WAVES = [5];
+  const WAVES = 3;                        // waves per level
+  const LEVELS = 50;                      // Phase A: world 1 (levels 1-50); the plan goes to 500
+  const SAVE_KEY = "savoSwampDefense.v1"; // practice progress, on this phone only
+  const CABIN_REPAIR = 20;                // life the cabin gets back after each cleared wave
+  const isBossLevel = (L) => L % 10 === 0;
   const STEP = 1 / 60;
 
   const WEAPONS = {
@@ -3775,19 +3779,51 @@ signInBtn.addEventListener("click", async () => {
   function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
   function ink(c, fill, stroke = "#1b1220", lw = 2.5) { c.fillStyle = fill; c.fill(); c.lineWidth = lw; c.strokeStyle = stroke; c.stroke(); }
 
-  function wavePlan(n) {
+  // Level L (1-50), wave w (1-3). Monsters get stronger every level; a boss closes every 10th level.
+  function levelMul(L) { const k = L > 10 && L % 10 ? 1.07 : 1; /* from level 11: +7% on regular levels, boss levels unchanged */ return { k, hp: k * (1 + 0.1 * (L - 1) + (L > 20 ? 0.02 * (L - 20) : 0)), dmg: k * (1.6 + 0.06 * (L - 1)), spd: 1 + Math.min(0.4, 0.001 * L) }; }
+  function wavePlan(w, L = (G && G.level) || 1) {
     const list = [], add = (t, k) => { for (let i = 0; i < k; i++) list.push(t); };
-    // Each wave is bigger than the last; the boss wave has fewer minions, and the Swamp King
-    // enters after the first few of them so every player who reaches wave 5 meets him.
-    const boss = BOSS_WAVES.includes(n);
-    add("croc", boss ? 12 : 4 + 2 * n);
-    add("bigcroc", boss ? 2 : Math.max(0, n - 1));
-    add("spitter", boss ? 1 : Math.min(2, Math.max(0, n - 1)));
-    add("flyer", boss ? 2 : Math.max(0, 2 * (n - 2)));
+    const boss = isBossLevel(L) && w === WAVES, base = Math.min(30, 8 + Math.floor(L / 8) + (L <= 20 && !boss ? 3 : 0));
+    let n = Math.round(base * (w <= 1 ? 0.8 : w === 2 ? 1 : 1.25)); if (boss) n = Math.round(n * 0.6);
+    const big = L >= 5 ? Math.min(Math.floor(n / 4), 1 + Math.floor(L / 15) + (w === 3 ? 1 : 0)) : 0;
+    const spit = L >= 3 ? Math.min(2, (w >= 2 ? 1 : 0) + (L >= 20 ? 1 : 0)) : 0;
+    const fly = L >= 8 ? Math.min(Math.floor(n / 4), (w - 1) + Math.floor(L / 16)) : 0;
+    add("bigcroc", big); add("spitter", spit); add("flyer", fly); add("croc", Math.max(2, n - big - spit - fly));
     for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
-    if (boss) list.splice(4, 0, "boss");
-    return { list, interval: boss ? 1.5 : Math.max(0.95, 2.0 - 0.22 * n), hpMul: 1 + 0.1 * (n - 1) };
+    if (boss) list.splice(3, 0, "boss");
+    const m = levelMul(L);
+    return { list, interval: boss ? 1.5 : Math.max(0.85, (L <= 20 ? 1.85 - 0.027 * (L - 1) : 1.45 - 0.006 * L) - 0.08 * (w - 1)), hpMul: m.hp, dmgMul: m.dmg, spdMul: m.spd, bossMul: 0.6 + L / 500 };
   }
+
+  // ---------------------------------------------------------------- practice progress and upgrades
+  // Saved only in this browser (localStorage). Practice coins are earned by playing and spent on
+  // upgrades; they are not SAVO, KLV or game items and never reach the server.
+  const UPG = {
+    dmg:    { name: "Weapon damage", max: 100, cost: u => Math.round(150 * Math.pow(1.33, u)), effect: u => "+" + (20 * u) + "% damage" },
+    rate:   { name: "Fire rate",     max: 50,  cost: u => Math.round(120 * Math.pow(1.33, u)),            effect: u => "+" + u + "% shots per second" },
+    hp:     { name: "Cabin life",    max: 90,  cost: u => Math.round(110 * Math.pow(1.3, u)), effect: u => (100 + 10 * u) + " life" },
+    ammo:   { name: "Grenades & rockets", max: 10, cost: u => Math.round(300 * Math.pow(1.6, u)),     effect: u => "+" + u + " each" },
+    shield: { name: "Shield time",   max: 10,  cost: u => Math.round(300 * Math.pow(1.6, u)),          effect: u => (6 + 0.5 * u) + " s" }
+  };
+  const UPG_KEYS = ["dmg", "rate", "hp", "ammo", "shield"];
+  function freshProgress() { return { v: 1, unlocked: 1, stars: {}, coins: 0, upg: { dmg: 0, rate: 0, hp: 0, ammo: 0, shield: 0 } }; }
+  function cleanProgress(o) {
+    const p = freshProgress(); if (!o || typeof o !== "object") return p;
+    const int = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(Number(v)) || 0));
+    p.unlocked = int(o.unlocked, 1, LEVELS); p.coins = int(o.coins, 0, 1e12);
+    for (const k of UPG_KEYS) p.upg[k] = int(o.upg && o.upg[k], 0, UPG[k].max);
+    if (o.stars && typeof o.stars === "object") for (let L = 1; L <= LEVELS; L++) { const v = int(o.stars[L], 0, 3); if (v) p.stars[L] = v; }
+    return p;
+  }
+  let P = freshProgress();
+  function loadProgress() { try { P = cleanProgress(JSON.parse(localStorage.getItem(SAVE_KEY) || "null")); } catch (e) { P = freshProgress(); } }
+  function saveProgress() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(P)); } catch (e) {} }
+  function buyUpgrade(k) {
+    const u = P.upg[k], U = UPG[k]; if (!U || u >= U.max) return false;
+    const c = U.cost(u); if (P.coins < c) return false;
+    P.coins -= c; P.upg[k] = u + 1; saveProgress(); return true;
+  }
+  function playerMul() { const u = P.upg; return { dmg: 1 + 0.2 * u.dmg, rate: 1 + 0.01 * u.rate, hp: 100 + 10 * u.hp, ammo: u.ammo, shield: 6 + 0.5 * u.shield }; }
 
   // ---------------------------------------------------------------- icons (inline SVG, original)
   const ICON = {
@@ -3818,7 +3854,7 @@ signInBtn.addEventListener("click", async () => {
 .sdRibbon::before,.sdRibbon::after{content:"";position:absolute;top:6px;width:14px;height:22px;background:#5a2f10;border:2.5px solid #2a1004;z-index:-1}
 .sdRibbon::before{left:-12px;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,40% 50%)}
 .sdRibbon::after{right:-12px;clip-path:polygon(0 0,100% 0,60% 50%,100% 100%,0 100%)}
-.sdWave{position:absolute;left:236px;top:12px;width:124px;height:34px;border-radius:17px;background:linear-gradient(rgba(30,40,52,.92),rgba(8,12,18,.92));border:2px solid rgba(160,210,220,.22);box-shadow:0 3px 8px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.12);text-shadow:0 2px 0 #000;color:#fff;font-weight:900;font-size:20px;display:flex;align-items:center;justify-content:center}
+.sdWave{position:absolute;left:226px;top:12px;width:160px;height:34px;font-size:17px!important;border-radius:17px;background:linear-gradient(rgba(30,40,52,.92),rgba(8,12,18,.92));border:2px solid rgba(160,210,220,.22);box-shadow:0 3px 8px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.12);text-shadow:0 2px 0 #000;color:#fff;font-weight:900;font-size:20px;display:flex;align-items:center;justify-content:center}
 .sdLife{position:absolute;left:254px;top:56px;width:106px}
 .sdLifeBar{position:relative;height:16px;margin-left:16px;border-radius:9px;background:linear-gradient(#1a0a0e,#3a141c);border:2.5px solid #0e1316;overflow:hidden;box-shadow:0 2px 6px rgba(0,0,0,.4)}
 .sdLifeFill{height:100%;background:linear-gradient(#d0ff9a,#6ee04a 45%,#2a9a2a);box-shadow:inset 0 -2px 0 rgba(0,0,0,.2);transition:width .2s}
@@ -3858,6 +3894,32 @@ signInBtn.addEventListener("click", async () => {
 .sdCardBtn{height:46px;min-width:112px;border-radius:14px;border:2.5px solid #1b1220;background:linear-gradient(#5a5f70,#2c2f3a);color:#fff;font-weight:900;font-size:17px;box-shadow:0 3px 0 rgba(0,0,0,.5);font-family:inherit}
 .sdCardBtn.go{background:linear-gradient(#8af06a,#2fa82f);color:#10320a}
 .sdHelp{font-size:12.5px;color:#f3e2c6;margin:8px 0 0;line-height:1.5;text-align:left;font-family:system-ui,sans-serif}
+.sdStar{font-style:normal;color:rgba(255,255,255,.22);text-shadow:0 2px 0 rgba(0,0,0,.5);line-height:1}
+.sdStar.on{color:#ffd23a;text-shadow:0 2px 0 #7a4a08,0 0 8px rgba(255,210,60,.6)}
+.sdStars{display:flex;justify-content:center;gap:6px;margin:4px 0 2px}
+.sdCard.sdMap,.sdCard.sdShop{width:440px;max-height:500px;display:flex;flex-direction:column}
+.sdWorld{color:#ffd23a!important;font-family:inherit!important;font-size:15px!important;margin:0 0 6px!important}
+.sdCoinLine{display:inline-flex;align-self:center;align-items:center;gap:6px;margin:0 auto 8px;padding:3px 12px 3px 4px;border-radius:16px;background:rgba(0,0,0,.35);border:1.5px solid rgba(255,220,150,.25);font-size:15px;color:#fff}
+.sdCoinLine i,.sdUp .sdCardBtn i{width:22px;height:22px;display:inline-block;vertical-align:middle}
+.sdCoinLine i svg,.sdUp .sdCardBtn i svg,.sdUp .ic svg{width:100%;height:100%;display:block}
+.sdGrid{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;overflow-y:auto;padding:4px 2px 6px;min-height:0;flex:1 1 auto}
+.sdLvl{position:relative;aspect-ratio:1/1.12;border-radius:10px;border:2px solid #0e1316;background:radial-gradient(circle at 50% 30%,#5a7a4a,#2e4a2a 65%,#18281a);box-shadow:inset 0 2px 0 rgba(255,255,255,.22),0 3px 0 rgba(0,0,0,.5);color:#fff;font-family:inherit;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:manipulation}
+.sdLvl b{font-size:15px;line-height:1;text-shadow:0 2px 0 #0e1316}
+.sdLvl .st{display:flex;gap:0;margin-top:2px;height:10px}
+.sdLvl.boss{background:radial-gradient(circle at 50% 30%,#a07a3a,#6a4418 65%,#3a2008)}
+.sdLvl .cr{position:absolute;top:-9px;font-size:13px;line-height:1}
+.sdLvl.next{box-shadow:inset 0 2px 0 rgba(255,255,255,.3),0 0 0 2.5px #ffd23a,0 0 14px rgba(255,210,60,.7)}
+.sdLvl.locked{background:radial-gradient(circle at 50% 30%,#3a4048,#22262c 65%,#14171a);opacity:.75}
+.sdLvl.locked b{font-size:12px}
+.sdUp{display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.28);border-radius:12px;padding:6px 8px;margin:0 0 6px;text-align:left}
+.sdUp .ic{width:40px;height:40px;flex:none;display:block}
+.sdUp .tx{flex:1;min-width:0}
+.sdUp .tx b{display:block;font-size:16px;color:#fff}
+.sdUp .tx span{display:block;font-size:12px;color:#f3e2c6;font-family:system-ui,sans-serif}
+.sdUp .sdCardBtn{min-width:96px;height:40px;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.sdCardBtn[disabled]{filter:grayscale(.8) brightness(.7)}
+.sdCard.sdMap,.sdCard.sdShop{padding:12px 16px}.sdMap .sdRow .sdCardBtn,.sdShop .sdRow .sdCardBtn{min-width:0;padding:0 14px;height:40px;font-size:15px}.sdShop .sdUp{padding:4px 8px;margin-bottom:5px}.sdShop .sdUp .ic{width:32px;height:32px}.sdShop .sdUp .sdCardBtn{height:34px}.sdShop .sdUp .tx b{font-size:15px}.sdShop .sdUp .tx span{font-size:11px}.sdShop .sdPractice,.sdMap .sdPractice{margin-top:6px}
+.sdCard .sdRow{flex-wrap:wrap}
 @media (prefers-reduced-motion:reduce){.sdLifeFill{transition:none}}
 `;
 
@@ -3889,12 +3951,13 @@ signInBtn.addEventListener("click", async () => {
   let G = null;
   const input = { down: false, x: 400, y: 360 };
 
-  function newGame() {
+  function newGame(level) {
+    const M = playerMul();
     G = {
-      state: "intro", time: 0, runTime: 0, wave: 0, spawnQ: [], spawnT: 0, plan: null, bannerT: 0,
-      cabin: { hp: 100, max: 100, hitT: 0 }, shield: { on: 0, cd: 0, n: 2 },
+      state: "intro", level: level || P.unlocked, mul: M, time: 0, runTime: 0, wave: 0, spawnQ: [], spawnT: 0, plan: null, bannerT: 0,
+      cabin: { hp: M.hp, max: M.hp, hitT: 0 }, shield: { on: 0, cd: 0, n: 2 },
       hero: { aim: 0.1, recoil: 0, fireT: 0, throwT: 0 },
-      weapon: "rifle", shells: 24, grenades: 5, rockets: 3, armed: null,   // armed: "grenade" | "rocket"
+      weapon: "rifle", shells: 24, grenades: 5 + M.ammo, rockets: 3 + M.ammo, armed: null,   // armed: "grenade" | "rocket"
       enemies: [], shots: [], goo: [], fx: [], drops: [], floats: [],
       stats: { kills: 0, bosses: 0, score: 0, shots: 0, hits: 0 },
       shake: 0, nextId: 1
@@ -3905,16 +3968,19 @@ signInBtn.addEventListener("click", async () => {
   // ---------------------------------------------------------------- waves and spawning
   function startWave(n) {
     G.wave = n; G.plan = wavePlan(n); G.spawnQ = G.plan.list.slice(); G.spawnT = 0.8;
-    if (n > 1) { G.shells = Math.min(48, G.shells + 12); G.grenades = Math.min(9, G.grenades + 1); G.rockets = Math.min(6, G.rockets + 1); }
-    showBanner("Wave " + n, BOSS_WAVES.includes(n) ? "The Swamp King rises!" : "Defend the cabin!", 1.8);
+    if (n > 1) { G.shells = Math.min(48, G.shells + 12); G.grenades = Math.min(9 + G.mul.ammo, G.grenades + 1); G.rockets = Math.min(6 + G.mul.ammo, G.rockets + 1); }
+    showBanner(n === 1 ? "Level " + G.level : "Wave " + n, isBossLevel(G.level) && n === WAVES ? "The Swamp King rises!" : n === 1 ? "Wave 1 of " + WAVES : "Defend the cabin!", 1.8);
     G.state = "play"; updateHud();
   }
   function spawn(type) {
-    const d = ENEMY[type], hpMul = G.plan ? G.plan.hpMul : 1;
+    const d = ENEMY[type], hpMul = (G.plan ? G.plan.hpMul : 1) * (d.boss && G.plan ? G.plan.bossMul : 1);
     const e = { id: G.nextId++, type, hp: d.hp * hpMul, max: d.hp * hpMul, r: d.r, x: W + d.r + 10, y: rnd(LANE_TOP, LANE_BOTTOM), t: rnd(0, 3), slow: 0, hit: 0, state: "swim", rise: 0, spitT: rnd(1.2, 2.2), summonT: 6 };
     // On a wide screen monsters rise out of the water within reach instead of swimming across the
     // whole extra width, so a wave takes the same time on every phone.
     if (W > 640) e.x = d.boss ? 640 : d.air ? rnd(680, 780) : rnd(600, Math.min(W - 40, 760));
+    // On a narrow (portrait) screen they also rise inside the screen, spread out, instead of
+    // piling up at the right edge.
+    else if (!d.boss && !d.air) e.x = rnd(380, W - 40);
     if (d.air) { e.y = rnd(150, 230); e.baseY = e.y; }
     if (type === "spitter") { e.x = rnd(330, W - 60); e.state = "rise"; }
     if (d.boss) { e.y = 392; const b = document.getElementById("sdBoss"); if (b) b.hidden = false; }
@@ -3929,11 +3995,11 @@ signInBtn.addEventListener("click", async () => {
     if (G.armed === "rocket") return fireRocket();
     const w = WEAPONS[G.weapon];
     if (G.weapon === "shotgun") { if (G.shells <= 0) { G.weapon = "rifle"; updateHud(); return; } G.shells -= 1; }
-    G.hero.fireT = w.rate; G.hero.recoil = 1;
+    G.hero.fireT = w.rate / G.mul.rate; G.hero.recoil = 1;
     const m = muzzle();
     for (let i = 0; i < w.pellets; i++) {
       const a = G.hero.aim + (w.pellets > 1 ? (i / (w.pellets - 1) - 0.5) * w.spread * 2 + rnd(-0.03, 0.03) : 0);
-      G.shots.push({ kind: "bullet", x: m.x, y: m.y, vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, dmg: w.dmg, life: 1, weapon: G.weapon });
+      G.shots.push({ kind: "bullet", x: m.x, y: m.y, vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, dmg: w.dmg * G.mul.dmg, life: 1, weapon: G.weapon });
       G.stats.shots += 1;
     }
     G.fx.push({ kind: "flash", x: m.x, y: m.y, t: 0, life: 0.08 });
@@ -3955,7 +4021,7 @@ signInBtn.addEventListener("click", async () => {
   }
   function useShield() {
     if ((G.state !== "play" && G.state !== "between") || G.shield.on > 0 || G.shield.cd > 0 || G.shield.n <= 0) return;
-    G.shield.n -= 1; G.shield.on = 6; G.shield.cd = 12; updateHud();
+    G.shield.n -= 1; G.shield.on = G.mul.shield; G.shield.cd = 12; updateHud();
   }
   function damage(e, dmg) {
     e.hp -= dmg; e.hit = 0.12;
@@ -3967,7 +4033,7 @@ signInBtn.addEventListener("click", async () => {
     G.stats.kills += 1;
     if (d.boss) { G.stats.bosses += 1; G.shake = 0.6; document.getElementById("sdBoss").hidden = true; showBanner("Swamp King defeated!", "", 2); }
     splash(e.x, e.y, d.boss ? 40 : 14);
-    const n = d.boss ? 12 : e.type === "bigcroc" ? 4 : 2, each = Math.max(1, Math.round(d.value * (1 + 0.1 * (G.wave - 1)) / n));
+    const n = d.boss ? 12 : e.type === "bigcroc" ? 4 : 2, each = Math.max(1, Math.round(d.value * 0.6 * (1 + 0.02 * (G.level - 1)) / n));
     for (let i = 0; i < n; i++) G.drops.push({ x: e.x + rnd(-14, 14), y: e.y - 20, vx: rnd(-70, 70), vy: rnd(-300, -190), t: 0, value: each, kind: i % 4 === 3 ? "gem" : "coin" });
     updateHud();
   }
@@ -4000,19 +4066,20 @@ signInBtn.addEventListener("click", async () => {
       e.rise = Math.min(1, e.rise + dt * 1.6);
       if (e.type === "spitter") {
         if (e.state === "rise") { if (e.rise >= 1) e.state = "spit"; }
-        else { e.spitT -= dt; if (e.spitT <= 0) { e.spitT = rnd(3.2, 4.2); const tx = CABIN_X - 30, ty = 290, T = 1.2; G.goo.push({ x: e.x - 12, y: e.y - 40, vx: (tx - e.x) / T, vy: (ty - (e.y - 40)) / T - 0.5 * 500 * T, g: 500, dmg: d.spit * G.plan.hpMul }); } }
+        else { e.spitT -= dt; if (e.spitT <= 0) { e.spitT = rnd(3.2, 4.2); const tx = CABIN_X - 30, ty = 290, T = 1.2; G.goo.push({ x: e.x - 12, y: e.y - 40, vx: (tx - e.x) / T, vy: (ty - (e.y - 40)) / T - 0.5 * 500 * T, g: 500, dmg: d.spit * G.plan.dmgMul }); } }
         continue;
       }
-      if (d.air) { e.x -= d.speed * dt; if (e.x < 420) e.baseY += (250 - e.baseY) * Math.min(1, dt * 1.5); e.y = e.baseY + Math.sin(e.t * 3) * 20; if (e.x <= CABIN_X - 30) { e.x = CABIN_X - 30; hurtCabin(d.dps * dt); } continue; }
-      if (e.x > CABIN_X + e.r * 0.8) e.x -= d.speed * dt;
-      else { e.state = "bite"; hurtCabin(d.dps * dt * G.plan.hpMul); }
+      const sp = d.speed * (G.plan ? G.plan.spdMul : 1);
+      if (d.air) { e.x -= sp * dt; if (e.x < 420) e.baseY += (250 - e.baseY) * Math.min(1, dt * 1.5); e.y = e.baseY + Math.sin(e.t * 3) * 20; if (e.x <= CABIN_X - 30) { e.x = CABIN_X - 30; hurtCabin(d.dps * dt * G.plan.dmgMul); } continue; }
+      if (e.x > CABIN_X + e.r * 0.8) e.x -= sp * dt;
+      else { e.state = "bite"; hurtCabin(d.dps * dt * (d.boss ? Math.sqrt(G.plan.dmgMul) : G.plan.dmgMul)); }
       if (d.boss) { e.summonT -= dt; if (e.summonT <= 0) { e.summonT = 7; G.shake = 0.3; spawn("croc"); spawn("croc"); G.floats.push({ x: e.x, y: e.y - 110, text: "ROAR!", t: 0, col: "#ffb347" }); } }
     }
     for (const s of G.shots) {
-      if (s.kind === "grenade") { s.t += dt; s.spin += dt * 12; s.x += s.vx * dt; s.vy += s.g * dt; s.y += s.vy * dt; s.life -= dt; if (s.t >= s.T) { explode(s.tx, s.ty, GRENADE.blast, GRENADE.dmg); s.life = 0; } continue; }
+      if (s.kind === "grenade") { s.t += dt; s.spin += dt * 12; s.x += s.vx * dt; s.vy += s.g * dt; s.y += s.vy * dt; s.life -= dt; if (s.t >= s.T) { explode(s.tx, s.ty, GRENADE.blast, GRENADE.dmg * G.mul.dmg); s.life = 0; } continue; }
       s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
       if (s.x > W + 40 || s.y < -40 || s.y > H + 40) s.life = 0;
-      if (s.kind === "rocket") { G.fx.push({ kind: "smoke", x: s.x - s.vx * 0.03, y: s.y - s.vy * 0.03, t: 0, life: 0.4 }); if (Math.hypot(s.x - s.tx, s.y - s.ty) < 22) { explode(s.x, s.y, ROCKET.blast, ROCKET.dmg); s.life = 0; continue; } }
+      if (s.kind === "rocket") { G.fx.push({ kind: "smoke", x: s.x - s.vx * 0.03, y: s.y - s.vy * 0.03, t: 0, life: 0.4 }); if (Math.hypot(s.x - s.tx, s.y - s.ty) < 22) { explode(s.x, s.y, ROCKET.blast, ROCKET.dmg * G.mul.dmg); s.life = 0; continue; } }
       for (const g of G.goo) if (!g.dead && Math.hypot(g.x - s.x, g.y - s.y) < 16) { g.dead = true; s.life = 0; splash(g.x, g.y, 5); }
       if (s.life <= 0) continue;
       for (const e of G.enemies) {
@@ -4020,7 +4087,7 @@ signInBtn.addEventListener("click", async () => {
         const cy = ENEMY[e.type].air ? e.y : e.y - e.r * 0.9 * e.rise;
         if (Math.hypot(e.x - s.x, cy - s.y) < e.r + 6) {
           G.stats.hits += 1; s.life = 0;
-          if (s.kind === "rocket") explode(s.x, s.y, ROCKET.blast, ROCKET.dmg); else damage(e, s.dmg);
+          if (s.kind === "rocket") explode(s.x, s.y, ROCKET.blast, ROCKET.dmg * G.mul.dmg); else damage(e, s.dmg);
           break;
         }
       }
@@ -4039,26 +4106,35 @@ signInBtn.addEventListener("click", async () => {
 
     if (G.cabin.hp <= 0) return endGame(false);
     if (!locked && G.state === "play" && !G.spawnQ.length && !G.enemies.length) {
-      const bonus = 50 * G.wave; G.stats.score += bonus;
+      const bonus = 5 * G.wave + (G.wave >= WAVES ? 30 + 3 * G.level : 0); G.stats.score += bonus;
       if (G.wave >= WAVES) return endGame(true);
-      const fix = Math.min(CABIN_REPAIR, G.cabin.max - G.cabin.hp); G.cabin.hp += fix;
+      const fix = Math.min(CABIN_REPAIR * G.cabin.max / 100, G.cabin.max - G.cabin.hp); G.cabin.hp += fix;
       showBanner("Wave " + G.wave + " cleared!", "+" + bonus + " coins \u00b7 ammo restocked" + (fix >= 1 ? " \u00b7 cabin +" + Math.round(fix) : ""), 2.2);
       G.state = "between"; G.spawnT = 2.6; G.goo = [];
     }
     hudTick();
   }
 
+  function starsFor() { const f = G.cabin.hp / G.cabin.max; return f >= 0.7 ? 3 : f >= 0.35 ? 2 : 1; }
+  function starRow(n, size) { let h = ""; for (let i = 0; i < 3; i++) h += `<i class="sdStar${i < n ? " on" : ""}" style="font-size:${size}px">\u2605</i>`; return h; }
   function endGame(won) {
     G.state = won ? "won" : "lost"; input.down = false; setFire(false); updateHud();
     document.getElementById("sdBoss").hidden = true; document.getElementById("sdBanner").hidden = true;
+    const L = G.level, earned = G.stats.score, stars = won ? starsFor() : 0;
+    // practice progress: coins are kept win or lose, the next level opens on a win
+    P.coins += earned;
+    if (won) { P.stars[L] = Math.max(P.stars[L] || 0, stars); if (L < LEVELS) P.unlocked = Math.max(P.unlocked, L + 1); }
+    saveProgress();
     const accu = G.stats.shots ? Math.round(100 * G.stats.hits / G.stats.shots) : 0;
     const t = Math.round(G.runTime), mm = Math.floor(t / 60), ss = String(t % 60).padStart(2, "0");
-    sheet(`<div class="sdCard"><h2>${won ? "Swamp defended!" : "The cabin fell!"}</h2>
-<p>${won ? "All " + WAVES + " waves cleared." : "You reached wave " + G.wave + " of " + WAVES + "."}</p>
-<div class="sdStats"><div><b id="sdResWaves">${won ? WAVES : Math.max(0, G.wave - 1)}</b>Waves cleared</div><div><b>${G.stats.kills}</b>Monsters</div><div><b>${G.stats.bosses}</b>Bosses</div>
-<div><b id="sdResScore">${G.stats.score}</b>Coins (score)</div><div><b>${accu}%</b>Accuracy</div><div><b>${mm}:${ss}</b>Time</div></div>
-<div class="sdRow"><button type="button" class="sdCardBtn go" data-sd="restart">Play again</button><button type="button" class="sdCardBtn" data-sd="exit">Exit</button></div>
-<p class="sdPractice">Practice mode: coins here are your score. No SAVO, KLV, items or ranking yet.</p></div>`);
+    const done = won && L >= LEVELS;
+    sheet(`<div class="sdCard"><h2>${done ? "World 1 complete!" : won ? "Level " + L + " cleared!" : "The cabin fell!"}</h2>
+${won ? `<div class="sdStars" id="sdResStars" data-stars="${stars}">${starRow(stars, 34)}</div>` : `<p>Level ${L} \u00b7 you reached wave ${G.wave} of ${WAVES}.</p>`}
+<div class="sdStats"><div><b id="sdResWaves">${won ? WAVES : Math.max(0, G.wave - 1)}</b>Waves cleared</div><div><b>${G.stats.kills}</b>Monsters</div><div><b>${accu}%</b>Accuracy</div>
+<div><b id="sdResScore">+${earned.toLocaleString("en-US")}</b>Practice coins</div><div><b>${G.stats.bosses}</b>Bosses</div><div><b>${mm}:${ss}</b>Time</div></div>
+${done ? "<p>More worlds are coming. You can replay any level for more stars and coins.</p>" : ""}
+<div class="sdRow">${won && L < LEVELS ? `<button type="button" class="sdCardBtn go" data-sd="lvl" data-l="${L + 1}">Next level</button>` : `<button type="button" class="sdCardBtn go" data-sd="lvl" data-l="${L}">${won ? "Play again" : "Retry"}</button>`}<button type="button" class="sdCardBtn" data-sd="upgrades">Upgrades</button><button type="button" class="sdCardBtn" data-sd="map">Levels</button></div>
+<p class="sdPractice">Practice mode: coins buy upgrades in Swamp Defense only. No SAVO, KLV or items are won or spent.</p></div>`);
   }
 
   // ---------------------------------------------------------------- HUD
@@ -4066,10 +4142,10 @@ signInBtn.addEventListener("click", async () => {
   function setText(id, v) { const e = document.getElementById(id); if (e && e.textContent !== String(v)) e.textContent = v; }
   function updateHud() {
     if (!G || !root) return;
-    setText("sdWave", "Wave " + Math.max(1, G.wave) + "/" + WAVES);
+    setText("sdWave", "Lv " + G.level + " \u00b7 Wave " + Math.max(1, G.wave) + "/" + WAVES);
     setText("sdHp", Math.ceil(G.cabin.hp));
     document.getElementById("sdHpFill").style.width = (100 * G.cabin.hp / G.cabin.max) + "%";
-    setText("sdScore", G.stats.score.toLocaleString("en-US"));
+    setText("sdScore", (P.coins + (G.state === "won" || G.state === "lost" ? 0 : G.stats.score)).toLocaleString("en-US"));
     const gun = document.getElementById("sdGun");
     gun.innerHTML = (G.weapon === "rifle" ? ICON.bottle : ICON.shells) + `<b id="sdGunN">${G.weapon === "rifle" ? "\u221e" : G.shells}</b>`;
     gun.classList.toggle("on", !G.armed);
@@ -4090,16 +4166,41 @@ signInBtn.addEventListener("click", async () => {
     if (k !== hudKey) { hudKey = k; updateHud(); }
   }
   function sheet(content) { const s = document.getElementById("sdSheet"); s.innerHTML = content; s.hidden = !content; }
-  function introSheet() {
-    sheet(`<div class="sdCard"><h2>Swamp Defense</h2><p>Crocodiles are rising from the swamp. Defend the cabin!</p>
-<div class="sdHelp">\u{1f446} Touch the swamp to aim. Hold the <b>\u2316 button</b> (or your finger) to fire.<br>\u{1f37e} Tap the first button to switch <b>Rifle \u221e / Shotgun</b>.<br>\u{1f4a3} <b>Grenade</b> and \u{1f680} <b>Rocket</b>: tap, then aim and fire.<br>\u{1f6e1}\ufe0f <b>Shield</b>: protects the cabin for 6 seconds.<br>\u{1f451} Wave 5: the <b>Swamp King</b>.</div>
-<div class="sdRow"><button type="button" class="sdCardBtn go" data-sd="start">Start</button><button type="button" class="sdCardBtn" data-sd="exit">Exit</button></div>
-<p class="sdPractice">Prototype \u00b7 practice mode: no SAVO, KLV or items are won or spent.</p></div>`);
+  function introSheet() { mapSheet(); }
+  function mapSheet() {
+    let cells = "";
+    for (let L = 1; L <= LEVELS; L++) {
+      const open = L <= P.unlocked, st = P.stars[L] || 0, boss = isBossLevel(L);
+      cells += `<button type="button" class="sdLvl${open ? "" : " locked"}${boss ? " boss" : ""}${L === P.unlocked ? " next" : ""}" data-sd="lvl" data-l="${L}" ${open ? "" : "disabled"} aria-label="Level ${L}${open ? "" : " (locked)"}">${boss ? '<span class="cr">\u{1f451}</span>' : ""}<b>${open ? L : "\u{1f512}"}</b><span class="st">${open ? starRow(st, 9) : ""}</span></button>`;
+    }
+    const total = Object.values(P.stars).reduce((a, b) => a + b, 0);
+    sheet(`<div class="sdCard sdMap"><h2>Swamp Defense</h2><p class="sdWorld">World 1 \u00b7 Moon Swamp \u00b7 levels 1\u2013${LEVELS} \u00b7 \u2605 ${total}/${LEVELS * 3}</p>
+<div class="sdCoinLine"><i>${ICON.coin}</i><span id="sdMapCoins">${P.coins.toLocaleString("en-US")}</span> practice coins</div>
+<div class="sdGrid" id="sdGrid">${cells}</div>
+<div class="sdRow"><button type="button" class="sdCardBtn go" data-sd="start">Play level ${P.unlocked}</button><button type="button" class="sdCardBtn" data-sd="upgrades">Upgrades</button><button type="button" class="sdCardBtn" data-sd="help">How to play</button><button type="button" class="sdCardBtn" data-sd="exit">Exit</button></div>
+<p class="sdPractice">Practice mode \u00b7 progress is saved on this phone \u00b7 no SAVO, KLV or items are won or spent.</p></div>`);
+    const nx = document.querySelector("#sdGrid .next"); if (nx && nx.scrollIntoView) nx.scrollIntoView({ block: "nearest" });
+  }
+  const UPG_ICON = { dmg: () => ICON.bottle, rate: () => ICON.aim, hp: () => ICON.heart, ammo: () => ICON.grenade, shield: () => ICON.shield };
+  function upgradesSheet() {
+    let rows = "";
+    for (const k of UPG_KEYS) {
+      const U = UPG[k], u = P.upg[k], max = u >= U.max, c = max ? 0 : U.cost(u);
+      rows += `<div class="sdUp"><i class="ic">${UPG_ICON[k]()}</i><div class="tx"><b>${U.name}</b><span>Lv ${u}/${U.max} \u00b7 ${U.effect(u)}${max ? "" : " \u2192 " + U.effect(u + 1)}</span></div><button type="button" class="sdCardBtn${!max && P.coins >= c ? " go" : ""}" data-sd="buy" data-u="${k}" ${max || P.coins < c ? "disabled" : ""}>${max ? "MAX" : `<i>${ICON.coin}</i>${c.toLocaleString("en-US")}`}</button></div>`;
+    }
+    sheet(`<div class="sdCard sdShop"><h2>Upgrades</h2><div class="sdCoinLine"><i>${ICON.coin}</i><span id="sdShopCoins">${P.coins.toLocaleString("en-US")}</span> practice coins</div>${rows}
+<div class="sdRow"><button type="button" class="sdCardBtn go" data-sd="start">Play level ${P.unlocked}</button><button type="button" class="sdCardBtn" data-sd="map">Levels</button></div>
+<p class="sdPractice">Practice coins are earned by playing and only buy these upgrades. They are not SAVO or KLV.</p></div>`);
+  }
+  function helpSheet() {
+    sheet(`<div class="sdCard"><h2>How to play</h2><p>Crocodiles are rising from the swamp. Defend the cabin!</p>
+<div class="sdHelp">\u{1f446} Touch the swamp to aim. Hold the <b>\u2316 button</b> (or your finger) to fire.<br>\u{1f37e} Tap the first button to switch <b>Rifle \u221e / Shotgun</b>.<br>\u{1f4a3} <b>Grenade</b> and \u{1f680} <b>Rocket</b>: tap, then aim and fire.<br>\u{1f6e1}\ufe0f <b>Shield</b>: protects the cabin for a few seconds.<br>\u2b50 Each level has ${WAVES} waves. Keep the cabin above 70% for 3 stars.<br>\u{1f451} Every 10th level: the <b>Swamp King</b>.<br>\u{1fa99} Coins buy <b>upgrades</b> between levels.</div>
+<div class="sdRow"><button type="button" class="sdCardBtn go" data-sd="map">Back</button></div></div>`);
   }
   function pause() {
     if (G.state !== "play" && G.state !== "between") return;
     G.prev = G.state; G.state = "paused"; input.down = false; setFire(false);
-    sheet(`<div class="sdCard"><h2>Paused</h2><p>Wave ${G.wave} of ${WAVES} \u00b7 ${G.stats.score.toLocaleString("en-US")} coins</p><div class="sdRow"><button type="button" class="sdCardBtn go" data-sd="resume">Resume</button><button type="button" class="sdCardBtn" data-sd="restart">Restart</button><button type="button" class="sdCardBtn" data-sd="exit">Exit</button></div></div>`);
+    sheet(`<div class="sdCard"><h2>Paused</h2><p>Level ${G.level} \u00b7 wave ${G.wave} of ${WAVES} \u00b7 +${G.stats.score.toLocaleString("en-US")} coins</p><div class="sdRow"><button type="button" class="sdCardBtn go" data-sd="resume">Resume</button><button type="button" class="sdCardBtn" data-sd="restart">Restart level</button><button type="button" class="sdCardBtn" data-sd="map">Levels</button></div></div>`);
   }
 
   // ---------------------------------------------------------------- art helpers (illustrated style)
@@ -4486,7 +4587,7 @@ signInBtn.addEventListener("click", async () => {
     if (fogSprite) { for (let i = 0; i < 3; i++) { const w = 340, x = ((t * (8 + i * 4) + i * 260) % (W + w)) - w * 0.6; c.globalAlpha = 0.55; c.drawImage(fogSprite, x, SHORE_Y - 20 + i * 46, w, 80); } c.globalAlpha = 1; }
     for (let i = 0; i < 10; i++) { const x = 250 + ((i * 71 + t * 12) % (W - 250)), y = 160 + Math.sin(t * 1.2 + i) * 30 + i * 9, a = 0.35 + 0.35 * Math.sin(t * 3 + i); glow(c, x, y, 8, `rgba(220,255,140,${(a * 0.5).toFixed(2)})`); c.fillStyle = `rgba(240,255,190,${a.toFixed(2)})`; c.beginPath(); c.arc(x, y, 1.8, 0, TAU); c.fill(); }
     drawLantern(c, t);
-    if (G.cabin.hitT > 0) { c.fillStyle = "rgba(255,60,60,.18)"; c.fillRect(0, 60, 252, 420); }
+    if (G.cabin.hitT > 0) glow(c, 110, 250, 230, "rgba(255,50,50,.30)");   // soft red glow on the cabin when it is hit
     const list = G.enemies.slice().sort((a, b) => (ENEMY[a.type].air ? 1 : 0) - (ENEMY[b.type].air ? 1 : 0) || a.y - b.y);
     for (const e of list) drawEnemy(c, e);
     drawRanger(c);
@@ -4560,7 +4661,19 @@ signInBtn.addEventListener("click", async () => {
     for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) fb.addEventListener(t, () => setFire(false));
     root.addEventListener("click", (ev) => {
       const b = ev.target.closest("[data-sd]");
-      if (b) { const a = b.dataset.sd; if (a === "start" || a === "restart") { newGame(); sheet(""); startWave(1); } else if (a === "resume") { sheet(""); G.state = G.prev || "play"; } else if (a === "exit") close(); return; }
+      if (b) {
+        const a = b.dataset.sd;
+        if (a === "start") playLevel(P.unlocked);
+        else if (a === "restart") playLevel(G.level);
+        else if (a === "lvl") playLevel(Number(b.dataset.l));
+        else if (a === "resume") { sheet(""); G.state = G.prev || "play"; }
+        else if (a === "map") { if (G.state === "paused") { G.state = "intro"; G.enemies = []; } mapSheet(); }
+        else if (a === "upgrades") upgradesSheet();
+        else if (a === "help") helpSheet();
+        else if (a === "buy") { buyUpgrade(b.dataset.u); upgradesSheet(); updateHud(); }
+        else if (a === "exit") close();
+        return;
+      }
       if (ev.target.closest("#sdPause")) return pause();
       if (G.state !== "play" && G.state !== "between") return;
       if (ev.target.closest("#sdGun")) { if (G.armed) G.armed = null; else G.weapon = G.weapon === "rifle" && G.shells > 0 ? "shotgun" : "rifle"; updateHud(); }
@@ -4573,6 +4686,10 @@ signInBtn.addEventListener("click", async () => {
     document.addEventListener("visibilitychange", () => { if (opened && document.hidden) pause(); });
   }
 
+  function playLevel(L) {
+    L = Math.max(1, Math.min(P.unlocked, Math.floor(L) || 1));
+    newGame(L); sheet(""); startWave(1);
+  }
   function open() {
     if (!root) {
       const st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
@@ -4582,7 +4699,7 @@ signInBtn.addEventListener("click", async () => {
       bindInput();
     }
     root.classList.remove("hidden"); opened = true;
-    newGame(); layout(); introSheet(); draw();
+    loadProgress(); newGame(P.unlocked); layout(); mapSheet(); draw();
     lastT = 0; acc = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
   }
   function close() {
@@ -4607,6 +4724,11 @@ signInBtn.addEventListener("click", async () => {
       clear: () => { G.spawnQ = []; for (const e of G.enemies) kill(e); G.enemies = []; },
       hurt: (n) => { G.cabin.hp = Math.max(0, G.cabin.hp - n); },
       plan: wavePlan,
+      level: (n) => { P.unlocked = Math.max(P.unlocked, n); playLevel(n); },
+      progress: () => JSON.parse(JSON.stringify(P)),
+      setProgress: (o) => { P = cleanProgress(o); saveProgress(); },
+      buy: (k) => buyUpgrade(k),
+      map: () => mapSheet(),
       // balance bot (tests/browser/swamp_balance.py): where to aim, and the same actions as the buttons
       targets: () => G.enemies.filter(e => !e.dead).map(e => ({ type: e.type, x: e.x, y: ENEMY[e.type].air ? e.y : e.y - e.r * 0.9 * e.rise, hp: e.hp, r: e.r, bite: e.state === "bite" || (ENEMY[e.type].air && e.x <= CABIN_X - 29) })),
       goo: () => G.goo.filter(g => !g.dead).map(g => ({ x: g.x, y: g.y })),
