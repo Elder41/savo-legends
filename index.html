@@ -3752,7 +3752,11 @@ signInBtn.addEventListener("click", async () => {
   const LANE_TOP = 318, LANE_BOTTOM = 420;
   const GUN = { x: 150, y: 300 };         // the ranger's shoulder (aim pivot)
   const WAVES = 3;                        // waves per level
-  const LEVELS = 50;                      // Phase A: world 1 (levels 1-50); the plan goes to 500
+  const LEVELS = 100;                     // worlds 1-2 (levels 1-100); the plan goes to 500
+  const WORLD_SIZE = 50;
+  const WORLDS = [null, { name: "Moon Swamp" }, { name: "Mangrove" }];
+  const worldOf = (L) => Math.ceil(L / WORLD_SIZE);
+  const bossName = (L) => (worldOf(L) === 2 && L % WORLD_SIZE === 0 ? "Giant Turtle" : "Swamp King");
   const SAVE_KEY = "savoSwampDefense.v1"; // practice progress, on this phone only
   const CABIN_REPAIR = 30;                // life the cabin gets back after each cleared wave
   const isBossLevel = (L) => L % 10 === 0;
@@ -3770,18 +3774,20 @@ signInBtn.addEventListener("click", async () => {
     bigcroc: { name: "Old Croc",       hp: 160,  speed: 24, dps: 6,  value: 30,  r: 34 },
     spitter: { name: "Bog Spitter",    hp: 60,   speed: 0,  dps: 0,  value: 25,  r: 24, spit: 4 },
     flyer:   { name: "Marsh Bat",      hp: 26,   speed: 70, dps: 3,  value: 15,  r: 18, air: true },
+    turtle:  { name: "Shell Turtle",   hp: 60,   speed: 32, dps: 4,  value: 20,  r: 26, shell: 0.35 },
     boss:    { name: "Swamp King",     hp: 1300, speed: 14, dps: 8,  value: 400, r: 62, boss: true }
   };
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const rnd = (a, b) => a + Math.random() * (b - a);
+  const R1 = Math.random;
   const TAU = Math.PI * 2;
   function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
   function ink(c, fill, stroke = "#1b1220", lw = 2.5) { c.fillStyle = fill; c.fill(); c.lineWidth = lw; c.strokeStyle = stroke; c.stroke(); }
 
   // Level L (1-50), wave w (1-3). Monsters get stronger every level; a boss closes every 10th level.
   function levelMulNow(L) { const k = L > 10 && L % 10 ? 1.07 : 1; return { hp: k * (1 + 0.1 * (L - 1) + (L > 20 ? 0.02 * (L - 20) : 0)), dmg: k * (1.6 + 0.06 * (L - 1)) }; }
-  function levelMul(L) { const soft = (L > 20 && L < 30 ? 1 - 0.08 * (30 - L) / 9 : 1) * (L > 25 ? Math.max(0.85, 1 - 0.03 * (L - 25)) : 1); /* owner's phone test: levels 26-50 eased up to -15% */ return { hp: soft * (1 + 0.045 * (L - 1) - (L > 40 ? 0.025 * (L - 40) : 0)), dmg: soft * (1.5 + 0.045 * (L - 1) - (L > 40 ? 0.025 * (L - 40) : 0)), spd: 1 + Math.min(0.4, 0.001 * L), now: levelMulNow(L) }; }
+  function levelMul(L) { if (L > WORLD_SIZE) { const k = L - WORLD_SIZE - 1; return { hp: 2.2 + 0.028 * k, dmg: 2.6 + 0.024 * k, spd: 1 + Math.min(0.4, 0.001 * L), now: levelMulNow(L) }; } const soft = (L > 20 && L < 30 ? 1 - 0.08 * (30 - L) / 9 : 1) * (L > 25 ? Math.max(0.85, 1 - 0.03 * (L - 25)) : 1); /* owner's phone test: levels 26-50 eased up to -15% */ return { hp: soft * (1 + 0.045 * (L - 1) - (L > 40 ? 0.025 * (L - 40) : 0)), dmg: soft * (1.5 + 0.045 * (L - 1) - (L > 40 ? 0.025 * (L - 40) : 0)), spd: 1 + Math.min(0.4, 0.001 * L), now: levelMulNow(L) }; }
   function wavePlan(w, L = (G && G.level) || 1) {
     const list = [], add = (t, k) => { for (let i = 0; i < k; i++) list.push(t); };
     const boss = isBossLevel(L) && w === WAVES, base = Math.min(30, 10 + Math.floor(L / 7));
@@ -3789,7 +3795,8 @@ signInBtn.addEventListener("click", async () => {
     const big = L >= 5 ? Math.min(Math.floor(n / 4), 1 + Math.floor(L / 15) + (w === 3 ? 1 : 0)) : 0;
     const spit = L >= 3 ? Math.min(2, (w >= 2 ? 1 : 0) + (L >= 20 ? 1 : 0)) : 0;
     const fly = L >= 8 ? Math.min(Math.floor(n / 4), (w - 1) + Math.floor(L / 16)) : 0;
-    add("bigcroc", big); add("spitter", spit); add("flyer", fly); add("croc", Math.max(2, n - big - spit - fly));
+    const tur = L > WORLD_SIZE ? Math.min(Math.floor(n / 4), 1 + Math.floor((L - WORLD_SIZE - 1) / 15) + (w - 1)) : 0;   // world 2: Shell Turtles
+    add("bigcroc", big); add("spitter", spit); add("flyer", fly); add("turtle", tur); add("croc", Math.max(2, n - big - spit - fly - tur));
     for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
     if (boss) list.splice(3, 0, "boss");
     const m = levelMul(L);
@@ -3957,11 +3964,12 @@ signInBtn.addEventListener("click", async () => {
   const TOURNAMENT = false;
   // Phone-test tools for the owner, shown only on the round-3 preview address (not on any other site):
   // every level open, and a button that sets the upgrades a player usually has at levels 25/35/45/50.
-  const TEST_TOOLS = /^feature-sd-balance-r3\./.test(location.hostname);
-  function typicalUpgrades(L) { const end = { dmg: 11, rate: 12, hp: 13, ammo: 5, shield: 5 }, u = {}; for (const k of UPG_KEYS) u[k] = Math.round(end[k] * L / 50); return u; }   // a tournament mode would set this: no comeback help there
+  const TEST_TOOLS = /^feature-sd-(balance-r3|world2)\./.test(location.hostname);
+  function typicalUpgrades(L) { const end = { dmg: 11, rate: 12, hp: 13, ammo: 5, shield: 5 }, u = {}; for (const k of UPG_KEYS) u[k] = Math.min(UPG[k].max, Math.round(end[k] * L / 50)); return u; }   // a tournament mode would set this: no comeback help there
   function comebackFor(L) { return !TOURNAMENT && (P.fails[L] || 0) >= 2 ? 1.1 : 1; }
   function newGame(level) {
     const M = playerMul();
+    const wNow = worldOf(level || P.unlocked); if (wNow !== bgWorld) { bgWorld = wNow; if (bg) buildBackground(); }
     G = {
       state: "intro", level: level || P.unlocked, mul: M, time: 0, runTime: 0, wave: 0, spawnQ: [], spawnT: 0, plan: null, bannerT: 0,
       cabin: { hp: M.hp * comebackFor(level || P.unlocked), max: M.hp * comebackFor(level || P.unlocked), hitT: 0 }, shield: { on: 0, cd: 0, n: 2 },
@@ -3979,7 +3987,7 @@ signInBtn.addEventListener("click", async () => {
     G.wave = n; G.plan = wavePlan(n); G.spawnQ = G.plan.list.slice(); G.spawnT = 0.8;
     if (n > 1) G.shield.n = Math.min(2, G.shield.n + 1);
     if (n > 1) { G.shells = Math.min(48, G.shells + 12); G.grenades = Math.min(9 + G.mul.ammo, G.grenades + 1); G.rockets = Math.min(6 + G.mul.ammo, G.rockets + 1); }
-    showBanner(n === 1 ? "Level " + G.level : "Wave " + n, isBossLevel(G.level) && n === WAVES ? "The Swamp King rises!" : n === 1 ? (comebackFor(G.level) > 1 ? "Cabin +10% after " + P.fails[G.level] + " tries" : "Wave 1 of " + WAVES) : "Defend the cabin!", 1.8);
+    showBanner(n === 1 ? "Level " + G.level : "Wave " + n, isBossLevel(G.level) && n === WAVES ? "The " + bossName(G.level) + " rises!" : n === 1 && G.level > 1 && G.level % WORLD_SIZE === 1 ? "World " + worldOf(G.level) + " \u00b7 " + WORLDS[worldOf(G.level)].name : n === 1 ? (comebackFor(G.level) > 1 ? "Cabin +10% after " + P.fails[G.level] + " tries" : "Wave 1 of " + WAVES) : "Defend the cabin!", 1.8);
     G.state = "play"; updateHud();
   }
   function spawn(type) {
@@ -3993,7 +4001,7 @@ signInBtn.addEventListener("click", async () => {
     else if (!d.boss && !d.air) e.x = rnd(380, W - 40);
     if (d.air) { e.y = rnd(150, 230); e.baseY = e.y; }
     if (type === "spitter") { e.x = rnd(330, W - 60); e.state = "rise"; }
-    if (d.boss) { e.y = 392; const b = document.getElementById("sdBoss"); if (b) b.hidden = false; }
+    if (d.boss) { e.y = 392; e.turtle = bossName(G.level) === "Giant Turtle"; const b = document.getElementById("sdBoss"); if (b) b.hidden = false; const bn = document.getElementById("sdBossName"); if (bn) bn.textContent = bossName(G.level); }
     G.enemies.push(e);
   }
 
@@ -4034,17 +4042,19 @@ signInBtn.addEventListener("click", async () => {
     G.shield.n -= 1; G.shield.on = G.mul.shield; G.shield.cd = 8; updateHud();
     for (const e of G.enemies) if (!e.dead && !ENEMY[e.type].boss && e.x < CABIN_X + 70 + 60) { e.x += 70; e.slow = 1.5; if (e.state === "bite") e.state = "swim"; }
   }
-  function damage(e, dmg) {
+  function shellOf(e) { const k = e.turtle ? 0.5 : ENEMY[e.type].shell || 1; return e.state === "bite" ? 1 : k; }
+  function damage(e, dmg, shell) {
+    const k = shell ? shellOf(e) : 1; dmg *= k; if (k < 1) e.ting = 0.15;
     e.hp -= dmg; e.hit = 0.12;
-    G.floats.push({ x: e.x + rnd(-8, 8), y: e.y - e.r - 18, text: String(Math.round(dmg)), t: 0, col: "#fff" });
+    G.floats.push({ x: e.x + rnd(-8, 8), y: e.y - e.r - 18, text: k < 1 && R1() < 0.35 ? "TING" : String(Math.round(dmg)), t: 0, col: k < 1 ? "#c8d4dc" : "#fff" });
     if (e.hp <= 0 && !e.dead) kill(e);
   }
   function kill(e) {
     e.dead = true; const d = ENEMY[e.type];
     G.stats.kills += 1;
-    if (d.boss) { G.stats.bosses += 1; G.shake = 0.6; document.getElementById("sdBoss").hidden = true; showBanner("Swamp King defeated!", "", 2); }
+    if (d.boss) { G.stats.bosses += 1; G.shake = 0.6; document.getElementById("sdBoss").hidden = true; showBanner(bossName(G.level) + " defeated!", "", 2); }
     splash(e.x, e.y, d.boss ? 40 : 14);
-    const n = d.boss ? 12 : e.type === "bigcroc" ? 4 : 2, each = Math.max(1, Math.round(d.value * 0.6 * (1 + 0.02 * (G.level - 1)) / n));
+    const n = d.boss ? 12 : e.type === "bigcroc" || e.type === "turtle" ? 4 : 2, each = Math.max(1, Math.round(d.value * 0.6 * (1 + 0.02 * (G.level - 1)) / n));
     for (let i = 0; i < n; i++) G.drops.push({ x: e.x + rnd(-14, 14), y: e.y - 20, vx: rnd(-70, 70), vy: rnd(-300, -190), t: 0, value: each, kind: i % 4 === 3 ? "gem" : "coin" });
     updateHud();
   }
@@ -4073,7 +4083,7 @@ signInBtn.addEventListener("click", async () => {
 
     for (const e of G.enemies) {
       if (e.dead) continue;
-      const d = ENEMY[e.type]; e.t += dt; e.hit = Math.max(0, e.hit - dt); e.slow = Math.max(0, e.slow - dt);
+      const d = ENEMY[e.type]; e.t += dt; e.hit = Math.max(0, e.hit - dt); if (e.ting) e.ting = Math.max(0, e.ting - dt); e.slow = Math.max(0, e.slow - dt);
       e.rise = Math.min(1, e.rise + dt * 1.6);
       if (e.type === "spitter") {
         if (e.state === "rise") { if (e.rise >= 1) e.state = "spit"; }
@@ -4085,7 +4095,7 @@ signInBtn.addEventListener("click", async () => {
       if (d.air) { e.x -= sp * dt; if (e.x < 420) e.baseY += (250 - e.baseY) * Math.min(1, dt * 1.5); e.y = e.baseY + Math.sin(e.t * 3) * 20; if (e.x <= CABIN_X - 30) { e.x = CABIN_X - 30; hurtCabin(d.dps * dt * G.plan.dmgMul); } continue; }
       if (e.x > CABIN_X + e.r * 0.8) e.x -= sp * dt;
       else { e.state = "bite"; hurtCabin(d.dps * dt * (d.boss ? G.plan.bossBite : G.plan.dmgMul)); }
-      if (d.boss) { e.summonT -= dt; if (e.summonT <= 0) { e.summonT = 7; G.shake = 0.3; spawn("croc"); spawn("croc"); G.floats.push({ x: e.x, y: e.y - 110, text: "ROAR!", t: 0, col: "#ffb347" }); } }
+      if (d.boss) { e.summonT -= dt; if (e.summonT <= 0) { e.summonT = 7; G.shake = 0.3; spawn(e.turtle ? "turtle" : "croc"); spawn("croc"); G.floats.push({ x: e.x, y: e.y - 110, text: "ROAR!", t: 0, col: "#ffb347" }); } }
     }
     for (const s of G.shots) {
       if (s.kind === "grenade") { s.t += dt; s.spin += dt * 12; s.x += s.vx * dt; s.vy += s.g * dt; s.y += s.vy * dt; s.life -= dt; if (s.t >= s.T) { explode(s.tx, s.ty, GRENADE.blast, GRENADE.dmg * G.mul.dmg); s.life = 0; } continue; }
@@ -4099,7 +4109,7 @@ signInBtn.addEventListener("click", async () => {
         const cy = ENEMY[e.type].air ? e.y : e.y - e.r * 0.9 * e.rise;
         if (Math.hypot(e.x - s.x, cy - s.y) < e.r + 6) {
           G.stats.hits += 1; s.life = 0;
-          if (s.kind === "rocket") explode(s.x, s.y, ROCKET.blast, ROCKET.dmg * G.mul.dmg); else damage(e, s.dmg);
+          if (s.kind === "rocket") explode(s.x, s.y, ROCKET.blast, ROCKET.dmg * G.mul.dmg); else damage(e, s.dmg, true);
           break;
         }
       }
@@ -4140,12 +4150,12 @@ signInBtn.addEventListener("click", async () => {
     saveProgress();
     const accu = G.stats.shots ? Math.round(100 * G.stats.hits / G.stats.shots) : 0;
     const t = Math.round(G.runTime), mm = Math.floor(t / 60), ss = String(t % 60).padStart(2, "0");
-    const done = won && L >= LEVELS;
-    sheet(`<div class="sdCard"><h2>${done ? "World 1 complete!" : won ? "Level " + L + " cleared!" : "The cabin fell!"}</h2>
+    const done = won && L % WORLD_SIZE === 0;
+    sheet(`<div class="sdCard"><h2>${done ? "World " + worldOf(L) + " complete!" : won ? "Level " + L + " cleared!" : "The cabin fell!"}</h2>
 ${won ? `<div class="sdStars" id="sdResStars" data-stars="${stars}">${starRow(stars, 34)}</div>` : `<p>Level ${L} \u00b7 you reached wave ${G.wave} of ${WAVES}.</p>`}
 <div class="sdStats"><div><b id="sdResWaves">${won ? WAVES : Math.max(0, G.wave - 1)}</b>Waves cleared</div><div><b>${G.stats.kills}</b>Monsters</div><div><b>${accu}%</b>Accuracy</div>
 <div><b id="sdResScore">+${earned.toLocaleString("en-US")}</b>Practice coins</div><div><b>${G.stats.bosses}</b>Bosses</div><div><b>${mm}:${ss}</b>Time</div></div>
-${done ? "<p>More worlds are coming. You can replay any level for more stars and coins.</p>" : ""}
+${done ? (L >= LEVELS ? "<p>More worlds are coming. You can replay any level for more stars and coins.</p>" : "<p>World " + (worldOf(L) + 1) + " \u00b7 " + WORLDS[worldOf(L) + 1].name + " is open!</p>") : ""}
 <div class="sdRow">${won && L < LEVELS ? `<button type="button" class="sdCardBtn go" data-sd="lvl" data-l="${L + 1}">Next level</button>` : `<button type="button" class="sdCardBtn go" data-sd="lvl" data-l="${L}">${won ? "Play again" : "Retry"}</button>`}<button type="button" class="sdCardBtn" data-sd="upgrades">Upgrades</button><button type="button" class="sdCardBtn" data-sd="map">Levels</button></div>
 <p class="sdPractice">Practice mode: coins buy upgrades in Swamp Defense only. No SAVO, KLV or items are won or spent.</p></div>`);
   }
@@ -4180,17 +4190,22 @@ ${done ? "<p>More worlds are coming. You can replay any level for more stars and
   }
   function sheet(content) { const s = document.getElementById("sdSheet"); s.innerHTML = content; s.hidden = !content; }
   function introSheet() { mapSheet(); }
-  function mapSheet() {
+  let mapWorld = 0;
+  function mapSheet(wd) {
+    wd = clamp(Math.floor(wd || mapWorld || worldOf(P.unlocked)), 1, worldOf(LEVELS)); mapWorld = wd;
+    const L0 = (wd - 1) * WORLD_SIZE + 1, L1 = wd * WORLD_SIZE;
     let cells = "";
-    for (let L = 1; L <= LEVELS; L++) {
+    for (let L = L0; L <= L1; L++) {
       const open = L <= P.unlocked, st = P.stars[L] || 0, boss = isBossLevel(L);
       cells += `<button type="button" class="sdLvl${open ? "" : " locked"}${boss ? " boss" : ""}${L === P.unlocked ? " next" : ""}" data-sd="lvl" data-l="${L}" ${open ? "" : "disabled"} aria-label="Level ${L}${open ? "" : " (locked)"}">${boss ? '<span class="cr">\u{1f451}</span>' : ""}<b>${open ? L : "\u{1f512}"}</b><span class="st">${open ? starRow(st, 9) : ""}</span></button>`;
     }
-    const total = Object.values(P.stars).reduce((a, b) => a + b, 0);
-    sheet(`<div class="sdCard sdMap"><h2>Swamp Defense</h2><p class="sdWorld">World 1 \u00b7 Moon Swamp \u00b7 levels 1\u2013${LEVELS} \u00b7 \u2605 ${total}/${LEVELS * 3}</p>
+    let total = 0; for (let L = L0; L <= L1; L++) total += P.stars[L] || 0;
+    let tabs = ""; for (let k = 1; k <= worldOf(LEVELS); k++) { const open = P.unlocked >= (k - 1) * WORLD_SIZE + 1; tabs += `<button type="button" class="sdCardBtn sdTab${k === wd ? " go" : ""}" data-sd="world" data-w="${k}">${open ? "" : "\u{1f512} "}World ${k}</button>`; }
+    sheet(`<div class="sdCard sdMap"><h2>Swamp Defense</h2><div class="sdRow sdTabs">${tabs}</div><p class="sdWorld">World ${wd} \u00b7 ${WORLDS[wd].name} \u00b7 levels ${L0}\u2013${L1} \u00b7 \u2605 ${total}/${WORLD_SIZE * 3}</p>
 <div class="sdCoinLine"><i>${ICON.coin}</i><span id="sdMapCoins">${P.coins.toLocaleString("en-US")}</span> practice coins</div>
 <div class="sdGrid" id="sdGrid">${cells}</div>
-${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${[25, 30, 35, 45, 50].map(L => `<button type="button" class="sdCardBtn" data-sd="kit" data-l="${L}">Lv ${L}</button>`).join("")}</div>` : ""}
+${P.unlocked < L0 ? `<p class="sdPractice">Clear level ${L0 - 1} to open World ${wd}.</p>` : ""}
+${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${(wd === 2 ? [55, 60, 70, 80, 90, 100] : [25, 30, 35, 45, 50]).map(L => `<button type="button" class="sdCardBtn" data-sd="kit" data-l="${L}">Lv ${L}</button>`).join("")}</div>` : ""}
 <div class="sdRow"><button type="button" class="sdCardBtn go" data-sd="start">Play level ${P.unlocked}</button><button type="button" class="sdCardBtn" data-sd="upgrades">Upgrades</button><button type="button" class="sdCardBtn" data-sd="help">How to play</button><button type="button" class="sdCardBtn" data-sd="exit">Exit</button></div>
 <p class="sdPractice">Practice mode \u00b7 progress is saved on this phone \u00b7 no SAVO, KLV or items are won or spent.</p></div>`);
     const nx = document.querySelector("#sdGrid .next"); if (nx && nx.scrollIntoView) nx.scrollIntoView({ block: "nearest" });
@@ -4208,7 +4223,7 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${[25, 30, 35, 45, 50].map
   }
   function helpSheet() {
     sheet(`<div class="sdCard"><h2>How to play</h2><p>Crocodiles are rising from the swamp. Defend the cabin!</p>
-<div class="sdHelp">\u{1f446} Touch the swamp to aim. Hold the <b>\u2316 button</b> (or your finger) to fire.<br>\u{1f37e} Tap the first button to switch <b>Rifle \u221e / Shotgun</b>.<br>\u{1f4a3} <b>Grenade</b> and \u{1f680} <b>Rocket</b>: tap, then aim and fire.<br>\u{1f6e1}\ufe0f <b>Shield</b>: protects the cabin for a few seconds.<br>\u2b50 Each level has ${WAVES} waves. Keep the cabin above 70% for 3 stars.<br>\u{1f451} Every 10th level: the <b>Swamp King</b>.<br>\u{1fa99} Coins buy <b>upgrades</b> between levels.</div>
+<div class="sdHelp">\u{1f446} Touch the swamp to aim. Hold the <b>\u2316 button</b> (or your finger) to fire.<br>\u{1f37e} Tap the first button to switch <b>Rifle \u221e / Shotgun</b>.<br>\u{1f4a3} <b>Grenade</b> and \u{1f680} <b>Rocket</b>: tap, then aim and fire.<br>\u{1f6e1}\ufe0f <b>Shield</b>: protects the cabin for a few seconds.<br>\u2b50 Each level has ${WAVES} waves. Keep the cabin above 70% for 3 stars.<br>\u{1f451} Every 10th level: the <b>Swamp King</b>.<br>\u{1f422} World 2: <b>Shell Turtles</b> block most bullets. Hit them while they bite, or use grenades and rockets.<br>\u{1fa99} Coins buy <b>upgrades</b> between levels.</div>
 <div class="sdRow"><button type="button" class="sdCardBtn go" data-sd="map">Back</button></div></div>`);
   }
   function pause() {
@@ -4228,7 +4243,7 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${[25, 30, 35, 45, 50].map
   function seeded(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 
   // ---------------------------------------------------------------- background (drawn once)
-  let fogSprite = null;
+  let fogSprite = null, bgWorld = 1;
   function buildBackground() {
     bg = document.getElementById("sdBg"); bg.width = canvas.width; bg.height = canvas.height;
     const c = bg.getContext("2d"); c.setTransform(canvas.width / W, 0, 0, canvas.height / HH, 0, 0);
@@ -4236,13 +4251,15 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${[25, 30, 35, 45, 50].map
     const top = -OFF, bottom = HH - OFF;          // world y of the top and bottom of the screen
     c.translate(0, OFF);
     // sky: deep night blue into a misty teal horizon
-    c.fillStyle = lin(c, 0, top, 0, SHORE_Y, "#061120", "#0c2238", "#17405a", "#2c6a7a"); c.fillRect(0, top, W, SHORE_Y - top + 2);
+    const MG = bgWorld === 2;   // world 2: a mangrove at dusk
+    c.fillStyle = MG ? lin(c, 0, top, 0, SHORE_Y, "#0c0a24", "#28204e", "#6a3c66", "#c8765e") : lin(c, 0, top, 0, SHORE_Y, "#061120", "#0c2238", "#17405a", "#2c6a7a"); c.fillRect(0, top, W, SHORE_Y - top + 2);
     for (let i = 0; i < 70 * W / 540; i++) { c.globalAlpha = rr2(0.15, 0.7); c.fillStyle = "#dff6ff"; const x = rr2(0, W), y = rr2(top, 170); c.fillRect(x, y, 1.4, 1.4); } c.globalAlpha = 1;
     // moon with a wide soft halo
     const mx = 352 + (W - 540) * 0.3, my = 118;
-    glow(c, mx, my, 170, "rgba(170,230,225,.22)"); glow(c, mx, my, 60, "rgba(235,255,245,.45)");
-    c.beginPath(); c.arc(mx, my, 24, 0, TAU); c.fillStyle = rad(c, mx - 7, my - 7, 2, 26, "#ffffff", "#e4f5ec", "#b9d8cc"); c.fill();
-    c.fillStyle = "rgba(150,185,175,.35)"; for (const [dx, dy, r] of [[-8, 4, 5], [7, -6, 3.5], [6, 9, 3]]) { c.beginPath(); c.arc(mx + dx, my + dy, r, 0, TAU); c.fill(); }
+    if (MG) { glow(c, mx, my + 40, 220, "rgba(255,160,110,.28)"); glow(c, mx, my + 40, 70, "rgba(255,220,170,.5)"); c.beginPath(); c.arc(mx, my + 40, 30, 0, TAU); c.fillStyle = rad(c, mx - 8, my + 32, 2, 32, "#fff6dc", "#ffcf8a", "#f08a5a"); c.fill(); }
+    else { glow(c, mx, my, 170, "rgba(170,230,225,.22)"); glow(c, mx, my, 60, "rgba(235,255,245,.45)");
+    c.beginPath(); c.arc(mx, my, 24, 0, TAU); c.fillStyle = rad(c, mx - 7, my - 7, 2, 26, "#ffffff", "#e4f5ec", "#b9d8cc"); c.fill(); }
+    if (!MG) { c.fillStyle = "rgba(150,185,175,.35)"; for (const [dx, dy, r] of [[-8, 4, 5], [7, -6, 3.5], [6, 9, 3]]) { c.beginPath(); c.arc(mx + dx, my + dy, r, 0, TAU); c.fill(); } }
     // three layers of cypress trees, fading into the fog with distance
     const cypress = (x, base, h, w, col, moss, rim) => {
       c.fillStyle = col;
@@ -4253,17 +4270,38 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${[25, 30, 35, 45, 50].map
       if (rim) { c.strokeStyle = rim; c.lineWidth = 2; c.beginPath(); c.moveTo(x + w * 0.1, base - h * 0.45); c.lineTo(x + w * 0.06, base - h * 0.88); c.stroke(); }
       if (moss) { c.strokeStyle = moss; c.lineWidth = 1.6; for (let i = 0; i < 14; i++) { const sx = x + rr2(-w * 0.8, w * 0.8), sy = base - h * rr2(0.68, 0.86); c.beginPath(); c.moveTo(sx, sy); c.bezierCurveTo(sx + 3, sy + 14, sx - 3, sy + 22, sx + rr2(-2, 2), sy + rr2(18, 52)); c.stroke(); } }
     };
+    const mangrove = (x, base, h, w, col, leaf, rim) => {
+      const tb = base - h * 0.32;
+      c.strokeStyle = col; c.lineCap = "round";
+      for (let i = 0; i < 7; i++) { const a = i / 6 - 0.5, ex = x + a * w * 1.5 + rr2(-5, 5); c.lineWidth = Math.max(1.5, w * 0.05); c.beginPath(); c.moveTo(x + a * w * 0.15, tb); c.quadraticCurveTo(x + a * w * 1.1, tb - h * 0.1, ex, base + rr2(0, 6)); c.stroke(); }
+      c.fillStyle = col; c.beginPath(); c.moveTo(x - w * 0.09, tb + 2); c.lineTo(x - w * 0.06, base - h * 0.75); c.lineTo(x + w * 0.06, base - h * 0.75); c.lineTo(x + w * 0.09, tb + 2); c.closePath(); c.fill();
+      for (let i = 0; i < 9; i++) { const a = i / 8, cx = x + (a - 0.5) * w * 1.5 + rr2(-6, 6), cy = base - h * (0.72 + 0.26 * Math.sin(a * Math.PI)) + rr2(-6, 6); c.beginPath(); c.ellipse(cx, cy, w * rr2(0.32, 0.46), h * rr2(0.13, 0.19), 0, 0, TAU); c.fillStyle = i % 2 ? col : leaf; c.fill(); }
+      if (rim) { c.strokeStyle = rim; c.lineWidth = 2; c.beginPath(); c.arc(x + w * 0.2, base - h * 0.86, w * 0.4, -1.4, -0.3); c.stroke(); }
+    };
+    if (MG) {
+      for (let x = -20; x < W + 40; x += rr2(50, 74)) mangrove(x, SHORE_Y + 2, rr2(70, 100), rr2(40, 56), "#3c3a5e", "#46426a", null);
+      c.fillStyle = lin(c, 0, SHORE_Y - 90, 0, SHORE_Y + 4, "rgba(220,150,140,0)", "rgba(220,150,140,.30)"); c.fillRect(0, SHORE_Y - 90, W, 94);
+      for (let x = 250; x < W + 40; x += rr2(110, 170)) mangrove(x, SHORE_Y + 6, rr2(120, 170), rr2(60, 84), "#242c40", "#2c3a48", null);
+      c.fillStyle = lin(c, 0, SHORE_Y - 50, 0, SHORE_Y + 6, "rgba(200,140,130,0)", "rgba(200,140,130,.22)"); c.fillRect(0, SHORE_Y - 50, W, 56);
+      for (let x = 340 + rr2(0, 60); x < W - 60; x += rr2(210, 300)) mangrove(x, SHORE_Y + 12, rr2(190, 240), rr2(90, 120), "#132026", "#1a3028", "rgba(255,190,150,.35)");
+    } else {
     for (let x = -20; x < W + 40; x += rr2(46, 70)) cypress(x, SHORE_Y + 2, rr2(70, 110), rr2(36, 52), "#2b5868", null, null);
     c.fillStyle = lin(c, 0, SHORE_Y - 90, 0, SHORE_Y + 4, "rgba(120,180,185,0)", "rgba(120,180,185,.35)"); c.fillRect(0, SHORE_Y - 90, W, 94);
     for (let x = 260; x < W + 40; x += rr2(120, 190)) cypress(x, SHORE_Y + 4, rr2(120, 200), rr2(50, 76), "#1c4252", "rgba(110,160,140,.45)", null);
     c.fillStyle = lin(c, 0, SHORE_Y - 50, 0, SHORE_Y + 6, "rgba(110,170,175,0)", "rgba(110,170,175,.28)"); c.fillRect(0, SHORE_Y - 50, W, 56);
     for (let x = 330 + rr2(0, 60); x < W - 60; x += rr2(220, 320)) cypress(x, SHORE_Y + 8, rr2(200, 260), rr2(70, 96), "#11303d", "rgba(120,170,140,.55)", "rgba(170,220,210,.35)");
+    }
     // far shore: dark grass band with reeds
     c.fillStyle = lin(c, 0, SHORE_Y - 6, 0, SHORE_Y + 8, "#173a3c", "#0f2a2e"); c.beginPath(); c.moveTo(0, SHORE_Y + 8); for (let x = 0; x <= W; x += 10) c.lineTo(x, SHORE_Y - 2 - Math.abs(Math.sin(x * 0.11)) * 5); c.lineTo(W, SHORE_Y + 8); c.fill();
     // water
-    c.fillStyle = lin(c, 0, SHORE_Y, 0, bottom, "#2e7380", "#1d5363", "#123a4a", "#0a2534"); c.fillRect(0, SHORE_Y, W, bottom - SHORE_Y);
+    c.fillStyle = MG ? lin(c, 0, SHORE_Y, 0, bottom, "#6a6a74", "#2e5650", "#173a38", "#0b2426") : lin(c, 0, SHORE_Y, 0, bottom, "#2e7380", "#1d5363", "#123a4a", "#0a2534"); c.fillRect(0, SHORE_Y, W, bottom - SHORE_Y);
+    // world 2: arching mangrove roots standing in the water, with their reflections
+    if (MG) for (let i = 0; i < 5 * W / 540; i++) { const x = rr2(300, W - 30), y = rr2(SHORE_Y + 26, 440), w = rr2(22, 40); c.lineCap = "round";
+      for (let k = 0; k < 3; k++) { const ox = (k - 1) * w * 0.5; c.strokeStyle = "rgba(20,30,30,.35)"; c.lineWidth = 3; c.beginPath(); c.moveTo(x + ox - w * 0.4, y + 2); c.quadraticCurveTo(x + ox, y + w * 0.5, x + ox + w * 0.4, y + 2); c.stroke();
+        c.strokeStyle = "#3a2e26"; c.lineWidth = 4; c.beginPath(); c.moveTo(x + ox - w * 0.4, y); c.quadraticCurveTo(x + ox, y - w * 0.7, x + ox + w * 0.4, y); c.stroke();
+        c.strokeStyle = "rgba(255,190,150,.35)"; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x + ox - w * 0.3, y - w * 0.2); c.quadraticCurveTo(x + ox, y - w * 0.66, x + ox + w * 0.1, y - w * 0.6); c.stroke(); } }
     // reflections of the trees and the moon
-    for (let i = 0; i < 16; i++) { const y = SHORE_Y + 6 + i * 9, w = (60 - i * 2.6) * rr2(0.6, 1.1); c.fillStyle = `rgba(225,255,245,${0.42 - i * 0.022})`; rr(c, mx - w / 2 + rr2(-10, 10), y, w, 2.2, 1); c.fill(); }
+    for (let i = 0; i < 16; i++) { const y = SHORE_Y + 6 + i * 9, w = (60 - i * 2.6) * rr2(0.6, 1.1); c.fillStyle = MG ? `rgba(255,200,150,${0.46 - i * 0.024})` : `rgba(225,255,245,${0.42 - i * 0.022})`; rr(c, mx - w / 2 + rr2(-10, 10), y, w, 2.2, 1); c.fill(); }
     // low mist over the water
     for (let i = 0; i < 6 * W / 540; i++) { c.fillStyle = rad(c, 0, 0, 0, 1, "rgba(190,230,230,.16)", "rgba(190,230,230,0)"); c.save(); c.translate(rr2(250, W), SHORE_Y + rr2(4, 40)); c.scale(rr2(90, 170), rr2(12, 22)); c.beginPath(); c.arc(0, 0, 1, 0, TAU); c.fill(); c.restore(); }
     // lily pads with flowers
@@ -4578,13 +4616,48 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${[25, 30, 35, 45, 50].map
     waterRing(c, 0, 4, 82 * s, t, true);
     c.restore();
   }
+  // Shell Turtle (world 2): a domed, plated shell; the head stretches out on its neck to bite
+  const TURT = { s1: "#c8d070", s2: "#7a8a3a", s3: "#3a4a1e", pl: "#2c3816", k1: "#a8e0a0", k2: "#3f8a5a", rim: "#efe09a" };
+  const TURT_BOSS = { s1: "#9aa0a8", s2: "#56606a", s3: "#283038", pl: "#161c22", k1: "#9ad0b8", k2: "#2e6a58", rim: "#e8c86a" };
+  function turtleBody(c, T, out, snap, blink, big) {
+    for (const [fx, a] of [[-22, -0.6], [24, 0.6]]) { c.save(); c.translate(fx, -2); c.rotate(a); c.beginPath(); c.ellipse(0, 0, 13, 5, 0, 0, TAU); paint(c, lin(c, 0, -5, 0, 5, T.k1, T.k2), 2); c.restore(); }
+    const hx = -32 - out * 14, hy = -16 + out * 2;
+    c.beginPath(); c.moveTo(-14, -18); c.quadraticCurveTo(hx + 12, hy - 8, hx + 6, hy - 4); c.lineTo(hx + 6, hy + 7); c.quadraticCurveTo(hx + 14, -2, -14, -2); c.closePath(); paint(c, lin(c, 0, -18, 0, -2, T.k1, T.k2), 2);
+    c.beginPath(); c.ellipse(hx, hy, 12, 10, 0, 0, TAU); paint(c, rad(c, hx - 3, hy - 4, 1, 13, "#d8f6c8", T.k1, T.k2), 2.2);
+    c.beginPath(); c.moveTo(hx - 6, hy - 3); c.lineTo(hx - 18, hy + 1 - snap * 4); c.lineTo(hx - 7, hy + 4); c.closePath(); paint(c, lin(c, 0, hy - 4, 0, hy + 4, "#ffe27a", "#d89a20"), 1.6);
+    c.beginPath(); c.moveTo(hx - 7, hy + 5); c.lineTo(hx - 15, hy + 6 + snap * 6); c.lineTo(hx - 3, hy + 9); c.closePath(); paint(c, "#c8841a", 1.6);
+    c.beginPath(); c.arc(hx - 2, hy - 4, 4.6, 0, TAU); paint(c, "#ffffff", 1.6);
+    if (blink) { c.beginPath(); c.arc(hx - 2, hy - 4, 4.6, Math.PI, 0); paint(c, T.k2, 1.4); } else { c.fillStyle = big ? "#b81e1e" : "#14100c"; c.beginPath(); c.arc(hx - 3.4, hy - 3.6, 2.2, 0, TAU); c.fill(); c.fillStyle = "#fff"; c.beginPath(); c.arc(hx - 4.2, hy - 4.6, 0.9, 0, TAU); c.fill(); }
+    c.strokeStyle = T.k2; c.lineWidth = 2.6; c.beginPath(); c.moveTo(hx - 8, hy - 10); c.lineTo(hx + 3, hy - 7); c.stroke();
+    // shell dome with plates and a bright rim
+    c.beginPath(); c.moveTo(-28, 2); c.bezierCurveTo(-30, -46, 32, -46, 30, 2); c.closePath(); paint(c, lin(c, 0, -38, 0, 2, T.s1, T.s2, T.s3), 2.5);
+    const plate = (x, y, r) => { c.beginPath(); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + 0.5; c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.8); } c.closePath(); c.fillStyle = "rgba(255,255,220,.18)"; c.fill(); c.lineWidth = 1.8; c.strokeStyle = T.pl; c.stroke(); };
+    plate(1, -20, 9); plate(-15, -12, 7.5); plate(17, -12, 7.5); plate(-7, -31, 5.5); plate(10, -31, 5.5);
+    if (big) { c.fillStyle = T.rim; for (const [x, y] of [[1, -32], [-15, -22], [17, -22], [-23, -8], [25, -8]]) { c.beginPath(); c.moveTo(x - 4, y + 3); c.lineTo(x, y - 7); c.lineTo(x + 4, y + 3); c.closePath(); paint(c, lin(c, x, y - 7, x, y + 3, "#fff6c0", T.rim, "#a07a1a"), 1.2); }
+      c.strokeStyle = "rgba(110,170,120,.75)"; c.lineWidth = 1.6; for (const x of [-18, -6, 8, 20]) { c.beginPath(); c.moveTo(x, -6 - Math.abs(x) * 0.3); c.quadraticCurveTo(x + 2, 2, x - 1, 8); c.stroke(); } }
+    c.beginPath(); c.moveTo(-30, 2); c.quadraticCurveTo(1, 9, 32, 2); c.lineWidth = 5; c.strokeStyle = OUT; c.stroke(); c.lineWidth = 3; c.strokeStyle = T.rim; c.stroke();
+    c.strokeStyle = "rgba(255,255,255,.45)"; c.lineWidth = 2.2; c.beginPath(); c.arc(-2, -6, 26, -2.5, -1.6); c.stroke();
+  }
+  function drawTurtle(c, e, big) {
+    const t = e.t, bite = e.state === "bite";
+    const k = e.r / 26 * (big ? 1.3 : 1), out = bite ? 0.6 + 0.4 * Math.abs(Math.sin(t * 6)) : 0.1 + 0.08 * Math.sin(t * 2), snap = bite ? Math.abs(Math.sin(t * 9)) : 0.15, blink = (t % 3.9) < 0.12;
+    c.save(); c.translate(e.x, e.y);
+    if (big) glow(c, 0, -40 * k, 110 * k, "rgba(255,210,120,.10)");
+    c.save(); c.beginPath(); c.rect(-80 * k, -72 * k, 160 * k, 74 * k); c.clip();
+    c.translate(0, (1 - e.rise) * 50 * k + Math.sin(t * 3) * 1.5); c.scale(k, k);
+    turtleBody(c, big ? TURT_BOSS : TURT, out, snap, blink, big);
+    if (e.ting > 0) { c.strokeStyle = `rgba(255,255,255,${(e.ting / 0.15).toFixed(2)})`; c.lineWidth = 2.5; for (let i = 0; i < 4; i++) { const a = -2.4 + i * 0.5; c.beginPath(); c.moveTo(-20 + Math.cos(a) * 30, -14 + Math.sin(a) * 26); c.lineTo(-20 + Math.cos(a) * 40, -14 + Math.sin(a) * 34); c.stroke(); } }
+    c.restore();
+    waterRing(c, 0, 4, 30 * k, t, e.rise < 1 || bite);
+    c.restore();
+  }
   function drawEnemy(c, e) {
     c.save();
     if (e.hit > 0) c.filter = "brightness(2)";
     if (e.type === "croc") drawCroc(c, e, false); else if (e.type === "bigcroc") drawCroc(c, e, true);
-    else if (e.type === "spitter") drawSpitter(c, e); else if (e.type === "flyer") drawFlyer(c, e); else drawBoss(c, e);
+    else if (e.type === "spitter") drawSpitter(c, e); else if (e.type === "flyer") drawFlyer(c, e); else if (e.type === "turtle") drawTurtle(c, e, false); else if (e.turtle) drawTurtle(c, e, true); else drawBoss(c, e);
     c.restore();
-    if (e.type !== "boss" && e.hp < e.max) { const w = e.r * 1.6, top = ENEMY[e.type].air ? e.y - e.r - 12 : e.y - e.r * 2.9 * e.rise - 8; rr(c, e.x - w / 2 - 1.5, top - 1.5, w + 3, 8, 4); c.fillStyle = "rgba(10,12,16,.85)"; c.fill(); rr(c, e.x - w / 2, top, Math.max(0, w * e.hp / e.max), 5, 2.5); c.fillStyle = lin(c, 0, top, 0, top + 5, "#c8ff8a", "#3fbf3a"); c.fill(); }
+    if (e.type !== "boss" && e.hp < e.max) { const w = e.r * 1.6, top = ENEMY[e.type].air ? e.y - e.r - 12 : e.y - e.r * (e.type === "turtle" ? 1.9 : 2.9) * e.rise - 8; rr(c, e.x - w / 2 - 1.5, top - 1.5, w + 3, 8, 4); c.fillStyle = "rgba(10,12,16,.85)"; c.fill(); rr(c, e.x - w / 2, top, Math.max(0, w * e.hp / e.max), 5, 2.5); c.fillStyle = lin(c, 0, top, 0, top + 5, "#c8ff8a", "#3fbf3a"); c.fill(); }
   }
 
   function draw() {
@@ -4683,6 +4756,7 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${[25, 30, 35, 45, 50].map
         else if (a === "resume") { sheet(""); G.state = G.prev || "play"; }
         else if (a === "map") { if (G.state === "paused") { G.state = "intro"; G.enemies = []; } mapSheet(); }
         else if (a === "upgrades") upgradesSheet();
+        else if (a === "world") mapSheet(Number(b.dataset.w));
         else if (a === "help") helpSheet();
         else if (a === "kit" && TEST_TOOLS) { const L = Number(b.dataset.l); P.unlocked = LEVELS; P.upg = typicalUpgrades(L); saveProgress(); playLevel(L); }
         else if (a === "buy") { buyUpgrade(b.dataset.u); upgradesSheet(); updateHud(); }
@@ -4747,6 +4821,10 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${[25, 30, 35, 45, 50].map
       // balance bot (tests/browser/swamp_balance.py): where to aim, and the same actions as the buttons
       targets: () => G.enemies.filter(e => !e.dead).map(e => ({ type: e.type, x: e.x, y: ENEMY[e.type].air ? e.y : e.y - e.r * 0.9 * e.rise, hp: e.hp, r: e.r, bite: e.state === "bite" || (ENEMY[e.type].air && e.x <= CABIN_X - 29) })),
       goo: () => G.goo.filter(g => !g.dead).map(g => ({ x: g.x, y: g.y })),
+      // world 2 checks (tests/browser/swamp_world2.py): enemy details, a bullet (shell=true) or blast hit
+      ents: () => G.enemies.map(e => ({ type: e.type, hp: e.hp, max: e.max, state: e.state, turtle: !!e.turtle })),
+      hit: (i, dmg, shell) => damage(G.enemies[i], dmg, !!shell),
+      blast: (i, dmg) => { const e = G.enemies[i]; explode(e.x, e.y, 10, dmg); },
       arm: (k) => { G.armed = k === "grenade" ? (G.grenades > 0 ? k : null) : k === "rocket" ? (G.rockets > 0 ? k : null) : null; },
       weapon: (w) => { G.weapon = w === "shotgun" && G.shells > 0 ? "shotgun" : "rifle"; },
       shield: () => useShield(),
