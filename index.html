@@ -73,30 +73,30 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
 @keyframes sm-spin{to{transform:rotate(360deg)}}
 /* SAVO / KLV chips under the top bar, between the side buttons */
 .smw .sm-wallet{position:absolute;top:74px;left:76px;right:76px;display:flex;justify-content:center;gap:6px;z-index:3;pointer-events:none}
-.smw .sm-wallet .c{display:flex;align-items:center;gap:5px;height:30px;padding:0 9px 0 3px;border-radius:15px;background:linear-gradient(180deg,rgba(42,23,71,.95),rgba(10,8,24,.92));border:2px solid #f3c96b;box-shadow:0 3px 8px rgba(0,0,0,.4);min-width:0}
+.smw .sm-wallet .c{display:flex;align-items:center;gap:4px;height:28px;padding:0 8px 0 3px;max-width:calc(50% - 3px);overflow:hidden;border-radius:15px;background:linear-gradient(180deg,rgba(42,23,71,.95),rgba(10,8,24,.92));border:2px solid #f3c96b;box-shadow:0 3px 8px rgba(0,0,0,.4);min-width:0}
 .smw .sm-wallet .c.klv{border-color:#9167e8}
 .smw .sm-wallet i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:900;font-size:12px;color:#2a0e33;background:radial-gradient(circle at 35% 30%,#fff6b0,#ffd23a 55%,#c07a10);border:1.5px solid #2a0e33;flex:none}
 .smw .sm-wallet .klv i{color:#fff;background:radial-gradient(circle at 35% 30%,#d8c4ff,#7a4ae0 55%,#3a1d78)}
-.smw .sm-wallet b{font-size:14px;font-weight:900;color:#fff8ef;font-variant-numeric:tabular-nums;white-space:nowrap}
+.smw .sm-wallet b{font-size:13px;overflow:hidden;text-overflow:ellipsis;font-weight:900;color:#fff8ef;font-variant-numeric:tabular-nums;white-space:nowrap}
 .smw .sm-wallet small{font-size:9px;font-weight:800;color:#e6d8ff;letter-spacing:.04em}
 /* seven materials in the inventory bar */
 .smw .sm-res7{gap:3px}
-.smw .sm-res7>div{gap:1px;height:34px;font-size:12px;min-width:0;padding:0 1px;letter-spacing:-.02em}
+.smw .sm-res7>div{flex-direction:column;gap:1px;height:40px;font-size:11px;min-width:0;padding:2px 1px 0;overflow:hidden;letter-spacing:-.02em}
 .smw .sm-res7>div svg{width:15px;height:15px;flex:none}
-.smw .sm-res7>div span{line-height:1.1;white-space:nowrap}
-.smw .sm-find .bn{top:118px;white-space:nowrap;font-size:16px;font-weight:900;color:#7ff0b4;-webkit-text-stroke:1.5px #0e2a1e;paint-order:stroke fill;text-shadow:0 2px 0 #0e2a1e;animation:sm-findtxt var(--dur) ease-out forwards}
+.smw .sm-res7>div span{line-height:1.05;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:clip}
+.smw .sm-find .bn{top:-56px;white-space:nowrap;font-size:16px;font-weight:900;color:#7ff0b4;-webkit-text-stroke:1.5px #0e2a1e;paint-order:stroke fill;text-shadow:0 2px 0 #0e2a1e;animation:sm-findtxt var(--dur) ease-out forwards}
 /* finds showcase (server-confirmed materials, one after another, beside the miner) */
 .smw .sm-find{position:absolute;left:50%;top:30%;z-index:6;width:0;height:0;pointer-events:none}
 .smw .sm-find>*{position:absolute;left:0;top:0;transform:translate(-50%,-50%)}
 .smw .sm-find .halo{width:190px;height:190px;border-radius:50%;background:radial-gradient(circle,var(--c) 0%,rgba(0,0,0,0) 65%);opacity:.55;animation:sm-findhalo var(--dur) ease-out forwards}
 .smw .sm-find .rays{width:300px;height:300px;border-radius:50%;background:repeating-conic-gradient(from 0deg,rgba(255,255,255,0) 0deg 9deg,var(--c) 10deg 14deg,rgba(255,255,255,0) 15deg 24deg);-webkit-mask:radial-gradient(circle,#000 18%,transparent 68%);mask:radial-gradient(circle,#000 18%,transparent 68%);opacity:.5;animation:sm-findrays var(--dur) linear forwards}
-.smw .sm-find .art{width:112px;height:112px;filter:drop-shadow(0 6px 0 rgba(42,14,51,.55)) drop-shadow(0 0 18px var(--c));animation:sm-findpop var(--dur) cubic-bezier(.2,1.4,.4,1) forwards}
+.smw .sm-find .art{top:8px;width:96px;height:96px;filter:drop-shadow(0 6px 0 rgba(42,14,51,.55)) drop-shadow(0 0 18px var(--c));animation:sm-findpop var(--dur) cubic-bezier(.2,1.4,.4,1) forwards}
 .smw .sm-find .art svg{width:100%;height:100%;display:block}
 .smw .sm-find .parts i{position:absolute;left:0;top:0;width:9px;height:9px;margin:-4.5px;background:#fff;border-radius:2px;transform:rotate(45deg) scale(var(--s));box-shadow:0 0 10px var(--c),0 0 3px #fff;animation:sm-findpart var(--dur) ease-out forwards}
-.smw .sm-find .lbl{top:86px;white-space:nowrap;font-size:30px;font-weight:900;color:#fff8ef;-webkit-text-stroke:2px #2a0e33;paint-order:stroke fill;text-shadow:0 4px 0 #2a0e33,0 0 16px var(--c);animation:sm-findtxt var(--dur) ease-out forwards}
+.smw .sm-find .lbl{top:-84px;font-size:26px!important;white-space:nowrap;font-size:30px;font-weight:900;color:#fff8ef;-webkit-text-stroke:2px #2a0e33;paint-order:stroke fill;text-shadow:0 4px 0 #2a0e33,0 0 16px var(--c);animation:sm-findtxt var(--dur) ease-out forwards}
 .smw .sm-find .lbl .qt{color:#7ff0b4}
-.smw .sm-find .tier{top:-80px;white-space:nowrap;font-size:17px;font-weight:900;letter-spacing:.06em;color:#fff;padding:3px 12px;border-radius:12px;background:linear-gradient(var(--c),#2a0e33);border:2px solid #2a0e33;box-shadow:0 0 14px var(--c);animation:sm-findtxt var(--dur) ease-out forwards}
-.smw .sm-find.t-epic .art{width:128px;height:128px}
+.smw .sm-find .tier{top:-118px;white-space:nowrap;font-size:17px;font-weight:900;letter-spacing:.06em;color:#fff;padding:3px 12px;border-radius:12px;background:linear-gradient(var(--c),#2a0e33);border:2px solid #2a0e33;box-shadow:0 0 14px var(--c);animation:sm-findtxt var(--dur) ease-out forwards}
+.smw .sm-find.t-epic .art{width:108px;height:108px}
 .smw .sm-find.t-common .rays{opacity:.28}
 @keyframes sm-findpop{0%{opacity:0;transform:translate(-50%,-30%) scale(.2) rotate(-12deg)}22%{opacity:1;transform:translate(-50%,-50%) scale(1.15) rotate(4deg)}34%{transform:translate(-50%,-50%) scale(1) rotate(0)}80%{opacity:1;transform:translate(-50%,-52%) scale(1)}100%{opacity:0;transform:translate(-50%,-70%) scale(.85)}}
 @keyframes sm-findhalo{0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}25%{opacity:.6;transform:translate(-50%,-50%) scale(1.1)}80%{opacity:.45}100%{opacity:0;transform:translate(-50%,-50%) scale(1.3)}}
@@ -2274,7 +2274,7 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
   window.addEventListener("resize", layout);
 
   // ---------- rendering from the game's existing state (read only) ----------
-  const short = (n) => { n = Number(n || 0); return n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M" : n >= 1e4 ? (n / 1e3).toFixed(1).replace(/\.0$/, "") + "K" : fmt(n); };
+  const short = (n) => { n = Number(n || 0); return n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M" : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e5 ? 0 : 1).replace(/\.0$/, "") + "K" : fmt(n); };
   function render() {
     const m = (typeof state !== "undefined" && state.miners) || {};
     const lv = Math.max(1, Math.min(4, Number(m.pickaxe) || 1));
@@ -2290,7 +2290,8 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
     el("smPurple").textContent = short(m.purple); el("smGold").textContent = short(m.gold); el("smGem").textContent = short(m.gem);
     // SAVO and KLV: the same public Klever balances the home screen shows (read-only)
     const kv = (id) => { const t = el(id); return t ? t.textContent.trim() : ""; };
-    el("smSavo").textContent = kv("kgSavoVal") || "—"; el("smKlv").textContent = kv("kgKlvVal") || "—";
+    const cmp = (t) => { const mm = String(t || "").replace(/,/g, "").match(/^([\d.]+)\s*([KMB]?)/i); if (!mm) return t || "\u2014"; const x = Number(mm[1]) * ({ K: 1e3, M: 1e6, B: 1e9 }[mm[2].toUpperCase()] || 1); return Number.isFinite(x) ? short(Math.floor(x)) : t; };
+    el("smSavo").textContent = cmp(kv("kgSavoVal")); el("smKlv").textContent = cmp(kv("kgKlvVal"));
     el("smPickLv").textContent = "Pick Lv " + lv;
     el("smPickCount").textContent = fmt(n);
     el("smPickName").textContent = ["Bronze", "Silver", "Gold", "Diamond"][lv - 1];
@@ -2434,7 +2435,7 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
       const tier = d.querySelector(".tier"); if (tier) tier.textContent = TIER_LABEL[f.tier];
       // just above the miner's head, following him as he walks
       const x = Math.max(120, Math.min(270, 190 + walk.x));
-      d.style.left = x + "px"; d.style.top = "250px";
+      d.style.left = x + "px"; d.style.top = "236px";
       fx.appendChild(d);
       setTimeout(() => d.remove(), each + 60);
       finds.t = setTimeout(next, each);
