@@ -4853,6 +4853,8 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${[25, 30, 35, 45, 50].map
   }
   #scRoot[hidden] { display: none !important; }
   #scRoot #sc_app { height: 100%; }
+  #scRoot, #scRoot * { touch-action: manipulation; }
+  #scRoot #sc_board { touch-action: none; }
   #scRoot .sc-sheet { z-index: 2110; }
 </style>
 <div id="scRoot" hidden role="dialog" aria-label="SAVO Crystals">
@@ -5407,13 +5409,17 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${[25, 30, 35, 45, 50].map
 
   // ------------------------------------------------------------------ start
   let started = false;
+  // While the game is open the page may not zoom (a quick double tap on the crystals would zoom Safari in);
+  // the page's own viewport setting comes back when the game closes.
+  const vp = document.querySelector('meta[name="viewport"]'); let vpSaved = null;
+  function lockZoom(on) { if (!vp) return; if (on) { if (vpSaved === null) vpSaved = vp.getAttribute("content"); vp.setAttribute("content", "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"); } else if (vpSaved !== null) { vp.setAttribute("content", vpSaved); vpSaved = null; } }
   function open() {
-    ROOT.hidden = false; load(); layout();
+    lockZoom(true); ROOT.hidden = false; load(); layout();
     if (!started) { started = true; newGame(P.unlocked, false); }
     mapSheet(); hudAll();
     if (!running) { running = true; last = 0; requestAnimationFrame(frame); }
   }
-  function close() { if (G && G.busy) return; running = false; ROOT.hidden = true; sheet(""); }
+  function close() { if (G && G.busy) return; running = false; ROOT.hidden = true; sheet(""); lockZoom(false); }
 
   function bestMove(noise) {
     let best = null, bestV = -1;
