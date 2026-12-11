@@ -1,4 +1,4 @@
-"""SAVO Crystals prototype (crystals.html): a match-3 practice game on its own page.
+"""SAVO Crystals prototype: a match-3 practice game inlined in index.html (opened from its home card).
 
    python3 tests/browser/savo_crystals.py <repo folder> [screenshot folder]
 """
@@ -34,10 +34,12 @@ with sync_playwright() as p:
         pg = b.new_page(viewport={"width": vw, "height": vh}); errs = []; calls = []
         pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.on("request", lambda r: calls.append(r.url))
-        pg.goto((ROOT / "crystals.html").as_uri()); pg.wait_for_timeout(600)
-        pg.evaluate("() => { localStorage.clear(); localStorage.setItem('other', 'keep'); location.reload(); }"); pg.wait_for_timeout(700)
+        pg.goto((ROOT / "index.html").as_uri()); pg.wait_for_timeout(900)
+        pg.evaluate("() => { localStorage.clear(); localStorage.setItem('other', 'keep'); location.reload(); }"); pg.wait_for_timeout(900)
+        pg.click(".kgCard.c5"); pg.wait_for_timeout(300)
+        ok(f"[{label}] the SAVO Crystals card on the home screen opens the game", pg.evaluate("() => SavoCrystals.isOpen()"))
         S = lambda js: pg.evaluate("() => SavoCrystals." + js)
-        ok(f"[{label}] the level map shows 15 levels with level 1 open", pg.locator(".lvl").count() == 15 and pg.locator(".lvl:not([disabled])").count() == 1)
+        ok(f"[{label}] the level map shows 15 levels with level 1 open", pg.locator("#scRoot .sc-lvl").count() == 15 and pg.locator("#scRoot .sc-lvl:not([disabled])").count() == 1)
         if SHOTS: pg.screenshot(path=str(SHOTS / f"map_{label}.png"))
         S("play(1)"); S("speed(0)"); S("sim(2)")
         st = S("state()")
@@ -79,7 +81,7 @@ with sync_playwright() as p:
         # stones break when a match is next to them
         S("play(6)") if S("progress()")["unlocked"] >= 6 else None
         pg.evaluate("() => { const p = SavoCrystals.progress(); p.unlocked = 6; localStorage.setItem('savoCrystals.v1', JSON.stringify(p)); }")
-        pg.reload(); pg.wait_for_timeout(600); S("speed(0)"); S("play(6)"); S("sim(2)")
+        pg.reload(); pg.wait_for_timeout(900); S("open()"); S("speed(0)"); S("play(6)"); S("sim(2)")
         st = S("state()"); stones = st["left"]["stone"]
         ok(f"[{label}] level 6 has stone blocks to break", stones == 6 and sum(c == "#" for r in st["board"] for c in r) == 6)
         for _ in range(12):
@@ -96,23 +98,26 @@ with sync_playwright() as p:
         tools0 = S("progress()")["tools"]
         # winning saves stars, opens the next level and pays practice coins
         S("play(1)"); S("sim(1)"); S("win()"); pg.wait_for_timeout(100)
-        prog = S("progress()"); txt = pg.inner_text("#card")
+        prog = S("progress()"); txt = pg.inner_text("#sc_card")
         ok(f"[{label}] winning a level saves stars, opens the next one and pays practice coins", prog["stars"].get("1") == 3 and prog["unlocked"] >= 2 and prog["coins"] > 0 and "cleared!" in txt, (prog, txt[:80]))
         if SHOTS: pg.screenshot(path=str(SHOTS / f"win_{label}.png"))
         # running out of moves loses the level
         S("play(2)"); S("sim(1)"); S("setMoves(1)"); mv = S("findMove()"); S(f"swap({mv[0]}, {mv[1]}, {mv[2]}, {mv[3]})"); S("sim(5)")
-        ok(f"[{label}] running out of moves before the goals ends the level", S("state()")["state"] == "lost" and "Out of moves" in pg.inner_text("#card"))
+        ok(f"[{label}] running out of moves before the goals ends the level", S("state()")["state"] == "lost" and "Out of moves" in pg.inner_text("#sc_card"))
         # boosters spend the booster, not money; off on the daily board
         S("play(1)"); S("sim(1)"); n = S("progress()")["tools"]["pick"]; S("boost('pick', 3, 3)"); S("sim(3)")
         ok(f"[{label}] the pickaxe uses one booster", S("progress()")["tools"]["pick"] == n - 1 and not S("state()")["busy"])
         S("play(1, true)"); S("sim(2)"); d1 = S("state()")["board"]
-        ok(f"[{label}] the daily board is the same for everyone today and boosters are off", S("state()")["daily"] and pg.locator('[data-tool="pick"]').is_disabled())
+        ok(f"[{label}] the daily board is the same for everyone today and boosters are off", S("state()")["daily"] and pg.locator('#scRoot [data-tool="pick"]').is_disabled())
         S("play(1, true)"); S("sim(2)")
         ok(f"[{label}] the daily board deals the same crystals again", S("state()")["board"] == d1)
         if SHOTS: pg.screenshot(path=str(SHOTS / f"daily_{label}.png"))
         prog = json.loads(pg.evaluate("() => localStorage.getItem('savoCrystals.v1')"))
         ok(f"[{label}] progress is saved only on this phone, other stored data is untouched", prog["v"] == 1 and pg.evaluate("() => localStorage.getItem('other')") == "keep")
-        ok(f"[{label}] the game makes no calls to the SAVO LEGENDS server", not [u for u in calls if "/api/" in u or "workers.dev" in u], calls[-3:])
+        code = pg.evaluate("() => document.getElementById('savoCrystalsCode').textContent")
+        ok(f"[{label}] the game code makes no network calls (no fetch, no XHR, no wallet)", not any(k in code for k in ("fetch(", "XMLHttpRequest", "WebSocket", "klever", "/api/")))
+        S("map()"); pg.click("#sc_card [data-a=exit]"); pg.wait_for_timeout(200)
+        ok(f"[{label}] Back to SAVO LEGENDS closes the game and shows the home screen", not pg.evaluate("() => SavoCrystals.isOpen()") and pg.locator(".kgCard.c4").is_visible())
         ok(f"[{label}] no page errors", not errs, errs[:3])
         pg.close()
     b.close()
