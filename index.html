@@ -4949,7 +4949,7 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${[25, 30, 35, 45, 50].map
       const newest = kinds[Math.min(kinds.length, w) - 1];
       const kind = w <= 4 && k % 3 !== 0 ? newest : kinds[Math.floor(r() * kinds.length)];
       const moves = (boss ? 36 : 30) + (kind === "ice" ? 2 : 0);   // owner's choice: 30 moves, 36 on boss levels
-      const nObs = Math.min(14, Math.round((3 + 6 * d + (boss ? 3 : 0) + r() * 2) * (kind === "ice" || kind === "chain" ? 0.75 : 1)));
+      const nObs = Math.min(14, Math.round((3 + 6 * d + (boss ? 3 : 0) + r() * 2) * (kind === "ice" || kind === "chain" ? 0.75 : 1) * 0.75));   // x0.75: owner asked for easier levels
       const cells = []; const used = new Set();
       while (cells.length < nObs) {
         // ice and chains stay off the edges and the bottom row, where a match is hard to make
@@ -4963,6 +4963,9 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${[25, 30, 35, 45, 50].map
       const per = Math.round((8 + 9 * d + (boss ? 3 : 0)) / (nCol === 2 ? 1.6 : 1));
       for (let i = 0; i < nCol; i++) def.goals[(first + i * 2) % TYPES] = per;
     }
+    // owner's request "easier": colour goals at 70% (never under 5)
+    const goals = {}; for (const g in def.goals) goals[g] = g === "stone" || g === "ice" || g === "chain" ? def.goals[g] : Math.max(5, Math.round(def.goals[g] * 0.7));
+    def = Object.assign({}, def, { goals });
     levelCache.set(L, def); return def;
   }
 
