@@ -39,7 +39,7 @@ with sync_playwright() as p:
         pg.click(".kgCard.c5"); pg.wait_for_timeout(300)
         ok(f"[{label}] the SAVO Crystals card on the home screen opens the game", pg.evaluate("() => SavoCrystals.isOpen()"))
         S = lambda js: pg.evaluate("() => SavoCrystals." + js)
-        ok(f"[{label}] the level map shows 15 levels with level 1 open", pg.locator("#scRoot .sc-lvl").count() == 15 and pg.locator("#scRoot .sc-lvl:not([disabled])").count() == 1)
+        ok(f"[{label}] the level map shows world 1 (50 levels, level 1 open) and 10 world tabs", pg.locator("#scRoot .sc-lvl").count() == 50 and pg.locator("#scRoot .sc-lvl:not([disabled])").count() == 1 and pg.locator("#scRoot .sc-tab").count() == 10)
         if SHOTS: pg.screenshot(path=str(SHOTS / f"map_{label}.png"))
         S("play(1)"); S("speed(0)"); S("sim(2)")
         st = S("state()")

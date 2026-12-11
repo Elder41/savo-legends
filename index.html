@@ -4829,7 +4829,10 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${[25, 30, 35, 45, 50].map
   #scRoot .sc-btn.go { border-color: #fff1b8; background: linear-gradient(180deg,#ffe27a,#f0a81e); color: #4a2a04; box-shadow: 0 5px 0 #9a5a08; font-family: 'Lilita One', Nunito, sans-serif; font-weight: 400; font-size: 20px; }
   #scRoot .sc-btn:disabled { opacity: .45; }
   #scRoot .sc-map { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
-  #scRoot .sc-lvl { aspect-ratio: 1; border-radius: 50%; border: 3px solid var(--gold); background: radial-gradient(circle at 35% 30%,#d9c2ff,#8b5cf6 50%,#4c1d95); color: #fff; font-family: 'Lilita One', Nunito, sans-serif; font-size: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; line-height: 1; box-shadow: 0 4px 0 #2a1060; }
+  #scRoot .sc-lvl { aspect-ratio: 1; border-radius: 50%; border: 3px solid var(--gold); background: radial-gradient(circle at 35% 30%,#d9c2ff,#8b5cf6 50%,#4c1d95); color: #fff; font-family: 'Lilita One', Nunito, sans-serif; font-size: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; line-height: 1; box-shadow: 0 4px 0 #2a1060; }
+  #scRoot .sc-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 4px 2px 8px; margin: 4px 0; -webkit-overflow-scrolling: touch; }
+  #scRoot .sc-tab { flex: 0 0 auto; min-width: 44px; height: 40px; padding: 0 10px; border-radius: 12px; border: 2px solid #8f6ad8; background: linear-gradient(180deg,#5a2fa6,#2d1766); color: #fff; font-weight: 900; font-size: 15px; }
+  #scRoot .sc-tab.on { border-color: #fff1b8; background: linear-gradient(180deg,#ffe27a,#f0a81e); color: #4a2a04; }
   #scRoot .sc-lvl small { font-family: Nunito, sans-serif; font-size: 10px; color: #ffd23a; letter-spacing: 1px; margin-top: 2px; }
   #scRoot .sc-lvl.boss { background: radial-gradient(circle at 35% 30%,#ffd0da,#ff3b6b 50%,#8e0f33); }
   #scRoot .sc-lvl.next { background: radial-gradient(circle at 35% 30%,#fff3b0,#ffcc33 50%,#b8780e); color: #4a2a04; box-shadow: 0 0 0 4px rgba(255,204,51,.35), 0 0 18px rgba(255,204,51,.8); }
@@ -4899,7 +4902,7 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${[25, 30, 35, 45, 50].map
   const PRICES = { pick: 300, shuffle: 200, dyn: 500 };
 
   // 15 levels of world 1 (Amethyst Cave). goals: {type: count}, stone: stones to break.
-  const LEVELS = [
+  const AUTH = [   // world 1, levels 1-15 (hand-made); the rest come from levelDef()
     { moves: 20, goals: { 1: 12 }, stars: [2500, 4500, 6500] },
     { moves: 20, goals: { 2: 15 }, stars: [3000, 5000, 7500] },
     { moves: 20, goals: { 0: 15, 1: 15 }, stars: [4000, 6500, 9000] },
@@ -4917,6 +4920,49 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${[25, 30, 35, 45, 50].map
     { moves: 26, goals: { stone: 14, 1: 20 }, stones: [[0, 2], [1, 2], [2, 2], [4, 2], [5, 2], [6, 2], [0, 4], [1, 4], [2, 4], [4, 4], [5, 4], [6, 4], [3, 3], [3, 6]], stars: [10000, 15000, 21000], boss: "Amethyst Queen" }
   ];
   const DAILY = { moves: 25, goals: {}, stars: [6000, 10000, 14000], daily: true };
+  const LEVEL_COUNT = 500, WORLD_SIZE = 50;
+  const WORLDS = [null,
+    { name: "Amethyst Cave", boss: "Crystal Golem", bg: ["#3a1f6e", "#1c0f3d", "#0c0720"] },
+    { name: "Frozen Mine", boss: "Ice Wyrm", bg: ["#1f4f86", "#0f2444", "#050d1c"], intro: "Ice! Match crystals on top of it to break it." },
+    { name: "Gold Vault", boss: "Vault Keeper", bg: ["#7a5412", "#2e1c06", "#120a02"], intro: "Chained crystals can't move. Match them or next to them to break the chain." },
+    { name: "Lava Depths", boss: "Magma Titan", bg: ["#80301a", "#2e0c08", "#140404"], intro: "Iron stones take two hits." },
+    { name: "Emerald Grove", boss: "Grove Warden", bg: ["#1f6a3e", "#0c2a1a", "#04120a"] },
+    { name: "Crystal Lake", boss: "Lake Serpent", bg: ["#1a6a7a", "#0a2a36", "#041218"] },
+    { name: "Shadow Tunnel", boss: "Shadow Bat King", bg: ["#3e3e58", "#16161f", "#08080c"] },
+    { name: "Ruby Forge", boss: "Forge Master", bg: ["#80204a", "#2e0a18", "#12040a"] },
+    { name: "Sky Mines", boss: "Storm Roc", bg: ["#4a5ab0", "#1c2450", "#0a0e22"] },
+    { name: "SAVO Throne", boss: "SAVO King", bg: ["#806018", "#3a1f6e", "#0c0720"] }];
+  const worldOf = (L) => Math.ceil(L / WORLD_SIZE);
+  // A level from its number. Difficulty climbs slowly over the 500 levels (and a little inside each world),
+  // with no jumps; every 10th level is a boss level with more obstacles and more moves.
+  const levelCache = new Map();
+  function levelDef(L) {
+    if (levelCache.has(L)) return levelCache.get(L);
+    let def;
+    if (L <= AUTH.length) { def = Object.assign({}, AUTH[L - 1], { boss: L % 10 === 0 ? (AUTH[L - 1].boss || "Guardian") : null }); }
+    else {
+      const w = worldOf(L), k = (L - 1) % WORLD_SIZE + 1, r = mulberry(L * 7907 + 13), boss = k % 10 === 0;
+      const d = Math.min(1, ((L - 1) / (LEVEL_COUNT - 1)) * 0.75 + ((k - 1) / (WORLD_SIZE - 1)) * 0.25);
+      const kinds = ["stone"]; if (w >= 2) kinds.push("ice"); if (w >= 3) kinds.push("chain"); if (w >= 4) kinds.push("hard");
+      const newest = kinds[Math.min(kinds.length, w) - 1];
+      const kind = w <= 4 && k % 3 !== 0 ? newest : kinds[Math.floor(r() * kinds.length)];
+      const moves = (boss ? 28 : 24) + (kind === "ice" ? 2 : 0);
+      const nObs = Math.min(14, Math.round((3 + 6 * d + (boss ? 3 : 0) + r() * 2) * (kind === "ice" || kind === "chain" ? 0.75 : 1)));
+      const cells = []; const used = new Set();
+      while (cells.length < nObs) {
+        // ice and chains stay off the edges and the bottom row, where a match is hard to make
+        const inner = kind === "ice" || kind === "chain", x = inner ? 1 + Math.floor(r() * 3) : Math.floor(r() * 4), y = 1 + Math.floor(r() * (inner ? 5 : 6));
+        for (const [xx, yy] of [[x, y], [N - 1 - x, y]]) if (!used.has(xx + "," + yy) && cells.length < nObs) { used.add(xx + "," + yy); cells.push([xx, yy]); }
+      }
+      def = { moves, boss: boss ? (k === WORLD_SIZE ? WORLDS[w].boss : "Guardian") : null, goals: {}, obs: kind, cells };
+      def.goals[kind === "hard" ? "stone" : kind] = cells.length;
+      if (kind === "ice" && boss && w >= 4) def.ice2 = Math.round(cells.length * 0.3);   // thick ice (2 layers) only on boss levels
+      const nCol = r() < 0.55 ? 1 : 2, first = Math.floor(r() * TYPES);
+      const per = Math.round((8 + 9 * d + (boss ? 3 : 0)) / (nCol === 2 ? 1.6 : 1));
+      for (let i = 0; i < nCol; i++) def.goals[(first + i * 2) % TYPES] = per;
+    }
+    levelCache.set(L, def); return def;
+  }
 
   // ------------------------------------------------------------------ seeded random (same board for everyone)
   function mulberry(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -4927,8 +4973,8 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${[25, 30, 35, 45, 50].map
   function clean(o) {
     const p = fresh(); if (!o || typeof o !== "object") return p;
     const int = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(Number(v)) || 0));
-    p.unlocked = Math.max(1, int(o.unlocked, 1, LEVELS.length)); p.coins = int(o.coins, 0, 1e9);
-    for (let L = 1; L <= LEVELS.length; L++) { const s = int(o.stars && o.stars[L], 0, 3); if (s) p.stars[L] = s; const b = int(o.best && o.best[L], 0, 1e9); if (b) p.best[L] = b; }
+    p.unlocked = Math.max(1, int(o.unlocked, 1, LEVEL_COUNT)); p.coins = int(o.coins, 0, 1e9);
+    for (let L = 1; L <= LEVEL_COUNT; L++) { const s = int(o.stars && o.stars[L], 0, 3); if (s) p.stars[L] = s; const b = int(o.best && o.best[L], 0, 1e9); if (b) p.best[L] = b; }
     for (const k of ["pick", "shuffle", "dyn"]) p.tools[k] = int(o.tools && o.tools[k], 0, 99);
     const dk = String(todayKey()); if (o.daily && o.daily[dk]) p.daily[dk] = int(o.daily[dk], 0, 1e9);
     return p;
@@ -4994,20 +5040,29 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${[25, 30, 35, 45, 50].map
   const hasMatchFn = {};
   function cell(t, sp) { return { id: nextId++, t, sp: sp || null, x: 0, y: 0, px: 0, py: 0, vy: 0, scale: 1 }; }
   function newGame(level, daily) {
-    const def = daily ? DAILY : LEVELS[level - 1];
+    const def = daily ? DAILY : levelDef(level);
     rnd = mulberry(daily ? todayKey() : 1000 + level * 7919);
     G = { level, daily: !!daily, def, moves: def.moves, score: 0, left: {}, savoUsed: 0, board: [], fx: [], floats: [], busy: false, combo: 0, state: "play", sel: null, tool: null, shake: 0, used: { pick: 0, shuffle: 0, dyn: 0 } };
     for (const k in def.goals) G.left[k] = def.goals[k];
-    const stones = new Set((def.stones || []).map(([x, y]) => x + "," + y));
+    const obsCells = def.stones || (def.obs === "stone" || def.obs === "hard" ? def.cells : []);
+    const stones = new Set(obsCells.map(([x, y]) => x + "," + y));
+    const special = new Set(def.obs === "ice" || def.obs === "chain" ? def.cells.map(([x, y]) => x + "," + y) : []);
+    G.ice = Array.from({ length: N }, () => Array(N).fill(0));
     for (let y = 0; y < N; y++) { G.board.push([]); for (let x = 0; x < N; x++) {
       let t; if (stones.has(x + "," + y)) t = 9; else { do { t = Math.floor(rnd() * TYPES); } while ((x >= 2 && G.board[y][x - 1].t === t && G.board[y][x - 2].t === t) || (y >= 2 && G.board[y - 1][x].t === t && G.board[y - 2][x].t === t)); }
       const c = cell(t); c.x = x; c.y = y; c.px = x; c.py = y - N - 1 - (N - y) * 0.3; G.board[y].push(c);
+      if (t === 9 && def.obs === "hard") c.hp = 2;
+      if (special.has(x + "," + y)) { if (def.obs === "chain") c.lock = true; else G.ice[y][x] = 1; }
     } }
+    if (def.ice2) def.cells.slice(0, def.ice2).forEach(([x, y]) => { G.ice[y][x] = 2; });
+    const wb = WORLDS[daily ? 1 : worldOf(level)].bg; ROOT.style.background = `radial-gradient(120% 70% at 50% 40%, ${wb[0]} 0%, ${wb[1]} 55%, ${wb[2]} 100%)`;
     if (!anyMove()) shuffleBoard(true);
-    hudAll(); hint(daily ? "Daily board: same for everyone today. No boosters." : def.boss ? def.boss + ": break the stones!" : "Swipe two crystals to match 3 or more.");
+    const intro = !daily && level > 1 && (level - 1) % WORLD_SIZE === 0 && WORLDS[worldOf(level)].intro;
+    hudAll(); hint(daily ? "Daily board: same for everyone today. No boosters." : intro ? intro : def.boss ? "Boss level: " + def.boss + "!" : "Swipe two crystals to match 3 or more.");
   }
   const at = (x, y) => (x >= 0 && y >= 0 && x < N && y < N) ? G.board[y][x] : null;
-  const movable = (c) => c && c.t !== 9;
+  const movable = (c) => c && c.t !== 9 && !c.lock;
+  const fixed = (c) => c && (c.t === 9 || c.lock);
 
   // ------------------------------------------------------------------ matching
   function findRuns() {
@@ -5037,12 +5092,15 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${[25, 30, 35, 45, 50].map
       if (c.sp) { G.fx.push({ kind: c.sp === "bomb" ? "ring" : c.sp, x: c.x, y: c.y, t: 0, life: .35 }); G.shake = Math.max(G.shake, c.sp === "bomb" ? .25 : .15); }
     }
     const stonesHit = new Set();
-    for (const c of out) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const o = at(c.x + dx, c.y + dy); if (o && o.t === 9) stonesHit.add(o); }
+    for (const c of out) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const o = at(c.x + dx, c.y + dy); if (o && (o.t === 9 || o.lock) && !out.has(o)) stonesHit.add(o); }
     for (const s of stonesHit) out.add(s);
     let n = 0;
     for (const c of out) {
+      if (c.t === 9 && (c.hp || 1) > 1) { c.hp--; c.scale = 1.25; burst(c.x, c.y, 9); n++; continue; }
+      if (c.lock) { c.lock = false; c.scale = 1.3; if (G.left.chain > 0) G.left.chain--; burst(c.x, c.y, 8); n++; continue; }
       if (c.t < TYPES && G.left[c.t] > 0) G.left[c.t]--;
       if (c.t === 9 && G.left.stone > 0) G.left.stone--;
+      if (G.ice[c.y][c.x] > 0) { G.ice[c.y][c.x]--; if (!G.ice[c.y][c.x] && G.left.ice > 0) G.left.ice--; burst(c.x, c.y, 7); }
       G.board[c.y][c.x] = null; n++;
       burst(c.x, c.y, c.t);
     }
@@ -5058,15 +5116,15 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${[25, 30, 35, 45, 50].map
     const seen = new Map(); for (const r of runs) for (const c of r.cells) seen.set(c, (seen.get(c) || 0) + 1);
     for (const r of runs) {
       r.cells.forEach(c => set.add(c));
-      const pick = r.cells.find(c => swapped && swapped.includes(c)) || r.cells[Math.floor(r.cells.length / 2)];
+      const free = r.cells.filter(c => !c.lock); const pick = free.find(c => swapped && swapped.includes(c)) || free[Math.floor(free.length / 2)] || r.cells[0];
       if (r.cells.length >= 5) made.push({ c: pick, t: SAVO, sp: null });
       else if (r.cells.length === 4) made.push({ c: pick, t: pick.t, sp: r.dir === "h" ? "h" : "v" });
     }
-    for (const [c, k] of seen) if (k > 1 && !made.some(m => m.c === c)) made.push({ c, t: c.t, sp: "bomb" });
+    for (const [c, k] of seen) if (k > 1 && !c.lock && !made.some(m => m.c === c)) made.push({ c, t: c.t, sp: "bomb" });
     // a special that is itself part of a match goes off; the new special is born in its place
-    for (const m of made) { if (m.c.sp) continue; set.delete(m.c); }
+    for (const m of made) { if (m.c.sp || m.c.lock) continue; set.delete(m.c); }
     clearSet(set);
-    for (const m of made) { if (m.c.sp && set.has(m.c)) continue; const nc = cell(m.t, m.sp); nc.x = m.c.x; nc.y = m.c.y; nc.px = m.c.x; nc.py = m.c.y; nc.scale = 1.4; G.board[m.c.y][m.c.x] = nc; if (m.t === SAVO) G.floats.push({ x: m.c.x, y: m.c.y - .6, text: "SAVO BOMB!", t: 0, big: true }); }
+    for (const m of made) { if ((m.c.sp && set.has(m.c)) || m.c.lock) continue; const nc = cell(m.t, m.sp); nc.x = m.c.x; nc.y = m.c.y; nc.px = m.c.x; nc.py = m.c.y; nc.scale = 1.4; G.board[m.c.y][m.c.x] = nc; if (m.t === SAVO) G.floats.push({ x: m.c.x, y: m.c.y - .6, text: "SAVO BOMB!", t: 0, big: true }); }
   }
   function gravity() {
     for (let x = 0; x < N; x++) {
@@ -5074,7 +5132,7 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${[25, 30, 35, 45, 50].map
       let write = N - 1;
       for (let y = N - 1; y >= -1; y--) {
         const c = y >= 0 ? G.board[y][x] : null;
-        if (y < 0 || (c && c.t === 9)) {
+        if (y < 0 || fixed(c)) {
           // fill the gap from write up to y+1 with new crystals only if nothing above blocks (y < 0)
           if (y < 0) { let k = 0; for (let yy = write; yy >= 0; yy--) { const nc = cell(Math.floor(rnd() * TYPES)); nc.x = x; nc.y = yy; nc.px = x; nc.py = -1 - k; k++; G.board[yy][x] = nc; } }
           else { // under a stone: pull crystals from above the stone? no: they stay blocked; fill gaps with new ones falling "through" is not allowed, so spawn in place
@@ -5161,29 +5219,31 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${[25, 30, 35, 45, 50].map
 
   // ------------------------------------------------------------------ end of a level
   function starsFor(score, def) { return score >= def.stars[2] ? 3 : score >= def.stars[1] ? 2 : score >= def.stars[0] ? 1 : 0; }
+  function moveStars() { const f = G.moves / G.def.moves; return f >= 0.3 ? 3 : f >= 0.15 ? 2 : 1; }
   function finish(won) {
     G.state = won ? "won" : "lost";
     // unused moves turn into bonus points, like a sweep of the cave
+    const st = !won ? 0 : G.daily ? Math.max(1, starsFor(G.score, G.def)) : moveStars();
     let bonus = 0; if (won && !G.daily) { bonus = G.moves * 250; G.score += bonus; }
-    const st = won ? Math.max(1, starsFor(G.score, G.def)) : 0;
     let coins = 0;
     if (G.daily) { const k = String(todayKey()); P.daily[k] = Math.max(P.daily[k] || 0, G.score); coins = Math.round(G.score / 100); }
-    else if (won) { const first = !P.stars[G.level]; coins = 40 * st + (first ? 60 : 0) + Math.round(G.level * 5); P.stars[G.level] = Math.max(P.stars[G.level] || 0, st); P.best[G.level] = Math.max(P.best[G.level] || 0, G.score); if (G.level < LEVELS.length) P.unlocked = Math.max(P.unlocked, G.level + 1); }
+    else if (won) { const first = !P.stars[G.level]; coins = 40 * st + (first ? 60 : 0) + Math.round(G.level * 5); P.stars[G.level] = Math.max(P.stars[G.level] || 0, st); P.best[G.level] = Math.max(P.best[G.level] || 0, G.score); if (G.level < LEVEL_COUNT) P.unlocked = Math.max(P.unlocked, G.level + 1); }
     P.coins += coins; save(); hudAll();
-    const title = G.daily ? "Daily board done!" : won ? (G.level === LEVELS.length ? "World 1 complete!" : "Level " + G.level + " cleared!") : "Out of moves!";
-    const left = Object.keys(G.left).filter(k => G.left[k] > 0).map(k => G.left[k] + " " + (k === "stone" ? "stones" : k === "savo" ? "SAVO bombs" : NAMES[k])).join(", ");
+    const worldDone = won && G.level % WORLD_SIZE === 0, w = worldOf(G.level);
+    const title = G.daily ? "Daily board done!" : worldDone ? "World " + w + " complete!" : won ? "Level " + G.level + " cleared!" : "Out of moves!";
+    const left = Object.keys(G.left).filter(k => G.left[k] > 0).map(k => G.left[k] + " " + (k === "stone" ? "stones" : k === "ice" ? "ice" : k === "chain" ? "chains" : NAMES[k])).join(", ");
     sheet(`<h2 class="sc-disp">${title}</h2>
       ${won || G.daily ? `<div class="sc-stars" id="sc_resStars" data-stars="${st}">${[0, 1, 2].map(i => `<span class="${i < st ? "on" : ""}">\u2605</span>`).join("")}</div>` : `<p>Still needed: ${left}</p>`}
       <p>Score <b style="color:#fff">${G.score.toLocaleString("en-US")}</b>${bonus ? ` &middot; moves bonus +${bonus.toLocaleString("en-US")}` : ""}</p>
-      <p>+${coins} practice coins</p>
-      <div class="sc-row">${won && !G.daily && G.level < LEVELS.length ? `<button class="sc-btn go" data-a="play" data-l="${G.level + 1}">Next level</button>` : G.daily ? "" : `<button class="sc-btn go" data-a="play" data-l="${G.level}">${won ? "Play again" : "Retry"}</button>`}
+      <p>+${coins} practice coins</p>${worldDone ? `<p>${G.level >= LEVEL_COUNT ? "You cleared all 500 levels!" : "World " + (w + 1) + " &middot; " + WORLDS[w + 1].name + " is open!"}</p>` : ""}
+      <div class="sc-row">${won && !G.daily && G.level < LEVEL_COUNT ? `<button class="sc-btn go" data-a="play" data-l="${G.level + 1}">Next level</button>` : G.daily ? "" : `<button class="sc-btn go" data-a="play" data-l="${G.level}">${won ? "Play again" : "Retry"}</button>`}
       <button class="sc-btn" data-a="map">Levels</button></div>
       <p class="sc-note" style="margin-top:12px">Practice mode: no SAVO, KLV or items are won or spent.</p>`);
   }
 
   // ------------------------------------------------------------------ effects
   function burst(x, y, t) {
-    const col = t < TYPES ? PAL[t][1] : t === 9 ? "#b0a6bc" : "#ffcc33";
+    const col = t < TYPES ? PAL[t][1] : t === 9 ? "#b0a6bc" : t === 7 ? "#c8f0ff" : t === 8 ? "#d0d4de" : "#ffcc33";
     for (let i = 0; i < 8; i++) { const a = Math.random() * Math.PI * 2, s = 1.5 + Math.random() * 3; G.fx.push({ kind: "chip", x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 2, col, t: 0, life: .55 }); }
     G.fx.push({ kind: "pop", x, y, col, t: 0, life: .25 });
   }
@@ -5198,11 +5258,24 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${[25, 30, 35, 45, 50].map
     canvas.style.width = canvas.style.height = SIZE + "px"; canvas.width = canvas.height = Math.round(SIZE * DPR);
     spriteCache.clear();
   }
+  function chains(c, cx, cy, w) {
+    c.save(); c.translate(cx, cy);
+    for (const a of [Math.PI / 4, -Math.PI / 4]) { c.save(); c.rotate(a);
+      for (let i = -2; i <= 2; i++) { c.beginPath(); c.ellipse(i * w * .17, 0, w * .11, w * .07, 0, 0, Math.PI * 2); c.lineWidth = w * .07; c.strokeStyle = "#2a2e3a"; c.stroke(); c.lineWidth = w * .04; c.strokeStyle = "#c8ccd8"; c.stroke(); }
+      c.restore(); }
+    c.fillStyle = "#e8b83a"; c.strokeStyle = "#5a3a08"; c.lineWidth = 1.5; c.beginPath(); (c.roundRect ? c.roundRect(-w * .1, -w * .06, w * .2, w * .17, 3) : c.rect(-w * .1, -w * .06, w * .2, w * .17)); c.fill(); c.stroke();
+    c.beginPath(); c.arc(0, -w * .06, w * .065, Math.PI, 0); c.stroke();
+    c.restore();
+  }
   function draw() {
     const c = ctx; c.setTransform(DPR, 0, 0, DPR, 0, 0); c.clearRect(0, 0, SIZE, SIZE);
     const sh = G.shake > 0 ? (Math.random() - .5) * 8 * G.shake : 0; c.save(); c.translate(sh, sh * .6);
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { c.fillStyle = (x + y) % 2 ? "rgba(255,255,255,.07)" : "rgba(255,255,255,.12)"; c.beginPath(); (c.roundRect ? c.roundRect(x * CELL + 2, y * CELL + 2, CELL - 4, CELL - 4, 9) : c.rect(x * CELL + 2, y * CELL + 2, CELL - 4, CELL - 4)); c.fill(); }
     if (G.sel) { c.fillStyle = "rgba(255,210,80,.35)"; c.strokeStyle = "#ffe08a"; c.lineWidth = 2; c.beginPath(); (c.roundRect ? c.roundRect(G.sel.x * CELL + 2, G.sel.y * CELL + 2, CELL - 4, CELL - 4, 9) : c.rect(G.sel.x * CELL + 2, G.sel.y * CELL + 2, CELL - 4, CELL - 4)); c.fill(); c.stroke(); }
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const k = G.ice[y][x]; if (!k) continue;
+      c.fillStyle = k > 1 ? "rgba(185,235,255,.62)" : "rgba(170,225,255,.36)"; c.strokeStyle = "rgba(235,250,255,.9)"; c.lineWidth = 2;
+      c.beginPath(); (c.roundRect ? c.roundRect(x * CELL + 3, y * CELL + 3, CELL - 6, CELL - 6, 8) : c.rect(x * CELL + 3, y * CELL + 3, CELL - 6, CELL - 6)); c.fill(); c.stroke();
+      c.strokeStyle = "rgba(255,255,255,.7)"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x * CELL + 8, y * CELL + CELL * .35); c.lineTo(x * CELL + CELL * .35, y * CELL + 8); if (k > 1) { c.moveTo(x * CELL + CELL * .6, (y + 1) * CELL - 8); c.lineTo((x + 1) * CELL - 8, y * CELL + CELL * .6); } c.stroke(); }
     c.save(); c.beginPath(); c.rect(0, 0, SIZE, SIZE); c.clip();
     const tnow = performance.now() / 1000;
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
@@ -5211,6 +5284,8 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${[25, 30, 35, 45, 50].map
       if (g.t === SAVO || g.sp === "bomb") s *= 1 + .06 * Math.sin(tnow * 6);
       const w = CELL * s, cx = (g.px + .5) * CELL, cy = (g.py + .5) * CELL;
       c.drawImage(sp, cx - w / 2, cy - w / 2, w, w);
+      if (g.t === 9 && g.hp > 1) { c.fillStyle = "rgba(60,64,78,.95)"; c.fillRect(cx - w * .42, cy - w * .2, w * .84, w * .1); c.fillRect(cx - w * .42, cy + w * .12, w * .84, w * .1); c.fillStyle = "#d8dce6"; for (const dx of [-.3, 0, .3]) for (const dy of [-.15, .17]) { c.beginPath(); c.arc(cx + dx * w, cy + dy * w, w * .035, 0, Math.PI * 2); c.fill(); } }
+      if (g.lock) chains(c, cx, cy, w);
     }
     c.restore();
     for (const f of G.fx) {
@@ -5254,10 +5329,15 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${[25, 30, 35, 45, 50].map
   // ------------------------------------------------------------------ HUD and sheets
   const $ = (id) => document.getElementById(id);
   let msgT = 0; function hint(t) { $("sc_hint").textContent = t; clearTimeout(msgT); msgT = setTimeout(() => { $("sc_hint").textContent = ""; }, 3500); }
-  function goalIcon(k) { const cv = document.createElement("canvas"); cv.width = cv.height = 48; const c = cv.getContext("2d"); const sp = gemSprite(k === "stone" ? 9 : k === "savo" ? SAVO : Number(k), null, 24); c.drawImage(sp, 0, 0, 48, 48); return cv; }
+  function goalIcon(k) {
+    const cv = document.createElement("canvas"); cv.width = cv.height = 48; const c = cv.getContext("2d");
+    if (k === "ice") { c.fillStyle = "rgba(170,225,255,.75)"; c.strokeStyle = "#eafaff"; c.lineWidth = 3; c.beginPath(); (c.roundRect ? c.roundRect(5, 5, 38, 38, 8) : c.rect(5, 5, 38, 38)); c.fill(); c.stroke(); c.beginPath(); c.moveTo(12, 22); c.lineTo(22, 12); c.stroke(); return cv; }
+    if (k === "chain") { chains(c, 24, 24, 44); return cv; }
+    const sp = gemSprite(k === "stone" ? 9 : Number(k), null, 24); c.drawImage(sp, 0, 0, 48, 48); return cv;
+  }
   function hudAll() {
     if (!G) return;
-    $("sc_lvlName").textContent = G.daily ? "Daily board \u00b7 " + new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : "Level " + G.level + " \u00b7 Amethyst Cave" + (G.def.boss ? " \u00b7 " + G.def.boss : "");
+    $("sc_lvlName").textContent = G.daily ? "Daily board \u00b7 " + new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : "Level " + G.level + " \u00b7 " + WORLDS[worldOf(G.level)].name + (G.def.boss ? " \u00b7 " + G.def.boss : "");
     $("sc_coins").textContent = P.coins.toLocaleString("en-US");
     $("sc_moves").textContent = G.moves; $("sc_movesBox").classList.toggle("low", G.moves <= 5);
     $("sc_score").textContent = G.score.toLocaleString("en-US");
@@ -5265,15 +5345,22 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${[25, 30, 35, 45, 50].map
     const keys = Object.keys(G.def.goals);
     if (!keys.length) { const s = document.createElement("div"); s.className = "sc-goal"; s.textContent = "Best score wins the day"; row.appendChild(s); }
     for (const k of keys) { const d = document.createElement("div"); d.className = "sc-goal" + (G.left[k] <= 0 ? " done" : ""); d.appendChild(goalIcon(k)); const s = document.createElement("span"); s.textContent = G.left[k] <= 0 ? "\u2713" : String(G.left[k]); s.dataset.goal = k; d.appendChild(s); row.appendChild(d); }
-    const top = G.def.stars[2] * 1.1; $("sc_barFill").style.width = Math.min(100, 100 * G.score / top) + "%"; $("sc_m1").style.left = (100 * G.def.stars[0] / top) + "%"; $("sc_m2").style.left = (100 * G.def.stars[1] / top) + "%";
+    if (G.daily) { const top = G.def.stars[2] * 1.1; $("sc_barFill").style.width = Math.min(100, 100 * G.score / top) + "%"; $("sc_m1").style.left = (100 * G.def.stars[0] / top) + "%"; $("sc_m2").style.left = (100 * G.def.stars[1] / top) + "%"; $("sc_m1").hidden = $("sc_m2").hidden = false; }
+    else { let all = 0, done = 0; for (const k of keys) { all += G.def.goals[k]; done += G.def.goals[k] - Math.max(0, G.left[k]); } $("sc_barFill").style.width = (all ? 100 * done / all : 0) + "%"; $("sc_m1").hidden = $("sc_m2").hidden = true; }
     for (const [k, id] of [["pick", "sc_nPick"], ["shuffle", "sc_nShuffle"], ["dyn", "sc_nDyn"]]) { $(id).textContent = P.tools[k] || 0; const b = ROOT.querySelector(`[data-tool="${k}"]`); b.disabled = G.daily || !(P.tools[k] > 0); b.classList.toggle("on", G.tool === k); }
   }
   function sheet(html) { $("sc_card").innerHTML = html; $("sc_sheet").hidden = !html; }
-  function mapSheet() {
-    let cells = "";
-    LEVELS.forEach((d, i) => { const L = i + 1, open = L <= P.unlocked, st = P.stars[L] || 0; cells += `<button class="sc-lvl${d.boss ? " boss" : ""}${L === P.unlocked ? " next" : ""}" data-a="play" data-l="${L}" ${open ? "" : "disabled"} aria-label="Level ${L}${open ? "" : " locked"}">${open ? L : "\u{1f512}"}<small>${open ? "\u2605".repeat(st) + "\u2606".repeat(3 - st) : ""}</small></button>`; });
-    const total = Object.values(P.stars).reduce((a, b) => a + b, 0), best = P.daily[String(todayKey())] || 0;
-    sheet(`<h2 class="sc-disp">SAVO Crystals</h2><p>World 1 &middot; Amethyst Cave &middot; \u2605 ${total}/${LEVELS.length * 3}</p>
+  let mapWorld = 0;
+  function mapSheet(wd) {
+    wd = Math.max(1, Math.min(10, Math.floor(wd || mapWorld || worldOf(P.unlocked)))); mapWorld = wd;
+    const L0 = (wd - 1) * WORLD_SIZE + 1;
+    let cells = "", tabs = "";
+    for (let k = 1; k <= 10; k++) { const open = P.unlocked >= (k - 1) * WORLD_SIZE + 1; tabs += `<button class="sc-tab${k === wd ? " on" : ""}" data-a="world" data-w="${k}" aria-label="World ${k}${open ? "" : ", locked"}">${open ? "" : "\u{1f512}"}${k}</button>`; }
+    Array.from({ length: WORLD_SIZE }, (_, i) => L0 + i).forEach((L) => { const d = levelDef(L), open = L <= P.unlocked, st = P.stars[L] || 0; cells += `<button class="sc-lvl${d.boss ? " boss" : ""}${L === P.unlocked ? " next" : ""}" data-a="play" data-l="${L}" ${open ? "" : "disabled"} aria-label="Level ${L}${open ? "" : " locked"}">${open ? L : "\u{1f512}"}<small>${open ? "\u2605".repeat(st) + "\u2606".repeat(3 - st) : ""}</small></button>`; });
+    let total = 0; for (let L = L0; L < L0 + WORLD_SIZE; L++) total += P.stars[L] || 0;
+    const best = P.daily[String(todayKey())] || 0;
+    sheet(`<h2 class="sc-disp">SAVO Crystals</h2><div class="sc-tabs" role="tablist" aria-label="Worlds">${tabs}</div><p>World ${wd} &middot; ${WORLDS[wd].name} &middot; levels ${L0}&ndash;${L0 + WORLD_SIZE - 1} &middot; \u2605 ${total}/${WORLD_SIZE * 3}</p>
+      ${P.unlocked < L0 ? `<p>Clear level ${L0 - 1} to open this world.</p>` : ""}
       <div class="sc-map" id="sc_map">${cells}</div>
       <div class="sc-row"><button class="sc-btn go" data-a="play" data-l="${P.unlocked}">Play level ${P.unlocked}</button><button class="sc-btn" data-a="daily">Daily board${best ? " \u00b7 best " + best.toLocaleString("en-US") : ""}</button></div>
       <div class="sc-shop"><p style="margin:8px 0 0;text-align:center">Boosters &middot; you have <b style="color:#fff">${P.coins.toLocaleString("en-US")}</b> practice coins</p>
@@ -5312,6 +5399,7 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${[25, 30, 35, 45, 50].map
   $("sc_card").addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-a]"); if (!b) return; const a = b.dataset.a;
     if (a === "exit") return close();
+    if (a === "world") return mapSheet(Number(b.dataset.w));
     if (a === "play") play(Number(b.dataset.l)); else if (a === "daily") play(1, true); else if (a === "map") mapSheet();
     else if (a === "buy") { const k = b.dataset.k; if (P.coins >= PRICES[k]) { P.coins -= PRICES[k]; P.tools[k] = (P.tools[k] || 0) + 1; save(); } mapSheet(); hudAll(); }
   });
@@ -5327,6 +5415,24 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${[25, 30, 35, 45, 50].map
   }
   function close() { if (G && G.busy) return; running = false; ROOT.hidden = true; sheet(""); }
 
+  function bestMove(noise) {
+    let best = null, bestV = -1;
+    const goalOf = (c) => (G.left[c.t] > 0 ? 3 : 0) + (c.lock && G.left.chain > 0 ? 5 : 0) + (G.ice[c.y][c.x] && G.left.ice > 0 ? 4 : 0);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) for (const [dx, dy] of [[1, 0], [0, 1]]) {
+      const a = at(x, y), b = at(x + dx, y + dy); if (!movable(a) || !movable(b)) continue;
+      let v = 0;
+      if (a.t === SAVO || b.t === SAVO) { const o = a.t === SAVO ? b : a; for (const row of G.board) for (const c of row) if (c && c.t === o.t) v += 1 + goalOf(c); v += 6; }
+      else {
+        swapCells(a, b); const runs = findRuns();
+        for (const r of runs) { v += r.cells.length + (r.cells.length >= 4 ? 6 : 0) + (r.cells.length >= 5 ? 12 : 0); for (const c of r.cells) { v += goalOf(c) + (c.sp ? 5 : 0); for (const [ex, ey] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const o = at(c.x + ex, c.y + ey); if (o && o.t === 9 && G.left.stone > 0) v += 3; } } }
+        swapCells(a, b); if (!runs.length) continue;
+      }
+      v += Math.random() * noise;
+      if (v > bestV) { bestV = v; best = [x, y, x + dx, y + dy]; }
+    }
+    return best;
+  }
+
   // Test hooks (tests/browser/savo_crystals.py). They only touch this practice game.
   window.SavoCrystals = {
     open, close,
@@ -5340,8 +5446,12 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${[25, 30, 35, 45, 50].map
     setCell: (x, y, t, sp) => { const c = cell(t === "S" ? SAVO : t === "#" ? 9 : t, sp || null); c.x = x; c.y = y; c.px = x; c.py = y; G.board[y][x] = c; },
     boost: (k, x, y) => boost(k, x == null ? null : at(x, y)),
     setMoves: (n) => { G.moves = n; hudAll(); },
-    win: () => { for (const k in G.left) G.left[k] = 0; G.score = Math.max(G.score, G.def.stars[2]); finish(true); },
-    map: () => mapSheet(),
+    win: () => { for (const k in G.left) G.left[k] = 0; G.score = Math.max(G.score, 1000); finish(true); },
+    map: (w) => mapSheet(w),
+    def: (L) => levelDef(L),
+    bestMove: (noise) => bestMove(noise || 0),
+    ice: () => G.ice.map(r => r.join("")),
+    locks: () => G.board.flat().filter(c => c && c.lock).length,
     isOpen: () => !ROOT.hidden
   };
 })();
