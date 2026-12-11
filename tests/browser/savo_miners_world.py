@@ -62,7 +62,9 @@ with sync_playwright() as p:
     ok("HUD reads the server progress", T("smStone") == "10" and T("smCrystals") == "5" and T("smMult") == "×2.04" and "Lv 2" in T("smPickLv") and T("smPickCount") == "10" and T("smPickName") == "Silver")
     pg.click("#smMine"); pg.wait_for_timeout(700)
     ok("MINE goes through the existing mining call once", srv["mines"] == 1)
-    ok("result shown: floating numbers and updated resources", "+4 stone" in pg.evaluate("document.getElementById('smFx').innerText") and "+2 bonus" in pg.evaluate("document.getElementById('smFx').innerText") and T("smStone") == "12")
+    fxt = pg.evaluate("document.getElementById('smFx').innerText")
+    pg.wait_for_timeout(450); fxt += " | " + pg.evaluate("document.getElementById('smFx').innerText")
+    ok("result shown beside the miner: find cards (with the bonus) and updated resources", "Stone +4" in fxt and "+2 bonus" in fxt and T("smStone") == "12", fxt.replace("\n", " "))
     ok("game state updated only by the existing code", pg.evaluate("state.miners.stone") == 12 and pg.evaluate("state.miningStats.actions") == 4)
     # Auto mine
     pg.click("#smAuto"); pg.wait_for_timeout(4300)

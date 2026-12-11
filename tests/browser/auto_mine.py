@@ -74,7 +74,7 @@ with sync_playwright() as p:
     for _ in range(8):
         spots.add(E("document.getElementById('smWalk').style.transform")); pg.wait_for_timeout(1000)
     ok("miner walks to different spots in the cave", len(spots - {""}) >= 2, spots)
-    big = pg.wait_for_selector("#smWorld .sm-big", timeout=3000)
+    big = pg.wait_for_selector("#smWorld .sm-find", timeout=3000, state="attached")
     ok("big reward card shows what he found", big is not None and big.inner_text().strip() == "Stone +1", big and big.inner_text())
     shot("auto_drop.png"); SHOTS and pg.locator("#smWorld").screenshot(path=os.path.join(SHOTS, "world_drop.png"))
     ok("round button still shows the cycle", L() == "Start")
