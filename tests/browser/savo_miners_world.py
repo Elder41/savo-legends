@@ -63,7 +63,7 @@ with sync_playwright() as p:
     pg.click("#smMine"); pg.wait_for_timeout(700)
     ok("MINE goes through the existing mining call once", srv["mines"] == 1)
     fxt = pg.evaluate("document.getElementById('smFx').innerText")
-    pg.wait_for_timeout(1500); fxt += " | " + pg.evaluate("document.getElementById('smFx').innerText")
+    pg.wait_for_timeout(450); fxt += " | " + pg.evaluate("document.getElementById('smFx').innerText")
     ok("result shown beside the miner: find cards (with the bonus) and updated resources", "Stone +4" in fxt and "+2 bonus" in fxt and T("smStone") == "12", fxt.replace("\n", " "))
     ok("game state updated only by the existing code", pg.evaluate("state.miners.stone") == 12 and pg.evaluate("state.miningStats.actions") == 4)
     # Auto mine

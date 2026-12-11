@@ -81,7 +81,7 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
 .smw .sm-wallet small{font-size:9px;font-weight:800;color:#e6d8ff;letter-spacing:.04em}
 /* seven materials in the inventory bar */
 .smw .sm-res7{gap:3px}
-.smw .sm-res7>div{flex-direction:column;gap:1px;height:40px;font-size:11px;min-width:0;padding:2px 1px 0;overflow:hidden;letter-spacing:-.02em}
+.smw .sm-res7>div{flex-direction:column;gap:2px;height:44px;font-size:11px;line-height:1;min-width:0;padding:4px 1px 3px;justify-content:center;overflow:hidden;letter-spacing:-.02em}
 .smw .sm-res7>div svg{width:15px;height:15px;flex:none}
 .smw .sm-res7>div span{line-height:1.05;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:clip}
 .smw .sm-find .bn{top:-56px;white-space:nowrap;font-size:16px;font-weight:900;color:#7ff0b4;-webkit-text-stroke:1.5px #0e2a1e;paint-order:stroke fill;text-shadow:0 2px 0 #0e2a1e;animation:sm-findtxt var(--dur) ease-out forwards}
@@ -164,13 +164,15 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
 .smw .sm-trail{animation:sm-dash 1.6s linear infinite}
 .smw .sm-tool{transform-box:view-box;transform-origin:212px 470px}
 .smw .sm-rock{transform-box:view-box;transform-origin:292px 520px}
-.smw.sm-hit .sm-tool{animation:sm-swing .56s linear}
-.smw.sm-hit .sm-bob{transform-box:view-box;transform-origin:190px 600px;animation:sm-lean .56s linear}
+.smw.sm-hit .sm-tool{animation:sm-swing .38s linear}
+.smw.sm-hit .sm-bob{transform-box:view-box;transform-origin:190px 600px;animation:sm-lean .38s linear}
 .smw.sm-hit .sm-rock{animation:sm-shake .32s ease-in-out .24s}
-.smw.sm-hit .sm-cluster{transform-box:fill-box;transform-origin:50% 100%;animation:sm-crystalhit .6s ease-out .24s}
-.smw.sm-hit .sm-mine-layer{animation:sm-quake .3s linear .24s}
-.smw .sm-flash{position:absolute;width:260px;height:260px;margin:-130px 0 0 -130px;border-radius:50%;pointer-events:none;mix-blend-mode:screen;background:radial-gradient(circle,rgba(255,255,255,.95) 0,rgba(180,240,255,.7) 12%,rgba(120,200,255,.28) 34%,rgba(120,200,255,0) 62%);animation:sm-flash .45s ease-out forwards}
-.smw .sm-cavelight{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;background:radial-gradient(ellipse 70% 45% at var(--lx) var(--ly),rgba(160,220,255,.32),rgba(160,220,255,0) 70%);animation:sm-cavelight .5s ease-out forwards}
+.smw.sm-hit .sm-cluster{transform-box:fill-box;transform-origin:50% 100%;animation:sm-crystalhit .42s ease-out .15s}
+.smw.sm-hit .sm-mine-layer{animation:sm-quake .22s linear .15s}
+.smw .sm-flash{position:absolute;width:330px;height:330px;margin:-165px 0 0 -165px;border-radius:50%;pointer-events:none;mix-blend-mode:screen;background:radial-gradient(circle,rgba(255,255,255,.95) 0,rgba(180,240,255,.7) 12%,rgba(120,200,255,.28) 34%,rgba(120,200,255,0) 62%);animation:sm-flash .45s ease-out forwards}
+.smw .sm-ring{position:absolute;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;pointer-events:none;border:4px solid rgba(255,255,255,.9);box-shadow:0 0 14px #9fe6ff;animation:sm-ring .4s ease-out forwards}
+@keyframes sm-ring{0%{transform:scale(.3);opacity:1}100%{transform:scale(3.6);opacity:0;border-width:1px}}
+.smw .sm-cavelight{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;background:radial-gradient(ellipse 70% 45% at var(--lx) var(--ly),rgba(170,225,255,.5),rgba(170,225,255,0) 70%);animation:sm-cavelight .5s ease-out forwards}
 .smw .sm-chip{position:absolute;width:var(--w);height:var(--w);margin:calc(var(--w) / -2) 0 0 calc(var(--w) / -2);pointer-events:none;background:linear-gradient(135deg,#b8a8c8,#6a5c7a 60%,#3a2e48);border:1.5px solid #2a0e33;clip-path:polygon(20% 0,100% 15%,85% 100%,0 75%);animation:sm-chip var(--t) cubic-bezier(.25,.6,.5,1) forwards}
 .smw .sm-chip.c{background:linear-gradient(135deg,#ffffff,var(--c) 55%,#1a3a5a);box-shadow:0 0 6px var(--c)}
 .smw .sm-spark2{position:absolute;width:3px;height:16px;margin:-8px 0 0 -1.5px;border-radius:2px;pointer-events:none;background:linear-gradient(#fff,#ffe98a);box-shadow:0 0 6px #ffd36a;transform-origin:50% 100%;animation:sm-spark2 .32s ease-out forwards}
@@ -201,14 +203,14 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
 @keyframes sm-glow{0%,100%{opacity:.5}50%{opacity:1}}
 @keyframes sm-flick{0%,100%{opacity:.85}40%{opacity:1}60%{opacity:.7}}
 @keyframes sm-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
-@keyframes sm-swing{0%{transform:rotate(0)}34%{transform:rotate(-52deg);animation-timing-function:cubic-bezier(.6,0,.9,.4)}44%{transform:rotate(36deg)}52%{transform:rotate(28deg)}60%{transform:rotate(33deg);animation-timing-function:ease-in-out}100%{transform:rotate(0)}}
-@keyframes sm-lean{0%{transform:none}34%{transform:rotate(-4deg) translateY(-3px) scale(1.01,.99)}44%{transform:rotate(5deg) translateY(3px) scale(1.02,.97)}60%{transform:rotate(3deg) translateY(1px)}100%{transform:none}}
-@keyframes sm-crystalhit{0%{transform:scale(1);filter:brightness(1)}12%{transform:scale(1.1,.9) rotate(-3deg);filter:brightness(2.2) saturate(1.3)}30%{transform:scale(.96,1.05) rotate(2deg)}55%{transform:scale(1.02,.99) rotate(-1deg);filter:brightness(1.3)}100%{transform:scale(1);filter:brightness(1)}}
-@keyframes sm-quake{0%,100%{translate:0 0}20%{translate:-3px 2px}40%{translate:3px -1px}60%{translate:-2px 1px}80%{translate:1px 0}}
+@keyframes sm-swing{0%{transform:rotate(0)}34%{transform:rotate(-64deg);animation-timing-function:cubic-bezier(.7,0,1,.3)}42%{transform:rotate(46deg)}50%{transform:rotate(34deg)}58%{transform:rotate(40deg);animation-timing-function:ease-in-out}100%{transform:rotate(0)}}
+@keyframes sm-lean{0%{transform:none}34%{transform:rotate(-6deg) translateY(-5px) scale(1.01,.98)}42%{transform:rotate(8deg) translateY(5px) scale(1.03,.95)}60%{transform:rotate(3deg) translateY(1px)}100%{transform:none}}
+@keyframes sm-crystalhit{0%{transform:scale(1);filter:brightness(1)}12%{transform:scale(1.16,.84) rotate(-5deg);filter:brightness(2.6) saturate(1.4)}30%{transform:scale(.94,1.08) rotate(3deg)}55%{transform:scale(1.02,.99) rotate(-1deg);filter:brightness(1.3)}100%{transform:scale(1);filter:brightness(1)}}
+@keyframes sm-quake{0%,100%{translate:0 0}15%{translate:-7px 4px}35%{translate:6px -3px}55%{translate:-4px 2px}75%{translate:2px -1px}}
 @keyframes sm-flash{0%{opacity:0;transform:scale(.3)}18%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.35)}}
 @keyframes sm-cavelight{0%{opacity:0}15%{opacity:1}100%{opacity:0}}
 @keyframes sm-chip{0%{transform:translate(0,0) rotate(0);opacity:1}45%{transform:translate(calc(var(--dx) * .7),var(--up)) rotate(calc(var(--r) * .6))}100%{transform:translate(var(--dx),var(--down)) rotate(var(--r));opacity:0}}
-@keyframes sm-spark2{0%{transform:rotate(var(--a)) translateY(0) scaleY(.3);opacity:1}100%{transform:rotate(var(--a)) translateY(-34px) scaleY(1);opacity:0}}
+@keyframes sm-spark2{0%{transform:rotate(var(--a)) translateY(0) scaleY(.3);opacity:1}100%{transform:rotate(var(--a)) translateY(-56px) scaleY(1.2);opacity:0}}
 @keyframes sm-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
 @keyframes sm-spark{0%{transform:translate(0,0) scale(.3);opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(1);opacity:0}}
 @keyframes sm-rise{0%{transform:translateY(10px);opacity:0}15%{opacity:1}100%{transform:translateY(-48px);opacity:0}}
@@ -2382,22 +2384,23 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
   function swing() {
     root.classList.remove("sm-hit"); void root.offsetWidth; root.classList.add("sm-hit");
     const rock = root.querySelector(".sm-rock"); if (rock) rock.style.animation = walk.x > -20 && !walk.left ? "" : "none";
-    setTimeout(() => root.classList.remove("sm-hit"), 640);
+    setTimeout(() => root.classList.remove("sm-hit"), 440);
     // the moment the pick lands (about 0.24 s into the swing): light, sparks and rock chips.
     // Purely visual: what was found is shown only when the server answers.
-    if (!REDUCED) setTimeout(impact, 240);
+    if (!REDUCED) setTimeout(impact, 150);
   }
   function impact() {
     const fx = el("smFx"); if (!fx) return;
     const atRock = walk.x > -20 && !walk.left, x = digX(), y = atRock ? 520 : 574;
     const add = (cls, css, ms) => { const d = document.createElement("div"); d.className = cls; d.style.cssText = css; fx.appendChild(d); setTimeout(() => d.remove(), ms); return d; };
     add("sm-flash", `left:${x}px;top:${y}px`, 480);
+    add("sm-ring", `left:${x}px;top:${y}px`, 420);
     add("sm-cavelight", `--lx:${Math.round(x / 390 * 100)}%;--ly:${Math.round(y / 844 * 100)}%`, 520);
-    for (let i = 0; i < 9; i++) add("sm-spark2", `left:${x}px;top:${y}px;--a:${Math.round(-150 + i * 28 + Math.random() * 14)}deg`, 360);
+    for (let i = 0; i < 14; i++) add("sm-spark2", `left:${x}px;top:${y}px;--a:${Math.round(-160 + i * 24 + Math.random() * 12)}deg`, 360);
     const vein = ["#4fd8ff", "#b06cff", "#ff4d6a", "#3ee88a"];
-    for (let i = 0; i < 12; i++) {
-      const dir = (atRock ? -1 : 1) * (Math.random() < 0.75 ? 1 : -1), dx = Math.round(dir * (20 + Math.random() * 70)), crystal = atRock && i % 3 === 0;
-      add("sm-chip" + (crystal ? " c" : ""), `left:${x}px;top:${y}px;--w:${(5 + Math.random() * 8).toFixed(1)}px;--dx:${dx}px;--up:${Math.round(-30 - Math.random() * 46)}px;--down:${Math.round(40 + Math.random() * 50)}px;--r:${Math.round((Math.random() - .5) * 720)}deg;--t:${(0.55 + Math.random() * 0.3).toFixed(2)}s;--c:${vein[i % 4]}`, 900);
+    for (let i = 0; i < 18; i++) {
+      const dir = (atRock ? -1 : 1) * (Math.random() < 0.9 ? 1 : -1), dx = Math.round(dir * (30 + Math.random() * 100)), crystal = atRock && i % 3 === 0;
+      add("sm-chip" + (crystal ? " c" : ""), `left:${x}px;top:${y}px;--w:${(5 + Math.random() * 8).toFixed(1)}px;--dx:${dx}px;--up:${Math.round(-40 - Math.random() * 60)}px;--down:${Math.round(40 + Math.random() * 50)}px;--r:${Math.round((Math.random() - .5) * 720)}deg;--t:${(0.55 + Math.random() * 0.3).toFixed(2)}s;--c:${vein[i % 4]}`, 900);
     }
   }
   function mineOnce() {
@@ -2445,7 +2448,7 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
     // a new dig replaces what was still waiting, so the show always matches the latest server answer
     finds.queue = FIND_ORDER.filter((k) => Number.isSafeInteger(got && got[k]) && got[k] > 0).map((k) => [k, got[k]]);
     if (!finds.queue.length) return;
-    const each = Math.max(650, Math.min(1100, Math.round(2600 / finds.queue.length)));
+    const each = Math.max(420, Math.min(700, Math.round(1500 / finds.queue.length)));
     let shown = 0;
     const next = () => {
       const item = finds.queue.shift(); if (!item) return;
