@@ -71,7 +71,21 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
 .smw .sm-big.warn .txt{color:#ff7a7a}
 @keyframes sm-bigpop{0%{opacity:0;transform:translate(-50%,-30%) scale(.4)}14%{opacity:1;transform:translate(-50%,-50%) scale(1.12)}24%{transform:translate(-50%,-50%) scale(1)}78%{opacity:1}100%{opacity:0;transform:translate(-50%,-64%) scale(.96)}}
 @keyframes sm-spin{to{transform:rotate(360deg)}}
-/* finds showcase (server-confirmed materials, one after another, big in the middle) */
+/* SAVO / KLV chips under the top bar, between the side buttons */
+.smw .sm-wallet{position:absolute;top:74px;left:76px;right:76px;display:flex;justify-content:center;gap:6px;z-index:3;pointer-events:none}
+.smw .sm-wallet .c{display:flex;align-items:center;gap:5px;height:30px;padding:0 9px 0 3px;border-radius:15px;background:linear-gradient(180deg,rgba(42,23,71,.95),rgba(10,8,24,.92));border:2px solid #f3c96b;box-shadow:0 3px 8px rgba(0,0,0,.4);min-width:0}
+.smw .sm-wallet .c.klv{border-color:#9167e8}
+.smw .sm-wallet i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:900;font-size:12px;color:#2a0e33;background:radial-gradient(circle at 35% 30%,#fff6b0,#ffd23a 55%,#c07a10);border:1.5px solid #2a0e33;flex:none}
+.smw .sm-wallet .klv i{color:#fff;background:radial-gradient(circle at 35% 30%,#d8c4ff,#7a4ae0 55%,#3a1d78)}
+.smw .sm-wallet b{font-size:14px;font-weight:900;color:#fff8ef;font-variant-numeric:tabular-nums;white-space:nowrap}
+.smw .sm-wallet small{font-size:9px;font-weight:800;color:#e6d8ff;letter-spacing:.04em}
+/* seven materials in the inventory bar */
+.smw .sm-res7{gap:3px}
+.smw .sm-res7>div{gap:1px;height:34px;font-size:12px;min-width:0;padding:0 1px;letter-spacing:-.02em}
+.smw .sm-res7>div svg{width:15px;height:15px;flex:none}
+.smw .sm-res7>div span{line-height:1.1;white-space:nowrap}
+.smw .sm-find .bn{top:118px;white-space:nowrap;font-size:16px;font-weight:900;color:#7ff0b4;-webkit-text-stroke:1.5px #0e2a1e;paint-order:stroke fill;text-shadow:0 2px 0 #0e2a1e;animation:sm-findtxt var(--dur) ease-out forwards}
+/* finds showcase (server-confirmed materials, one after another, beside the miner) */
 .smw .sm-find{position:absolute;left:50%;top:30%;z-index:6;width:0;height:0;pointer-events:none}
 .smw .sm-find>*{position:absolute;left:0;top:0;transform:translate(-50%,-50%)}
 .smw .sm-find .halo{width:190px;height:190px;border-radius:50%;background:radial-gradient(circle,var(--c) 0%,rgba(0,0,0,0) 65%);opacity:.55;animation:sm-findhalo var(--dur) ease-out forwards}
@@ -2211,6 +2225,7 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
   <div class="sm-plaque"><b id="smCaveName">Blue Stone Mine</b><span id="smCaveSub">Cave 1</span><span class="sm-xp" aria-hidden="true"><i id="smXpBar"></i></span></div>
   <div class="sm-hud rw" id="smHudRewards" aria-label="Your mining rewards"><div><b id="smMinedTotal">0</b><span id="smMinedSub">mined</span></div><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="18" height="11" rx="2" fill="#b8801c"/><path d="M3 11a9 5 0 0 1 18 0" fill="#f3c96b"/><rect x="3" y="12" width="18" height="2" fill="#5b33a8"/><rect x="10.5" y="11" width="3" height="5" rx="1" fill="#fff1c2"/></svg><span id="smPickLv" hidden>Pick Lv 1</span></div>
 </div>
+<div class="sm-wallet" id="smWallet" aria-label="Your Klever balances"><span class="c savo" title="SAVO"><i aria-hidden="true">S</i><b id="smSavo">—</b></span><span class="c klv" title="KLV"><i aria-hidden="true">K</i><b id="smKlv">—</b></span></div>
 <div class="sm-top sm-hide" id="smTopMap">
   <button type="button" class="sm-back" id="smMapBack" aria-label="Back to the mine"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff8ef" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
   <div class="sm-plaque"><b>Savore Caves</b><span id="smMapSub">Choose a cave</span></div>
@@ -2221,9 +2236,11 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
 <div class="sm-panel" id="smPanel">
   <div class="sm-vein-label"><span>Crystal vein</span><span id="smBonusText">bonus today 0 / 1,000</span></div>
   <div class="sm-bar"><div id="smVein" style="width:0%"></div></div>
-  <div class="sm-res">
-    <div>${gem("#a99bb8")}<span id="smStone">0</span></div><div>${gem("#e8873a")}<span id="smCopper">0</span></div>
-    <div>${gem("#c9d6e6")}<span id="smIron">0</span></div><div>${gem("#3fd6e8")}<span id="smCrystal">0</span></div>
+  <div class="sm-res sm-res7">
+    <div title="Stone">${findArt("stone")}<span id="smStone">0</span></div><div title="Copper">${findArt("copper")}<span id="smCopper">0</span></div>
+    <div title="Iron">${findArt("iron")}<span id="smIron">0</span></div><div title="Crystal">${findArt("crystal")}<span id="smCrystal">0</span></div>
+    <div title="Purple Crystal">${findArt("purple")}<span id="smPurple">0</span></div><div title="Gold Ore">${findArt("gold")}<span id="smGold">0</span></div>
+    <div title="Rare Gem">${findArt("gem")}<span id="smGem">0</span></div>
   </div>
 </div>
 <button type="button" class="sm-autopill" id="smAutoMine" aria-pressed="false"><i aria-hidden="true"></i><span id="smAutoMineLabel">Auto mine</span></button>
@@ -2257,6 +2274,7 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
   window.addEventListener("resize", layout);
 
   // ---------- rendering from the game's existing state (read only) ----------
+  const short = (n) => { n = Number(n || 0); return n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M" : n >= 1e4 ? (n / 1e3).toFixed(1).replace(/\.0$/, "") + "K" : fmt(n); };
   function render() {
     const m = (typeof state !== "undefined" && state.miners) || {};
     const lv = Math.max(1, Math.min(4, Number(m.pickaxe) || 1));
@@ -2267,8 +2285,12 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
     const extra = state.miningBonus && state.miningBonus.day === today ? Math.min(state.miningBonus.extra, rules.dailyCap) : 0;
     const actions = (state.miningStats && state.miningStats.actions) || 0;
     el("smCrystals").textContent = el("smCrystals2").textContent = fmt(m.crystal);
-    el("smStone").textContent = fmt(m.stone); el("smCopper").textContent = fmt(m.copper);
-    el("smIron").textContent = fmt(m.iron); el("smCrystal").textContent = fmt(m.crystal);
+    el("smStone").textContent = short(m.stone); el("smCopper").textContent = short(m.copper);
+    el("smIron").textContent = short(m.iron); el("smCrystal").textContent = short(m.crystal);
+    el("smPurple").textContent = short(m.purple); el("smGold").textContent = short(m.gold); el("smGem").textContent = short(m.gem);
+    // SAVO and KLV: the same public Klever balances the home screen shows (read-only)
+    const kv = (id) => { const t = el(id); return t ? t.textContent.trim() : ""; };
+    el("smSavo").textContent = kv("kgSavoVal") || "—"; el("smKlv").textContent = kv("kgKlvVal") || "—";
     el("smPickLv").textContent = "Pick Lv " + lv;
     el("smPickCount").textContent = fmt(n);
     el("smPickName").textContent = ["Bronze", "Silver", "Gold", "Diamond"][lv - 1];
@@ -2291,7 +2313,7 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
     const map = view === "map";
     el("smMapLayer").classList.toggle("sm-hide", !map);
     el("smMineLayer").classList.toggle("sm-hide", map);
-    for (const id of ["smTopMine", "smSideL", "smSideR", "smPanel", "smControls"]) el(id).classList.toggle("sm-hide", map);
+    for (const id of ["smTopMine", "smWallet", "smSideL", "smSideR", "smPanel", "smControls"]) el(id).classList.toggle("sm-hide", map);
     el("smTopMap").classList.toggle("sm-hide", !map);
     el("smCard").classList.toggle("sm-hide", !map);
     if (map) { stopAuto(); selectCave(ui.sel); }
@@ -2386,13 +2408,16 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
   const finds = { queue: [], t: null };
   function showFinds(got) {
     clearTimeout(finds.t); root.querySelectorAll(".sm-find").forEach((x) => x.remove());
+    const fx = el("smFx"); if (!fx) return;
+    const extra = finds.extra; finds.extra = "";
     // a new dig replaces what was still waiting, so the show always matches the latest server answer
     finds.queue = FIND_ORDER.filter((k) => Number.isSafeInteger(got && got[k]) && got[k] > 0).map((k) => [k, got[k]]);
     if (!finds.queue.length) return;
     const each = Math.max(650, Math.min(1100, Math.round(2600 / finds.queue.length)));
+    let shown = 0;
     const next = () => {
       const item = finds.queue.shift(); if (!item) return;
-      const [k, n] = item, f = FIND[k];
+      const [k, n] = item, f = FIND[k], bonus = shown === 0 ? extra : ""; shown += 1;
       const d = document.createElement("div");
       d.className = "sm-find t-" + f.tier; d.dataset.mat = k; d.dataset.n = String(n);
       d.style.setProperty("--c", f.c); d.style.setProperty("--dur", each + "ms");
@@ -2402,17 +2427,21 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
         parts += `<i style="--x:${Math.round(Math.cos(a) * r)}px;--y:${Math.round(Math.sin(a) * r)}px;--s:${(0.6 + Math.random() * 0.8).toFixed(2)}"></i>`;
       }
       d.innerHTML = `<div class="rays"></div><div class="halo"></div><div class="parts">${parts}</div><div class="art">${findArt(k)}</div>` +
-        (TIER_LABEL[f.tier] ? `<div class="tier"></div>` : "") + `<div class="lbl"><span class="nm"></span> <span class="qt"></span></div>`;
+        (TIER_LABEL[f.tier] ? `<div class="tier"></div>` : "") + `<div class="lbl"><span class="nm"></span> <span class="qt"></span></div>` + (bonus ? `<div class="bn"></div>` : "");
+      if (bonus) d.querySelector(".bn").textContent = bonus;
       d.querySelector(".nm").textContent = f.name;
       d.querySelector(".qt").textContent = "+" + n;
       const tier = d.querySelector(".tier"); if (tier) tier.textContent = TIER_LABEL[f.tier];
-      root.appendChild(d);
+      // just above the miner's head, following him as he walks
+      const x = Math.max(120, Math.min(270, 190 + walk.x));
+      d.style.left = x + "px"; d.style.top = "250px";
+      fx.appendChild(d);
       setTimeout(() => d.remove(), each + 60);
       finds.t = setTimeout(next, each);
     };
     next();
   }
-  function effects(base, extra) {
+  function effects(base, extra, floatText) {
     const fx = el("smFx"); if (!fx) return;
     fx.innerHTML = "";
     const colors = ["#3fd6e8", "#f3c96b", "#9167e8", "#c9d6e6", "#ffffff", "#7ff0b4"];
@@ -2423,13 +2452,19 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
       s.style.cssText = `left:${digX()}px;top:${walk.x > -20 && !walk.left ? 520 : 570}px;--dx:${dx}px;--dy:${dy}px;background:${colors[i]};box-shadow:0 0 8px ${colors[i]}`;
       fx.appendChild(s);
     });
-    const f = document.createElement("div");
-    f.className = "sm-float";
-    const a = document.createElement("span"); a.style.color = "#fff"; a.textContent = base;
-    f.appendChild(a);
-    if (extra) { const b = document.createElement("span"); b.style.color = "#7ff0b4"; b.textContent = extra; f.appendChild(b); }
-    fx.appendChild(f);
-    f.style.left = (digX() - 76) + "px";
+    if (floatText) {
+      // mining-cycle collection: one floating summary line (a single dig uses the finds showcase instead)
+      const f = document.createElement("div");
+      f.className = "sm-float";
+      const a = document.createElement("span"); a.style.color = "#fff"; a.textContent = base;
+      f.appendChild(a);
+      if (extra) { const b = document.createElement("span"); b.style.color = "#7ff0b4"; b.textContent = extra; f.appendChild(b); }
+      f.style.left = (digX() - 76) + "px";
+      fx.appendChild(f);
+    } else {
+      // a dig: the materials are shown by the finds showcase beside the miner; it also carries the bonus
+      finds.extra = extra || "";
+    }
     if (walk.x > -20 && !walk.left) { const crack = document.getElementById("smCrack"); if (crack) crack.setAttribute("opacity", "1"); }
     else digMark(fx);
   }
@@ -2463,7 +2498,7 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
   }
   window.addEventListener("savo:mined", (e) => { ui.mined = e.detail && e.detail.got; });
   // Re-render whenever the existing code updates its own counters (sign-in, sync, forge, market).
-  for (const id of ["oreStone", "oreCrystal", "pickaxeLevel", "pickaxeBonus"]) {
+  for (const id of ["oreStone", "oreCrystal", "pickaxeLevel", "pickaxeBonus", "kgSavoVal", "kgKlvVal"]) {
     const t = el(id); if (t && window.MutationObserver) new MutationObserver(() => render()).observe(t, { childList: true, characterData: true, subtree: true });
   }
   const logEl = el("mineLog");
@@ -2622,7 +2657,7 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
         const g = r.data.collected || {};
         const parts = [["stone", g.stone], ["copper", g.copper], ["iron", g.iron], ["crystals", g.crystal], ["purple", g.purple], ["gold ore", g.gold], ["gems", g.gem]].filter(([, v]) => v > 0).map(([k, v]) => "+" + v + " " + k);
         cyc.cycle = null;
-        effects(parts.join("  ") || "+0", r.data.alreadyCollected ? "Already collected" : "Mining cycle collected");
+        effects(parts.join("  ") || "+0", r.data.alreadyCollected ? "Already collected" : "Mining cycle collected", true);
         if (!r.data.alreadyCollected) oreToCart({ stone: g.stone, copper: g.copper, iron: g.iron, crystal: g.crystal, purple: g.purple, gold: g.gold, gem: g.gem }, 195, 560);
         render();
       }
