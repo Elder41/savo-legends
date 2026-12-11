@@ -24,7 +24,7 @@ with sync_playwright() as p:
     S = lambda js: pg.evaluate("() => SavoCrystals." + js)
     S("open()"); S("speed(0)")
     defs = pg.evaluate("() => Array.from({length: 500}, (_, i) => SavoCrystals.def(i + 1))")
-    ok("there are 500 levels, all with moves and goals", len(defs) == 500 and all(d["moves"] >= 20 and d["goals"] for d in defs))
+    ok("there are 500 levels, all with moves and goals", len(defs) == 500 and all(d["moves"] >= 30 and d["goals"] for d in defs))
     ok("a boss every 10th level", all(bool(d.get("boss")) == ((i + 1) % 10 == 0) for i, d in enumerate(defs)), [i + 1 for i, d in enumerate(defs) if bool(d.get("boss")) != ((i + 1) % 10 == 0)][:5])
     ok("level data is the same every time (fair for everyone)", pg.evaluate("() => JSON.stringify(SavoCrystals.def(321))") == json.dumps(defs[320], separators=(",", ":")))
     ok("worlds bring new obstacles: ice from world 2, chains from 3, iron stones from 4",

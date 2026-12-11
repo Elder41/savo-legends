@@ -4941,14 +4941,14 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${[25, 30, 35, 45, 50].map
   function levelDef(L) {
     if (levelCache.has(L)) return levelCache.get(L);
     let def;
-    if (L <= AUTH.length) { def = Object.assign({}, AUTH[L - 1], { boss: L % 10 === 0 ? (AUTH[L - 1].boss || "Guardian") : null }); }
+    if (L <= AUTH.length) { def = Object.assign({}, AUTH[L - 1], { boss: L % 10 === 0 ? (AUTH[L - 1].boss || "Guardian") : null, moves: L % 10 === 0 ? 36 : 30 }); }
     else {
       const w = worldOf(L), k = (L - 1) % WORLD_SIZE + 1, r = mulberry(L * 7907 + 13), boss = k % 10 === 0;
       const d = Math.min(1, ((L - 1) / (LEVEL_COUNT - 1)) * 0.75 + ((k - 1) / (WORLD_SIZE - 1)) * 0.25);
       const kinds = ["stone"]; if (w >= 2) kinds.push("ice"); if (w >= 3) kinds.push("chain"); if (w >= 4) kinds.push("hard");
       const newest = kinds[Math.min(kinds.length, w) - 1];
       const kind = w <= 4 && k % 3 !== 0 ? newest : kinds[Math.floor(r() * kinds.length)];
-      const moves = (boss ? 28 : 24) + (kind === "ice" ? 2 : 0);
+      const moves = (boss ? 36 : 30) + (kind === "ice" ? 2 : 0);   // owner's choice: 30 moves, 36 on boss levels
       const nObs = Math.min(14, Math.round((3 + 6 * d + (boss ? 3 : 0) + r() * 2) * (kind === "ice" || kind === "chain" ? 0.75 : 1)));
       const cells = []; const used = new Set();
       while (cells.length < nObs) {
