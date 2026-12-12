@@ -6,7 +6,7 @@ on:
       - test/game-preview-certification
   pull_request:
     branches:
-      - main
+      - feature/unified-crystal-inventory
 
 permissions:
   contents: read
