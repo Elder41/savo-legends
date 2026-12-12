@@ -31,4 +31,5 @@ KLEVER_CHAIN_ID = "108"
 
 # Secrets (set in the Cloudflare dashboard as encrypted secrets, NEVER in this file or in chat):
 #   REWARD_WALLET_PRIVATE_KEY  private key of the rewards wallet only
-#   SIGNER_SHARED_SECRET       same random value as in the game Worker
+#   SIGNER_SHARED_SECRET       same random value as in the game Worker (payout authorization)
+#   SIGNER_ADMIN_SECRET        a DIFFERENT random value; signer only (status/resume authorization)
