@@ -484,18 +484,18 @@ body.kgOn .kgHome{display:none}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
 <style id="compact-game-cards-row">
-/* Phone home: compact feature cards in one neat stack at upper right. */
+/* Phone home: feature cards live in the marked upper-left column; keep the right side clear. */
 @media (max-width:700px){
   .kgRight{
     position:absolute!important;
-    top:var(--kgTop)!important;
-    right:8px!important;
-    left:auto!important;
-    width:var(--kgRW)!important;
+    top:calc(var(--kgTop) - 185px)!important;
+    left:8px!important;
+    right:auto!important;
+    width:var(--kgLW)!important;
     display:flex!important;
     flex-direction:column!important;
-    gap:6px!important;
-    align-content:initial!important;
+    gap:4px!important;
+    z-index:3!important;
   }
   .kgRight .kgCard{
     position:relative!important;
@@ -505,40 +505,43 @@ body.kgOn .kgHome{display:none}
     height:auto!important;
     min-width:0!important;
     min-height:0!important;
-    aspect-ratio:2.45/1!important;
-    padding:5px 7px!important;
-    border-radius:11px!important;
+    aspect-ratio:4.15/1!important;
+    padding:3px 5px!important;
+    border-radius:9px!important;
     overflow:hidden!important;
     background-size:cover!important;
   }
   .kgRight .kgCard .t1{
     display:block!important;
-    max-width:68%!important;
-    font-size:clamp(9px,2.6vw,12px)!important;
-    line-height:1.08!important;
+    max-width:70%!important;
+    font-size:clamp(8px,2.3vw,10px)!important;
+    line-height:1.02!important;
     overflow-wrap:anywhere!important;
   }
   .kgRight .kgCard .t2{
     display:block!important;
-    max-width:68%!important;
-    font-size:clamp(12px,3.4vw,16px)!important;
-    line-height:1.02!important;
-    -webkit-text-stroke:.5px #3a1505!important;
+    max-width:70%!important;
+    font-size:clamp(10px,2.9vw,13px)!important;
+    line-height:1!important;
+    -webkit-text-stroke:.4px #3a1505!important;
   }
-  .kgRight .kgCard .t3{
-    display:none!important;
-  }
+  .kgRight .kgCard .t3{display:none!important}
   .kgRight .kgCard svg{
-    width:38%!important;
-    max-width:64px!important;
+    width:34%!important;
+    max-width:48px!important;
     right:-2px!important;
     bottom:-2px!important;
   }
   .kgRight .kgCard.c3 svg{
-    width:42%!important;
-    right:-6px!important;
-    bottom:-6px!important;
+    width:37%!important;
+    right:-5px!important;
+    bottom:-5px!important;
   }
+  .kg{--kgTileW:56px;--kgTileH:58px}
+  .kgBottom{gap:4px!important}
+  .kgTile em{font-size:19px!important;line-height:21px!important}
+  .kgTile b{font-size:9px!important}
+  .kgTile small{font-size:7px!important;line-height:8px!important}
 }
 </style>
 </head>
