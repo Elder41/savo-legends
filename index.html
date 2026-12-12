@@ -488,13 +488,13 @@ body.kgOn .kgHome{display:none}
 @media (max-width:700px){
   .kgRight{
     position:absolute!important;
-    top:0!important;
+    top:calc(var(--kgTop) - 125px)!important;
     left:8px!important;
     right:auto!important;
     width:var(--kgLW)!important;
     display:flex!important;
     flex-direction:column!important;
-    gap:4px!important;
+    gap:3px!important;
     z-index:3!important;
   }
   .kgRight .kgCard{
@@ -505,7 +505,7 @@ body.kgOn .kgHome{display:none}
     height:auto!important;
     min-width:0!important;
     min-height:0!important;
-    aspect-ratio:6.5/1!important;
+    aspect-ratio:7.5/1!important;
     padding:2px 5px!important;
     border-radius:9px!important;
     overflow:hidden!important;
