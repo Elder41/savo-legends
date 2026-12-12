@@ -133,7 +133,7 @@ with sync_playwright() as p:
         ok(f"[{label}] practice progress survives a reload", pg.evaluate("JSON.parse(localStorage.getItem('savoSwampDefense.v1')).upg.dmg") == 1)
         pg.evaluate("localStorage.setItem('savoSwampDefense.v1', '{\"unlocked\": 999, \"coins\": -5, \"upg\": {\"dmg\": 9999}}'); SwampDefense.open()"); pg.wait_for_timeout(200)
         prog = D("progress()")
-        ok(f"[{label}] edited or broken saved data is clamped to valid values", prog["unlocked"] == 50 and prog["coins"] == 0 and prog["upg"]["dmg"] == 100, prog)
+        ok(f"[{label}] edited or broken saved data is clamped to valid values", prog["unlocked"] == 100 and prog["coins"] == 0 and prog["upg"]["dmg"] == 100, prog)
         pg.evaluate("SwampDefense.close(); localStorage.removeItem('savoSwampDefense.v1')")
         ok(f"[{label}] no page errors", not errs, errs)
         ctx.close(); api_calls.clear()

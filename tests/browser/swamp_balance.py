@@ -13,7 +13,7 @@ Goals for a fun, fair campaign:
 Every bot taps the shield when the cabin is below 60% and something is biting it.
   - a boss appears on every 10th level and the level-clear card shows after 3 waves
 """
-import statistics, sys
+import os, statistics, sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -25,6 +25,7 @@ LEVELS = {
     "beginner": dict(noise=70, idle=0.40, react=6, items=False, shotgun=False),
 }
 MAX_TRIES = 6
+TOP = int(os.environ.get("SD_TOP", "100"))   # last level the bots play (worlds 1-2)
 
 BOT = """
 (lv) => {
@@ -44,8 +45,8 @@ BOT = """
   if (st.cabin < 0.6 * B.max && T.some(e => e.bite) && st.shield.n > 0 && st.shield.on === 0 && st.shield.cd === 0) D.shield();
   if (lv.items) {
     const near = T.filter(e => e.x < 420).length;
-    if (!st.armed && st.rockets > 0 && T.some(e => (e.type === "boss" || e.type === "bigcroc") && e.hp > 90) && R() < 0.25) {
-      const big = T.find(e => e.type === "boss") || T.find(e => e.type === "bigcroc"); D.arm("rocket"); D.aim(big.x + n(), big.y + n()); D.hold(true); return "rocket";
+    if (!st.armed && st.rockets > 0 && T.some(e => (e.type === "boss" || e.type === "bigcroc" || e.type === "turtle") && e.hp > 90) && R() < 0.25) {
+      const big = T.find(e => e.type === "boss") || T.find(e => e.type === "turtle") || T.find(e => e.type === "bigcroc"); D.arm("rocket"); D.aim(big.x + n(), big.y + n()); D.hold(true); return "rocket";
     }
     if (!st.armed && st.grenades > 0 && near >= 3 && R() < 0.3) {
       const c = T.filter(e => e.x < 420); const cx = c.reduce((s, e) => s + e.x, 0) / c.length, cy = c.reduce((s, e) => s + e.y, 0) / c.length;
@@ -90,7 +91,7 @@ with sync_playwright() as p:
         pg.goto((ROOT / "index.html").as_uri()); pg.wait_for_timeout(800)
         pg.evaluate("() => { localStorage.removeItem('savoSwampDefense.v1'); SwampDefense.open(); SwampDefense.debug.speed(0); }")
         rows = []; stuck = None
-        for L in range(1, 51):
+        for L in range(1, TOP + 1):
             tries, first = 0, None
             while True:
                 tries += 1
@@ -104,7 +105,7 @@ with sync_playwright() as p:
             if stuck: break
         results[name] = (rows, stuck)
         bands = []
-        for a in range(1, 51, 10):
+        for a in range(1, TOP + 1, 10):
             band = [r for r in rows if a <= r["L"] < a + 10]
             if band: bands.append(f"{a}-{a+9}: first-try {100*sum(r['first'] for r in band)/len(band):.0f}%, tries {statistics.mean(r['tries'] for r in band):.1f}")
         last = rows[-1]
@@ -121,16 +122,20 @@ def check(label, cond):
     total += 1; ok += bool(cond); print(("PASS " if cond else "FAIL ") + label)
 if "skilled" in results:
     rows, stuck = results["skilled"]
-    check("skilled player clears all 50 levels", not stuck and len(rows) == 50)
+    check(f"skilled player clears all {TOP} levels", not stuck and len(rows) == TOP)
     check("skilled player wins >= 85% of levels on the first try", sum(r["first"] for r in rows) / len(rows) >= 0.85)
 if "average" in results:
     rows, stuck = results["average"]
     later = [r for r in rows if r["L"] > 20] or rows
     fr = sum(r["first"] for r in later) / len(later)
-    check(f"average player finishes world 1 (no level needs more than {MAX_TRIES} tries)", not stuck and len(rows) == 50)
+    check(f"average player finishes levels 1-{TOP} (no level needs more than {MAX_TRIES} tries)", not stuck and len(rows) == TOP)
     # The owner's phone tests showed the bot plays better than a person, so the bar is set by those
     # tests; here the first-try rate is reported and only a floor is checked.
-    check(f"average bot wins at least 45% of new levels 21-50 on the first try (got {100*fr:.0f}%)", fr >= 0.45)
+    check(f"average bot wins at least 45% of new levels 21-{TOP} on the first try (got {100*fr:.0f}%)", fr >= 0.45)
+    if TOP > 50:
+        w2 = [r for r in rows if r["L"] > 50]
+        f2 = sum(r["first"] for r in w2) / max(1, len(w2))
+        check(f"average bot wins at least 45% of new world-2 levels on the first try (got {100*f2:.0f}%)", fr >= 0.45 and f2 >= 0.45)
 if "beginner" in results:
     rows, stuck = results["beginner"]
     check("beginner gets past the level-20 boss by replaying and upgrading", rows[-1]["L"] > 20)
