@@ -483,6 +483,92 @@ body.kgOn .kgHome{display:none}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<style id="compact-game-cards-row">
+/* Mobile home: feature cards stack in a clear right-side column, like the approved reference. */
+@media (max-width:700px){
+  .kgRight{
+    position:absolute!important;
+    left:auto!important;
+    right:10px!important;
+    top:29%!important;
+    bottom:auto!important;
+    width:43%!important;
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    gap:8px!important;
+    z-index:5!important;
+  }
+  .kgRight .kgCard,
+  .kgRight .kgCard.c4,
+  .kgRight .kgCard.c5{
+    position:relative!important;
+    inset:auto!important;
+    display:flex!important;
+    flex-direction:column!important;
+    justify-content:flex-start!important;
+    width:100%!important;
+    height:clamp(66px,18vw,88px)!important;
+    min-width:0!important;
+    min-height:0!important;
+    aspect-ratio:auto!important;
+    margin:0!important;
+    padding:7px 8px!important;
+    border-radius:13px!important;
+    overflow:hidden!important;
+    background-size:cover!important;
+    background-position:center!important;
+  }
+  .kgRight .kgCard .t1{
+    display:block!important;
+    max-width:78%!important;
+    font-size:clamp(10px,3.2vw,15px)!important;
+    line-height:1.08!important;
+    overflow-wrap:anywhere!important;
+  }
+  .kgRight .kgCard .t2{
+    display:block!important;
+    max-width:78%!important;
+    font-size:clamp(12px,4vw,19px)!important;
+    line-height:1.02!important;
+    -webkit-text-stroke:.45px #3a1505!important;
+  }
+  .kgRight .kgCard .t3{
+    display:block!important;
+    max-width:78%!important;
+    font-size:clamp(8px,2.5vw,11px)!important;
+    line-height:1.05!important;
+  }
+  .kgRight .kgCard svg{
+    width:38%!important;
+    max-width:64px!important;
+    right:0!important;
+    bottom:0!important;
+  }
+  /* Keep the five bottom navigation tiles in their own row and chat clear of them. */
+  .kgBottom{
+    left:8px!important;
+    right:62px!important;
+    width:auto!important;
+    transform:none!important;
+    display:grid!important;
+    grid-template-columns:repeat(5,minmax(0,1fr))!important;
+    gap:3px!important;
+  }
+  .kg{--kgTileW:auto;--kgTileH:48px}
+  .kgTile{min-width:0!important;width:100%!important;padding:3px 1px!important}
+  .kgTile em{font-size:17px!important;line-height:18px!important}
+  .kgTile b{font-size:clamp(6px,1.8vw,8px)!important;white-space:normal!important;line-height:1.02!important;overflow-wrap:anywhere!important}
+  .kgTile small{font-size:6px!important;line-height:7px!important}
+  .kgChat{
+    left:auto!important;
+    right:9px!important;
+    bottom:calc(10px + env(safe-area-inset-bottom))!important;
+    width:46px!important;
+    height:46px!important;
+    z-index:8!important;
+  }
+}
+</style>
 </head>
 <body>
 <div class="kg hidden" id="kg" role="region" aria-label="SAVO LEGENDS kingdom">
