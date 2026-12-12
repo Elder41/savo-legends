@@ -9,6 +9,7 @@ import { KleverSim, MemoryStorage, newKeypair, randomAddress, API, NODE } from "
 const hex = b => Buffer.from(b).toString("hex");
 const SAVO = "SAVO-3EX7";
 const TOKEN = "t".repeat(40);
+const ADMIN_TOKEN = "a".repeat(48);
 
 // ---------- encoding: must give the exact bytes Klever hashes and signs ----------
 test("BLAKE2b-256 matches the RFC 7693 / Python hashlib values", () => {
@@ -57,12 +58,14 @@ async function setup(extraEnv = {}) {
   const kp = await newKeypair();
   sim.fund(kp.address, SAVO, 5000 * 1000);
   sim.fund(kp.address, "KLV", 1000 * 1000000);
-  const env = { REWARD_WALLET_ADDRESS: kp.address, REWARD_WALLET_PRIVATE_KEY: kp.privateKeyHex, KLEVER_API: API, KLEVER_NODE: NODE, SIGNER_SHARED_SECRET: TOKEN, ...extraEnv };
+  const env = { REWARD_WALLET_ADDRESS: kp.address, REWARD_WALLET_PRIVATE_KEY: kp.privateKeyHex, KLEVER_API: API, KLEVER_NODE: NODE, SIGNER_SHARED_SECRET: TOKEN, SIGNER_ADMIN_SECRET: ADMIN_TOKEN, ...extraEnv };
   const signer = new RewardSigner({ storage: new MemoryStorage() }, env);
   env.REWARD_SIGNER = { idFromName: () => "x", get: () => signer };
-  const call = async (path, body, token = TOKEN) => {
+  const call = async (path, body, token = TOKEN, adminToken = "") => {
+    const headers = { "Content-Type": "application/json", "X-Signer-Token": token };
+    if (adminToken) headers["X-Signer-Admin-Token"] = adminToken;
     const r = await signerWorker.fetch(new Request("https://reward-signer" + path, {
-      method: body === undefined ? "GET" : "POST", headers: { "Content-Type": "application/json", "X-Signer-Token": token },
+      method: body === undefined ? "GET" : "POST", headers,
       body: body === undefined ? undefined : JSON.stringify(body)
     }), env);
     return { http: r.status, ...(await r.json()) };
@@ -269,7 +272,20 @@ test("emergency stops: SIGNER_PAUSED, and an automatic halt when the node descri
     assert.equal((await t.pay(pid(), randomAddress(), 1000)).status, "paused");
     assert.equal((await t.pay(pid(), randomAddress(), 1000)).status, "paused");
     assert.equal(t.sim.broadcasts, before);
-    assert.equal((await t.call("/status")).paused, true);
+    assert.equal((await t.call("/status", undefined, TOKEN, ADMIN_TOKEN)).paused, true);
+  } finally { t.restore(); }
+});
+
+
+test("shared payout token cannot inspect signer state or resume an emergency halt", async () => {
+  const t = await setup();
+  try {
+    await t.signer.halt("test emergency");
+    assert.equal((await t.call("/status")).http, 403);
+    assert.equal((await t.call("/resume", {})).http, 403);
+    assert.equal((await t.call("/status", undefined, TOKEN, ADMIN_TOKEN)).paused, true);
+    assert.equal((await t.call("/resume", {}, TOKEN, ADMIN_TOKEN)).status, "ok");
+    assert.equal((await t.call("/status", undefined, TOKEN, ADMIN_TOKEN)).paused, false);
   } finally { t.restore(); }
 });
 
