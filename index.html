@@ -483,6 +483,39 @@ body.kgOn .kgHome{display:none}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<style id="compact-game-cards-row">
+/* Phone home: keep Swamp Defense and SAVO Crystals together in one compact row. */
+@media (max-aspect-ratio:1/1) and (min-height:721px){
+  .kgRight{
+    display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    grid-auto-rows:min-content;
+    column-gap:7px!important;
+    row-gap:8px!important;
+  }
+  .kgRight .kgCard.c1,
+  .kgRight .kgCard.c2,
+  .kgRight .kgCard.c3{grid-column:1/-1}
+  .kgRight .kgCard.c4,
+  .kgRight .kgCard.c5{
+    position:relative!important;
+    inset:auto!important;
+    width:100%!important;
+    height:auto!important;
+    min-width:0;
+    aspect-ratio:1.65/1!important;
+    padding:6px 7px 5px!important;
+    background-size:cover!important;
+    border-radius:12px;
+  }
+  .kgRight .kgCard.c4 .t1,
+  .kgRight .kgCard.c5 .t1{font-size:clamp(10px,2.8vw,13px)!important;line-height:1.15!important}
+  .kgRight .kgCard.c4 .t2,
+  .kgRight .kgCard.c5 .t2{font-size:clamp(13px,3.8vw,17px)!important;line-height:1.1!important}
+  .kgRight .kgCard.c4 .t3,
+  .kgRight .kgCard.c5 .t3{display:none!important}
+}
+</style>
 </head>
 <body>
 <div class="kg hidden" id="kg" role="region" aria-label="SAVO LEGENDS kingdom">
