@@ -289,6 +289,24 @@ test("shared payout token cannot inspect signer state or resume an emergency hal
   } finally { t.restore(); }
 });
 
+test("admin endpoints reject an incorrect admin token and fail closed when the admin secret is missing", async () => {
+  const t = await setup();
+  try {
+    await t.signer.halt("test emergency");
+
+    // The shared payout token is not an admin credential.
+    assert.equal((await t.call("/status", undefined, TOKEN, TOKEN)).http, 403);
+    assert.equal((await t.call("/resume", {}, TOKEN, TOKEN)).http, 403);
+
+    // A missing admin secret must never make an empty or supplied token valid.
+    delete t.env.SIGNER_ADMIN_SECRET;
+    assert.equal((await t.call("/status", undefined, TOKEN, ADMIN_TOKEN)).http, 403);
+    assert.equal((await t.call("/resume", {}, TOKEN, ADMIN_TOKEN)).http, 403);
+    assert.equal((await t.call("/status", undefined, TOKEN, "")).http, 403);
+    assert.equal((await t.call("/resume", {}, TOKEN, "")).http, 403);
+  } finally { t.restore(); }
+});
+
 test("a transaction the network keeps refusing goes to review after an hour and pauses the signer", async () => {
   const t = await setup();
   try {
