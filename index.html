@@ -484,66 +484,85 @@ body.kgOn .kgHome{display:none}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
 <style id="compact-game-cards-row">
-/* Phone home: feature cards live in the marked upper-left column; keep the right side clear. */
+/* Mobile home: all five feature cards form one compact bottom strip.
+   Keep the navigation clear and reserve the lower-right corner for chat. */
 @media (max-width:700px){
   .kgRight{
     position:absolute!important;
-    top:calc(var(--kgTop) - 70px)!important;
     left:8px!important;
-    right:auto!important;
-    width:var(--kgLW)!important;
-    display:flex!important;
-    flex-direction:column!important;
-    gap:3px!important;
-    z-index:3!important;
+    right:8px!important;
+    top:auto!important;
+    bottom:calc(var(--kgTileH) + 30px + env(safe-area-inset-bottom))!important;
+    width:auto!important;
+    display:grid!important;
+    grid-template-columns:repeat(5,minmax(0,1fr))!important;
+    gap:4px!important;
+    z-index:4!important;
   }
-  .kgRight .kgCard{
+  .kgRight .kgCard,
+  .kgRight .kgCard.c4,
+  .kgRight .kgCard.c5{
     position:relative!important;
     inset:auto!important;
-    display:block!important;
+    display:flex!important;
+    flex-direction:column!important;
+    justify-content:flex-start!important;
     width:100%!important;
-    height:auto!important;
+    height:44px!important;
     min-width:0!important;
     min-height:0!important;
-    aspect-ratio:7.5/1!important;
-    padding:2px 5px!important;
-    border-radius:9px!important;
+    aspect-ratio:auto!important;
+    margin:0!important;
+    padding:4px 3px!important;
+    border-radius:8px!important;
     overflow:hidden!important;
     background-size:cover!important;
   }
   .kgRight .kgCard .t1{
     display:block!important;
-    max-width:70%!important;
-    font-size:clamp(7px,2vw,9px)!important;
-    line-height:1.02!important;
+    max-width:100%!important;
+    font-size:clamp(6px,1.8vw,8px)!important;
+    line-height:1.05!important;
     overflow-wrap:anywhere!important;
   }
   .kgRight .kgCard .t2{
     display:block!important;
-    max-width:70%!important;
-    font-size:clamp(9px,2.4vw,11px)!important;
+    max-width:100%!important;
+    font-size:clamp(7px,2.1vw,10px)!important;
     line-height:1!important;
-    -webkit-text-stroke:.4px #3a1505!important;
+    -webkit-text-stroke:.35px #3a1505!important;
   }
   .kgRight .kgCard .t3{display:none!important}
   .kgRight .kgCard svg{
-    width:34%!important;
-    max-width:38px!important;
+    width:30%!important;
+    max-width:24px!important;
     right:-2px!important;
     bottom:-2px!important;
   }
-  .kgRight .kgCard.c3 svg{
-    width:37%!important;
-    right:-5px!important;
-    bottom:-5px!important;
+  .kgRight .kgCard.c3 svg{width:30%!important;right:-3px!important;bottom:-3px!important}
+  /* Five bottom navigation tiles share the row; chat gets its own reserved slot. */
+  .kgBottom{
+    left:8px!important;
+    right:62px!important;
+    width:auto!important;
+    transform:none!important;
+    display:grid!important;
+    grid-template-columns:repeat(5,minmax(0,1fr))!important;
+    gap:3px!important;
   }
-  .kg{--kgTileW:52px;--kgTileH:54px}
-  /* Move the Campfire Chat bubble to the marked lower-right corner. */
-  .kgChat{left:auto!important;right:14px!important;bottom:calc(8px + env(safe-area-inset-bottom))!important;width:48px!important;height:48px!important;z-index:8!important}
-  .kgBottom{gap:4px!important}
-  .kgTile em{font-size:19px!important;line-height:21px!important}
-  .kgTile b{font-size:8px!important;white-space:normal!important;line-height:1.02!important;overflow-wrap:anywhere!important}
+  .kg{--kgTileW:auto;--kgTileH:48px}
+  .kgTile{min-width:0!important;width:100%!important;padding:3px 1px!important}
+  .kgTile em{font-size:17px!important;line-height:18px!important}
+  .kgTile b{font-size:clamp(6px,1.8vw,8px)!important;white-space:normal!important;line-height:1.02!important;overflow-wrap:anywhere!important}
   .kgTile small{font-size:6px!important;line-height:7px!important}
+  .kgChat{
+    left:auto!important;
+    right:9px!important;
+    bottom:calc(10px + env(safe-area-inset-bottom))!important;
+    width:46px!important;
+    height:46px!important;
+    z-index:8!important;
+  }
 }
 </style>
 </head>
