@@ -144,3 +144,4 @@ check("a boss appears on every 10th level that is played", all(r["boss_ok"] for 
 check("the level-clear card shows after 3 waves", all(r["card"] for r in allrows))
 check("a level takes about 1 to 2 minutes", 45 <= statistics.median(r["time"] for r in allrows) <= 150)
 print(f"{ok}/{total} passed")
+sys.exit(0 if ok == total else 1)
