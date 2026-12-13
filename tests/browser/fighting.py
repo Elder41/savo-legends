@@ -317,6 +317,13 @@ with sync_playwright() as p:
     bposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set();
       for (let i = 0; i < 30; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
     ok(f"after the next tag Bruno stands in his guard picture ({bposes})", "Bruno:guard" in bposes)
+    pg.evaluate("SFL.active(1).x = SFL.active(0).x + 150 * SFL.active(0).dir")
+    bposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); SFL.press('punch');
+      for (let i = 0; i < 30; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
+    ok(f"Bruno punches with his punch picture ({bposes})", "Bruno:punch" in bposes)
+    ok("Bruno's punch picture loads (1024x1024)", pg.evaluate("[SFL.SPRITES.L.punch.naturalWidth, SFL.SPRITES.L.punch.naturalHeight]") == [1024, 1024])
+    bp = pose_feet(REPO + "/assets/fighting/bruno_02_punch.png")
+    ok(f"bruno_02_punch lines up with his guard: feet middle {bp[0]:.0f}, floor {bp[1]} (no jump)", abs(bp[0] - 512) <= 25 and abs(bp[1] - 974) <= 2)
     # controls: inside the screen and not on top of each other
     def boxes():
         return pg.evaluate("[...document.querySelectorAll('#controls .ctl')].map(e=>{const r=e.getBoundingClientRect();return [e.id,r.left,r.top,r.right,r.bottom]})")
