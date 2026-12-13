@@ -486,16 +486,27 @@ body.kgOn .kgHome{display:none}
 <style id="compact-game-cards-row">
 /* Mobile home: feature cards stack in a clear right-side column, like the approved reference. */
 @media (max-width:700px){
+  /* Same top as the left menu (always below the logo), filling down to just above the bottom bar,
+     in the same dark gold-edged panel as the menu so the two columns read as one tidy layout. */
   .kgRight{
     position:absolute!important;
     left:auto!important;
-    right:10px!important;
-    top:29%!important;
+    right:8px!important;
+    top:var(--kgTop)!important;
     bottom:auto!important;
-    width:43%!important;
+    height:min(calc(100% - var(--kgTop) - 66px - env(safe-area-inset-bottom)), 500px)!important;
+    width:calc(100% - var(--kgLW) - 24px)!important;
+    max-width:300px!important;
     display:grid!important;
     grid-template-columns:minmax(0,1fr)!important;
-    gap:8px!important;
+    grid-template-rows:repeat(5,minmax(0,1fr))!important;
+    gap:5px!important;
+    padding:6px!important;
+    box-sizing:border-box!important;
+    border-radius:16px!important;
+    background:linear-gradient(180deg,rgba(14,9,26,.9),rgba(8,5,16,.86))!important;
+    border:1.5px solid rgba(243,201,107,.45)!important;
+    box-shadow:0 8px 22px rgba(0,0,0,.5)!important;
     z-index:5!important;
   }
   .kgRight .kgCard,
@@ -507,7 +518,7 @@ body.kgOn .kgHome{display:none}
     flex-direction:column!important;
     justify-content:flex-start!important;
     width:100%!important;
-    height:clamp(66px,18vw,88px)!important;
+    height:100%!important;
     min-width:0!important;
     min-height:0!important;
     aspect-ratio:auto!important;
@@ -534,15 +545,25 @@ body.kgOn .kgHome{display:none}
   }
   .kgRight .kgCard .t3{
     display:block!important;
-    max-width:78%!important;
-    font-size:clamp(8px,2.5vw,11px)!important;
+    max-width:100%!important;
+    margin-top:auto!important;
+    font-size:clamp(8px,2.4vw,10.5px)!important;
     line-height:1.05!important;
+    white-space:nowrap!important;
+    overflow:hidden!important;
+    text-overflow:ellipsis!important;
   }
   .kgRight .kgCard svg{
     width:38%!important;
     max-width:64px!important;
     right:0!important;
     bottom:0!important;
+  }
+  /* The left menu ends at the same height as the card column, its buttons spread evenly. */
+  .kgLeft{
+    height:min(calc(100% - var(--kgTop) - 66px - env(safe-area-inset-bottom)), 500px)!important;
+    box-sizing:border-box!important;
+    justify-content:space-between!important;
   }
   /* Keep the five bottom navigation tiles in their own row and chat clear of them. */
   .kgBottom{
