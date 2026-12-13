@@ -41,12 +41,13 @@ DAILY_MISSIONS_ENABLED = "true"
 # To turn off again: remove this line.
 NEW_MATERIALS_ENABLED = "true"
 
-# Swamp Defense weapon shop (KLV only, one of each weapon per wallet): TEST MODE.
-# Only the owner's test wallet sees prices and can buy; everyone else sees "opens soon".
+# Swamp Defense weapon shop (KLV only, one of each weapon per wallet): OPEN to every signed-in player
+# (owner's approval on 2026-12-13, after a successful real test purchase of the Swamp SMG for 25 KLV).
 # Weapons play differently but are not stronger than the free rifle, so every level stays beatable for free.
 # Prices in KLV approved by the owner on 2026-12-13: Swamp SMG 25, Flamethrower 35, Harpoon Gun 50.
 # Payments go to SHOP_RECEIVER_WALLET (or SWAMP_WEAPONS_RECEIVER_WALLET if set).
-# To open to every player afterwards (owner's written approval): SWAMP_WEAPONS_ENABLED = "true".
+# To close it again: remove SWAMP_WEAPONS_ENABLED (the test wallet keeps access; bought weapons stay owned).
+SWAMP_WEAPONS_ENABLED = "true"
 SWAMP_WEAPONS_TEST_WALLETS = "klv1egf0ls9utkgxxn2avnuvq5nzau5jzdd483340eaq3zkjgxvdjrvqxvc4zg"
 SWAMP_WEAPON_PRICES = '{"smg":"25","flamer":"35","harpoon":"50"}'
 
