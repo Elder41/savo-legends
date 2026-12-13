@@ -27,6 +27,7 @@ Mina's guard: --checker --holes --scale 0.74 (same height and head size as Lucí
 Mina's punch: --checker --holes --scale 0.74.
 Mina's kick (real transparency): --scale 0.74 --anchor 225 210 (standing foot on her guard's back foot).
 Mina's hit (real transparency): --scale 0.74.
+Mina's knockdown (real transparency): --scale 0.70 --width 1280 --center (head checked against her guard).
 
 --height H  a taller picture (W x H) for a pose that stands higher than 1024 allows at the
 fighter's scale; the floor stays 50 px above the bottom edge (the game reads it that way).
