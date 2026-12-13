@@ -463,6 +463,12 @@ body.kgOn .kgHome{display:none}
   .kgCoin i.s,.kgCoin i.k,.kgCoin i.n{width:38px!important;height:38px!important}
   .kgIco .kgIc{width:28px;height:28px}
 }
+/* Laptop screens (owner report, 2026-12-13): with the browser bars a laptop is often only 620-780px tall.
+   The cards and the menu shrink a little so the bottom row and the chat button never cover them. */
+@media (min-width:760px) and (min-aspect-ratio:5/4) and (min-height:621px) and (max-height:780px){
+  .kg{--kgRW:min(330px,calc((100dvh - 246px) / 1.47));--kgNavH:min(50px,calc((100dvh - 272px) / 9))}
+  .kgCard .t1{font-size:calc(var(--kgRW) * 24 / 330);line-height:1.1}.kgCard .t2{font-size:calc(var(--kgRW) * 40 / 330);line-height:1.05}
+}
 @media (min-height:500px) and (max-height:620px) and (min-aspect-ratio:5/4){.kg{--kgTop:104px}.kgLogoImg{width:190px}}
 @media (max-height:500px) and (min-aspect-ratio:5/4){.kg{--kgTop:56px;--kgRW:168px}.kgLogoImg{width:120px}.kgLogo{top:calc(2px + env(safe-area-inset-top))}.kgCard .t1{font-size:12px}.kgCard .t2{font-size:18px;line-height:20px}.kgNav .kgIc{width:20px;height:20px}.kgTile .kgIc{width:30px;height:24px}}
 
