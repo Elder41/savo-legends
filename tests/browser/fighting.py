@@ -13,20 +13,22 @@ def page(b, w=844, h=390):
     return pg, errs
 with sync_playwright() as p:
     b = p.chromium.launch()
-    # 1. full matches, computer against computer, at high speed
-    winners = []
-    for seed, diff in [(1, "normal"), (2, "normal"), (3, "easy"), (4, "hard")]:
-        pg, errs = page(b)
-        pg.goto(URL + f"?auto=1&speed=8&seed={seed}&diff={diff}")
-        t0 = time.time()
-        while time.time() - t0 < 120 and pg.evaluate("SFL.G.mode") != "result": pg.wait_for_timeout(500)
+    # 1. eight full matches at once, computer against computer, at high speed
+    runs = [(sd, "normal") for sd in range(1, 7)] + [(7, "easy"), (8, "hard")]; pages = []
+    for seed, diff in runs:
+        pg, errs = page(b); pg.goto(URL + f"?auto=1&speed=8&seed={seed}&diff={diff}"); pages.append((seed, diff, pg, errs))
+    t0 = time.time()
+    while time.time() - t0 < 240 and any(pg.evaluate("SFL.G.mode") != "result" for _, _, pg, _ in pages): time.sleep(1)
+    wins = {0: 0, 1: 0}
+    for seed, diff, pg, errs in pages:
         st = pg.evaluate("({mode:SFL.G.mode,w:SFL.G.winner,kos:SFL.G.kos,bout:SFL.G.bout,t:SFL.G.stats.time})")
-        winners.append(st["w"])
-        ok(f"seed {seed} ({diff}): full 5-vs-5 fight ends with a result screen", st["mode"] == "result" and pg.is_visible("#result"))
-        ok(f"seed {seed}: winner knocked out all 5 rivals, bouts {st['bout']}, {round(st['t'])}s of fight", st["kos"][st["w"]] == 5 and st["kos"][1 - st["w"]] < 5 and st["bout"] >= 5)
-        ok(f"seed {seed}: no page errors", not errs); print(errs[:3]) if errs else None
+        done = st["mode"] == "result" and pg.is_visible("#result")
+        if done and diff == "normal": wins[st["w"]] += 1
+        ok(f"seed {seed} ({diff}): full 5-vs-5 fight ends, winner KO'd all 5 ({st['kos']}, {st['bout']} rounds, {round(st['t'])}s), no errors",
+           done and st["kos"][st["w"]] == 5 and st["kos"][1 - st["w"]] < 5 and st["bout"] >= 5 and not errs)
+        if errs: print(errs[:3])
         pg.close()
-    ok("both sides can win (computer vs computer)", 0 in winners and 1 in winners)
+    ok(f"both sides can win even fights (left {wins[0]}, right {wins[1]} of 6)", wins[0] >= 1 and wins[1] >= 1)
     # 2. team select, touch controls, HUD
     pg, errs = page(b)
     pg.goto(URL + "?seed=9&rival=RKBJT"); pg.wait_for_timeout(500)

@@ -1109,7 +1109,9 @@ function render(now) {
 let last = performance.now(), acc = 0, hudT = 0;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000) * SPEED; last = now; acc += dt;
-  let n = 0; while (acc >= 1 / 60 && n < 40) { step(1 / 60); acc -= 1 / 60; n++; }
+  let n = 0;
+  if (AUTO) { acc = 0; for (; n < Math.round(SPEED); n++) step(1 / 60); }   // tests: a fixed number of steps per frame, so a seed always gives the same fight
+  else while (acc >= 1 / 60 && n < 40) { step(1 / 60); acc -= 1 / 60; n++; }
   if (n >= 40) acc = 0;
   hudT -= dt; if (G.mode === "fight" && hudT <= 0) { hud(false); hudT = 1 / 30; }
   render(now / 1000);
