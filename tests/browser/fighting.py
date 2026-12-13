@@ -54,7 +54,7 @@ with sync_playwright() as p:
     for k in range(8):
         pb = pg.locator("#bPunch").bounding_box(); pg.mouse.move(pb["x"] + 30, pb["y"] + 30); pg.mouse.down(); pg.wait_for_timeout(60); pg.mouse.up(); pg.wait_for_timeout(170)
     ok("Punch button damages the rival", pg.evaluate("SFL.active(1).hp") < hp0)
-    ok("Kenji's guard, punch, kick, hit, elbow, knee (1024x1024) and knockdown (1152x1024) pictures load", pg.evaluate("['guard','punch','kick','hit','down','elbow','knee'].map(k => [SFL.SPRITES.K[k].naturalWidth, SFL.SPRITES.K[k].naturalHeight])") == [[1024, 1024]] * 4 + [[1152, 1024], [1024, 1024], [1024, 1024]])
+    ok("Kenji's guard, punch, kick, hit, elbow, knee, special (1024x1024) and knockdown (1152x1024) pictures load", pg.evaluate("['guard','punch','kick','hit','down','elbow','knee','special'].map(k => [SFL.SPRITES.K[k].naturalWidth, SFL.SPRITES.K[k].naturalHeight])") == [[1024, 1024]] * 4 + [[1152, 1024], [1024, 1024], [1024, 1024], [1024, 1024]])
     pg.wait_for_timeout(500)
     poses = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); f.state = 'idle'; SFL.press('punch');
       for (let i = 0; i < 40; i++) { seen.add(SFL.spriteOf(f).pose + ':' + f.state); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
@@ -108,7 +108,10 @@ with sync_playwright() as p:
     ok("Special does nothing while the bar is not full", pg.evaluate("SFL.active(0).move") != "special")
     pg.evaluate("const a=SFL.active(0), r=SFL.active(1); r.x = a.x + 300 * a.dir; r.state='idle'; r.ai=null; a.meter = 100; a.state='idle'; a.stun=0"); pg.evaluate("SFL.press('special')"); pg.wait_for_timeout(60)
     ok("Special works with a full bar and empties it", pg.evaluate("SFL.active(0).move") == "special" and pg.evaluate("SFL.active(0).meter") == 0)
-    pg.wait_for_timeout(1200)
+    sposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = [];
+      for (let i = 0; i < 70 && f.state === 'attack'; i++) { const p = SFL.spriteOf(f).pose; if (seen[seen.length - 1] !== p) seen.push(p); await new Promise(r => requestAnimationFrame(r)); } return seen; }""")
+    ok(f"Kenji's special shows roundhouse, punch, roundhouse ({sposes})", "special" in sposes and "punch" in sposes and sposes.index("special") < sposes.index("punch"))
+    pg.wait_for_timeout(800)
     # buttons fade when a fighter stands behind them, and come back when it leaves
     pg.evaluate("SFL.active(0).state='idle'; SFL.active(1).x = 600")
     pg.evaluate("SFL.active(0).x = 90; SFL.fadeCtls()")

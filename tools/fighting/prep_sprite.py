@@ -13,16 +13,36 @@ and the soles to y=974 of a 1024x1024 transparent PNG.
 standing ankle) at output column OUT_X (where that same foot is in the guard picture),
 so the fighter does not slide when the pose changes. Kenji's kick: --anchor 292 244.
 
+--checker  the picture has the checkerboard painted in instead of real transparency: remove it.
+
 --width W --center  for a lying pose that is longer than 1024: a W x 1024 picture with the
 middle of the body at the middle (Kenji's knockdown: --scale 0.604 --width 1152 --center;
 0.604 = guard scale x 0.76, checked by head, glove and foot size against the guard).
 """
 import sys, numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
-def prep(src, dst, scale, size=1024, anchor_x=512, feet_y=974, anchor=None, width=None, center=False):
+def remove_checker(img):
+    """Some generated pictures come with the grey-and-white 'transparent' checkerboard painted in
+    (RGB, no alpha). Cut it away: light colourless pixels joined to the border are background."""
+    from scipy import ndimage
+    a = np.array(img.convert("RGB")).astype(int)
+    bgcol = (a.min(2) >= 196) & (a.max(2) - a.min(2) <= 18)   # grey squares near the figure can be shaded down to ~210
+    lab, n = ndimage.label(bgcol)
+    border = np.unique(np.r_[lab[0], lab[-1], lab[:, 0], lab[:, -1]]); border = border[border > 0]
+    fg = ~np.isin(lab, border)
+    fg = ndimage.binary_opening(fg, iterations=1)
+    lab2, n2 = ndimage.label(fg); fg = lab2 == (np.argmax(ndimage.sum(fg, lab2, range(1, n2 + 1))) + 1)
+    fg = ndimage.binary_erosion(fg, iterations=2)          # eat the light fringe
+    out = Image.fromarray(a.astype(np.uint8)).convert("RGBA")
+    out.putalpha(Image.fromarray((fg * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.8)))
+    return out
+
+def prep(src, dst, scale, size=1024, anchor_x=512, feet_y=974, anchor=None, width=None, center=False, checker=False):
     width = width or size
-    a = np.array(Image.open(src).convert("RGBA")).astype(np.float32)
+    im = Image.open(src)
+    if checker: im = remove_checker(im)
+    a = np.array(im.convert("RGBA")).astype(np.float32)
     A = a[..., 3]
     A[A >= 240] = 255                      # body solid (sources come out ~253)
     A[A < 12] = 0                          # drop the near-invisible haze around the figure
@@ -51,6 +71,8 @@ if __name__ == "__main__":
     if "--anchor" in args: i = args.index("--anchor"); an = (float(args[i + 1]), float(args[i + 2])); del args[i:i + 3]
     wd = None
     if "--width" in args: i = args.index("--width"); wd = int(args[i + 1]); del args[i:i + 2]
+    ck = "--checker" in args
+    if ck: args.remove("--checker")
     ce = "--center" in args
     if ce: args.remove("--center")
-    prep(args[0], args[1], sc, anchor=an, width=wd, center=ce)
+    prep(args[0], args[1], sc, anchor=an, width=wd, center=ce, checker=ck)

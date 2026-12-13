@@ -286,7 +286,7 @@ const ROSTER = [
   { id: "K", name: "Kenji", style: "Karate", skin: "#e8b88e", top: "#f3eefa", trim: "#7b3fe0", sleeves: true, pants: "#f3eefa", belt: "#15101c", hands: "skin", wraps: "#2a1a3e", feet: "skin", hair: "ponytail", hairC: "#1b1220", emblem: true,
     mods: { kick: 1.08, combo: 1.08 }, special: "Crystal Roundhouse", seq: ["kick", "punch", "kick"], fx: "#c07aff",
     // Pose art from the owner, made with tools/fighting/prep_sprite.py (same scale and feet point in every pose).
-    sprite: { poses: { guard: "assets/fighting/kenji_01_guardia.png", punch: "assets/fighting/kenji_02_punch.png", kick: "assets/fighting/kenji_03_kick.png", hit: "assets/fighting/kenji_04_hit.png", down: "assets/fighting/kenji_05_down.png", elbow: "assets/fighting/kenji_06_elbow.png", knee: "assets/fighting/kenji_07_knee.png" }, charH: 850, feet: 974 },
+    sprite: { poses: { guard: "assets/fighting/kenji_01_guardia.png", punch: "assets/fighting/kenji_02_punch.png", kick: "assets/fighting/kenji_03_kick.png", hit: "assets/fighting/kenji_04_hit.png", down: "assets/fighting/kenji_05_down.png", elbow: "assets/fighting/kenji_06_elbow.png", knee: "assets/fighting/kenji_07_knee.png", special: "assets/fighting/kenji_08_special.png" }, charH: 850, feet: 974 },
     alt: { name: "Daiki", sprite: null, top: "#2b2233", trim: "#d8232f", pants: "#2b2233", belt: "#d8232f", hair: "short", hairC: "#4a2412", emblem: false } },
   { id: "B", name: "Marcus", style: "Boxing", skin: "#8a5634", top: null, pants: "#c0262d", shorts: true, pantsTrim: "#f3c96b", belt: "#f3c96b", gloves: "#d8232f", feet: "#f2f2f2", hair: "fade", hairC: "#140b06",
     mods: { punch: 1.3, kick: 0.85, punchSpeed: 0.82 }, special: "Thunder Rush", seq: ["punch", "punch2", "punch"], fx: "#ffd84a",
@@ -660,6 +660,12 @@ const imgOk = img => img && img.complete && img.naturalWidth > 0;
 // which picture a fighter shows right now (falls back to the guard picture while a pose is missing)
 function spritePose(f) {
   if (f.state === "attack" && (f.move === "punch" || f.move === "kick" || f.move === "elbow" || f.move === "knee")) { const m = MOVES[f.move]; if (f.mt >= m.t0 * 0.6 && f.mt < m.t1 + (m.t2 - m.t1) * 0.5) return f.move; }
+  if (f.state === "attack" && f.move === "special") {               // dash in guard, then each hit of the special: kicks use the roundhouse picture
+    const m = MOVES.special, last = m.hits[m.hits.length - 1];
+    if (f.mt < m.hits[0] - 0.1 || f.mt > last + 0.2) return "guard";
+    let i = 0; m.hits.forEach((h, k) => { if (f.mt >= h - 0.1) i = k; });
+    const a = f.def.seq[i]; return a === "kick" ? "special" : a === "punch" ? "punch" : "guard";
+  }
   if (f.state === "hit") return "hit";
   if (f.state === "down" || f.state === "ko") return "down";
   return "guard";
