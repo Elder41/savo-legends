@@ -101,7 +101,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 #controls{position:absolute;inset:0;pointer-events:none}
 .ctl{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;
   border:3px solid #f3c96b;box-shadow:0 5px 12px rgba(0,0,0,.65),inset 0 3px 8px rgba(255,255,255,.18);transition:transform .05s}
-.ctl{opacity:.84}
+.ctl{opacity:.84;transition:transform .05s,opacity .18s}
+.ctl.thru{opacity:.32}.ctl.thru.down,#joy.thru{opacity:.55}  /* a fighter is standing behind this button */
 .ctl.down{transform:scale(.88);filter:brightness(1.35);opacity:1}
 .ctl em{font-style:normal;font-size:26px;line-height:28px;filter:drop-shadow(0 2px 1px rgba(0,0,0,.6))}
 .ctl b{font-family:"Lilita One",sans-serif;font-weight:400;font-size:12px;line-height:13px;text-shadow:0 2px 0 #000}
@@ -1011,7 +1012,24 @@ function buildTeamHud() {
   }
 }
 let lastHud = {};
+// fade any button that has a fighter behind it, so the fighter stays visible
+const CTLS = [...document.querySelectorAll("#controls .ctl")];
+function fadeCtls() {
+  const k = S / DPR, boxes = [];
+  if (G.mode === "fight") for (const f of [active(0), active(1)]) {
+    if (f.out && f.state !== "ko") continue;
+    const big = !!spriteOf(f), hw = (big ? 92 : 62) * k, h = (f.state === "down" || f.state === "ko" ? 90 : big ? 265 : 240) * k;
+    const x = f.x * k, yb = (FLOOR + f.y) * k;
+    boxes.push(f.state === "down" || f.state === "ko" ? [x - 130 * k, yb - h, x + 130 * k, yb + 8 * k] : [x - hw, yb - h, x + hw, yb + 8 * k]);
+  }
+  for (const el of CTLS) {
+    const r = el.getBoundingClientRect();
+    const hit = r.width > 0 && boxes.some(([l, t, rr, bb]) => r.left < rr && r.right > l && r.top < bb && r.bottom > t);
+    el.classList.toggle("thru", hit);
+  }
+}
 function hud(force) {
+  fadeCtls();
   for (let s = 0; s < 2; s++) {
     const f = active(s), L = s === 0 ? "L" : "R";
     if (force || lastHud["def" + s] !== f) {
@@ -1175,7 +1193,7 @@ resize(); buildSelect(); soundLabel();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { buildBg(); });
 if (AUTO) { const t = (Q.get("team") || "KBJTL").split("").filter(id => BYID[id]); G.diff = DIFF[Q.get("diff")] ? Q.get("diff") : "normal"; startFight(t.length === 5 ? t : ["K", "B", "J", "T", "L"]); }
 requestAnimationFrame(frame);
-window.SFL = { G, active, startFight, tryTag, press, input, keys, ROSTER, MOVES, toSelect, BG, SPRITES, spriteOf };
+window.SFL = { G, active, startFight, tryTag, press, input, keys, ROSTER, MOVES, toSelect, BG, SPRITES, spriteOf, fadeCtls };
 })();
 </script>
 </body>
