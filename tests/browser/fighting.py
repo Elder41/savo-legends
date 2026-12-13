@@ -87,6 +87,8 @@ with sync_playwright() as p:
     def ankle(pth, up=70):
         al = _np.asarray(_I.open(pth))[..., 3]; xs = _np.nonzero(al[al.shape[0] - 50 - up] > 128)[0]; return (xs.min() + xs.max()) / 2
     ak, ae = ankle(REPO + "/assets/fighting/marcus_07_knee.png"), ankle(REPO + "/assets/fighting/marcus_05_kick.png")
+    fu = pose_feet(REPO + "/assets/fighting/marcus_08_uppercut.png")
+    ok(f"marcus_08_uppercut keeps the feet middle of the guard ({fu[0]:.0f} vs {g[0]:.0f})", abs(fu[0] - g[0]) <= 25)
     ok(f"Marcus's knee stands on the same ankle as his kick ({ak:.0f} vs {ae:.0f}), so he does not slide", abs(ak - ae) <= 8)
     ok("Marcus's guard, punch, hit and elbow pictures load (1024x1024)", pg.evaluate("['guard','punch','hit','elbow'].map(k => [SFL.SPRITES.B[k].naturalWidth, SFL.SPRITES.B[k].naturalHeight])") == [[1024, 1024]] * 4)
     ok("the rival versions (Daiki, Dex) keep the drawn look", pg.evaluate("SFL.ROSTER.filter(d => d.alt && 'sprite' in d.alt).every(d => d.alt.sprite === null)"))
@@ -185,6 +187,11 @@ with sync_playwright() as p:
     mposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); SFL.press('kick');
       for (let i = 0; i < 40; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose + ':' + (f.move || '')); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
     ok(f"Marcus throws his knee up close with the knee picture ({mposes})", "Marcus:knee:knee" in mposes)
+    ok("Marcus's uppercut picture loads (1024x1064)", pg.evaluate("[SFL.SPRITES.B.uppercut.naturalWidth, SFL.SPRITES.B.uppercut.naturalHeight]") == [1024, 1064])
+    pg.wait_for_timeout(300); calm(pg); pg.evaluate("const a=SFL.active(0), r=SFL.active(1); r.x = a.x + 300 * a.dir; a.meter = 100"); pg.evaluate("SFL.press('special')"); pg.wait_for_timeout(30)
+    sposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = [];
+      for (let i = 0; i < 90 && f.state === 'attack'; i++) { const p = SFL.spriteOf(f).pose; if (seen[seen.length - 1] !== p) seen.push(p); await new Promise(r => requestAnimationFrame(r)); } return seen; }""")
+    ok(f"Marcus's Thunder Rush shows punch, uppercut, punch ({sposes})", "uppercut" in sposes and "punch" in sposes and sposes.index("punch") < sposes.index("uppercut") and "punch" in sposes[sposes.index("uppercut"):])
     pg.wait_for_timeout(300); calm(pg)
     mposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); f.state = 'down'; f.downT = 0.5;
       for (let i = 0; i < 90; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose + ':' + f.state); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
