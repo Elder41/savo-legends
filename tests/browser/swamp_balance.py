@@ -1,4 +1,4 @@
-"""Swamp Defense campaign balance check (world 1, levels 1-50).
+"""Swamp Defense campaign balance check (worlds 1-3, levels 1-150).
 
    python3 tests/browser/swamp_balance.py <repo folder> [skill names, comma separated]
 
@@ -25,7 +25,7 @@ LEVELS = {
     "beginner": dict(noise=70, idle=0.40, react=6, items=False, shotgun=False),
 }
 MAX_TRIES = 6
-TOP = int(os.environ.get("SD_TOP", "100"))   # last level the bots play (worlds 1-2)
+TOP = int(os.environ.get("SD_TOP", "150"))   # last level the bots play (worlds 1-3)
 
 BOT = """
 (lv) => {
@@ -136,6 +136,10 @@ if "average" in results:
         w2 = [r for r in rows if r["L"] > 50]
         f2 = sum(r["first"] for r in w2) / max(1, len(w2))
         check(f"average bot wins at least 45% of new world-2 levels on the first try (got {100*f2:.0f}%)", fr >= 0.45 and f2 >= 0.45)
+    if TOP > 100:
+        w3 = [r for r in rows if r["L"] > 100]
+        f3 = sum(r["first"] for r in w3) / max(1, len(w3))
+        check(f"average bot wins at least 45% of new world-3 levels on the first try (got {100*f3:.0f}%)", f3 >= 0.45)
 if "beginner" in results:
     rows, stuck = results["beginner"]
     check("beginner gets past the level-20 boss by replaying and upgrading", rows[-1]["L"] > 20)

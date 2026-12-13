@@ -56,7 +56,7 @@ with sync_playwright() as p:
         bt = D("ents()")[0]; D("hit(0, 100, true)"); bt2 = D("ents()")[0]
         ok(f"[{label}] level 100 boss is the Giant Turtle with a shell (bullets 50%)", pg.inner_text("#sdBossName") == "Giant Turtle" and bt["turtle"] and abs((bt["hp"] - bt2["hp"]) - 50) < 0.01, (bt, bt2))
         pg.screenshot(path=f"/tmp/w2_boss_{label}.png")
-        ok(f"[{label}] level 100 is the last level", D("progress()")["unlocked"] == 100)
+        ok(f"[{label}] playing a level from the debug tools does not unlock more levels", D("progress()")["unlocked"] == 100)
         ok(f"[{label}] no page errors", not errs, errs[:3])
         pg.close()
     b.close()

@@ -3977,11 +3977,11 @@ signInBtn.addEventListener("click", async () => {
   const LANE_TOP = 318, LANE_BOTTOM = 420;
   const GUN = { x: 150, y: 300 };         // the ranger's shoulder (aim pivot)
   const WAVES = 3;                        // waves per level
-  const LEVELS = 100;                     // worlds 1-2 (levels 1-100); the plan goes to 500
+  const LEVELS = 150;                     // worlds 1-3 (levels 1-150); the plan goes to 500
   const WORLD_SIZE = 50;
-  const WORLDS = [null, { name: "Moon Swamp" }, { name: "Mangrove" }];
+  const WORLDS = [null, { name: "Moon Swamp" }, { name: "Mangrove" }, { name: "Firefly Bayou" }];
   const worldOf = (L) => Math.ceil(L / WORLD_SIZE);
-  const bossName = (L) => (worldOf(L) === 2 && L % WORLD_SIZE === 0 ? "Giant Turtle" : "Swamp King");
+  const bossName = (L) => (L % WORLD_SIZE !== 0 ? "Swamp King" : worldOf(L) === 2 ? "Giant Turtle" : worldOf(L) === 3 ? "Frog Queen" : "Swamp King");
   const SAVE_KEY = "savoSwampDefense.v1"; // practice progress, on this phone only
   const CABIN_REPAIR = 30;                // life the cabin gets back after each cleared wave
   const isBossLevel = (L) => L % 10 === 0;
@@ -4010,6 +4010,8 @@ signInBtn.addEventListener("click", async () => {
     spitter: { name: "Bog Spitter",    hp: 60,   speed: 0,  dps: 0,  value: 25,  r: 24, spit: 4 },
     flyer:   { name: "Marsh Bat",      hp: 26,   speed: 70, dps: 3,  value: 15,  r: 18, air: true },
     turtle:  { name: "Shell Turtle",   hp: 60,   speed: 32, dps: 4,  value: 20,  r: 26, shell: 0.35 },
+    // world 3: rests, then leaps forward (same average speed as a croc); aim where it lands
+    frog:    { name: "Bog Frog",       hp: 40,   speed: 40, dps: 4,  value: 18,  r: 22, hop: true },
     boss:    { name: "Swamp King",     hp: 1300, speed: 14, dps: 8,  value: 400, r: 62, boss: true }
   };
 
@@ -4031,7 +4033,8 @@ signInBtn.addEventListener("click", async () => {
     const spit = L >= 3 ? Math.min(2, (w >= 2 ? 1 : 0) + (L >= 20 ? 1 : 0)) : 0;
     const fly = L >= 8 ? Math.min(Math.floor(n / 4), (w - 1) + Math.floor(L / 16)) : 0;
     const tur = L > WORLD_SIZE ? Math.min(Math.floor(n / 4), 1 + Math.floor((L - WORLD_SIZE - 1) / 15) + (w - 1)) : 0;   // world 2: Shell Turtles
-    add("bigcroc", big); add("spitter", spit); add("flyer", fly); add("turtle", tur); add("croc", Math.max(2, n - big - spit - fly - tur));
+    const frog = L > 2 * WORLD_SIZE ? Math.min(Math.floor(n / 4), 1 + Math.floor((L - 2 * WORLD_SIZE - 1) / 12) + (w - 1)) : 0;   // world 3: Bog Frogs
+    add("bigcroc", big); add("spitter", spit); add("flyer", fly); add("turtle", tur); add("frog", frog); add("croc", Math.max(2, n - big - spit - fly - tur - frog));
     for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
     if (boss) list.splice(3, 0, "boss");
     const m = levelMul(L);
@@ -4236,7 +4239,7 @@ signInBtn.addEventListener("click", async () => {
     else if (!d.boss && !d.air) e.x = rnd(380, W - 40);
     if (d.air) { e.y = rnd(150, 230); e.baseY = e.y; }
     if (type === "spitter") { e.x = rnd(330, W - 60); e.state = "rise"; }
-    if (d.boss) { e.y = 392; e.turtle = bossName(G.level) === "Giant Turtle"; const b = document.getElementById("sdBoss"); if (b) b.hidden = false; const bn = document.getElementById("sdBossName"); if (bn) bn.textContent = bossName(G.level); }
+    if (d.boss) { e.y = 392; e.turtle = bossName(G.level) === "Giant Turtle"; e.frog = bossName(G.level) === "Frog Queen"; const b = document.getElementById("sdBoss"); if (b) b.hidden = false; const bn = document.getElementById("sdBossName"); if (bn) bn.textContent = bossName(G.level); }
     G.enemies.push(e);
   }
 
@@ -4329,9 +4332,15 @@ signInBtn.addEventListener("click", async () => {
       if (e.slow > 0 && !d.boss) continue;
       const sp = d.speed * (G.plan ? G.plan.spdMul : 1);
       if (d.air) { e.x -= sp * dt; if (e.x < 420) e.baseY += (250 - e.baseY) * Math.min(1, dt * 1.5); e.y = e.baseY + Math.sin(e.t * 3) * 20; if (e.x <= CABIN_X - 30) { e.x = CABIN_X - 30; hurtCabin(d.dps * dt * G.plan.dmgMul); } continue; }
+      if (d.hop) {   // Bog Frog: rests 0.9 s, then leaps for 0.5 s (average speed = sp)
+        const ph = (e.t + e.id * 0.37) % 1.4;
+        if (e.x > CABIN_X + e.r * 0.8 && ph > 0.9) { const p = (ph - 0.9) / 0.5; e.x = Math.max(CABIN_X + e.r * 0.8, e.x - sp * 2.8 * dt); e.hopY = Math.sin(Math.PI * p) * 46; }
+        else e.hopY = 0;
+        if (e.x > CABIN_X + e.r * 0.8) continue;
+      }
       if (e.x > CABIN_X + e.r * 0.8) e.x -= sp * dt;
       else { e.state = "bite"; hurtCabin(d.dps * dt * (d.boss ? G.plan.bossBite : G.plan.dmgMul)); }
-      if (d.boss) { e.summonT -= dt; if (e.summonT <= 0) { e.summonT = 7; G.shake = 0.3; spawn(e.turtle ? "turtle" : "croc"); spawn("croc"); G.floats.push({ x: e.x, y: e.y - 110, text: "ROAR!", t: 0, col: "#ffb347" }); } }
+      if (d.boss) { e.summonT -= dt; if (e.summonT <= 0) { e.summonT = 7; G.shake = 0.3; spawn(e.turtle ? "turtle" : e.frog ? "frog" : "croc"); spawn(e.frog ? "frog" : "croc"); G.floats.push({ x: e.x, y: e.y - 110, text: "ROAR!", t: 0, col: "#ffb347" }); } }
     }
     for (const s of G.shots) {
       if (s.kind === "grenade") { s.t += dt; s.spin += dt * 12; s.x += s.vx * dt; s.vy += s.g * dt; s.y += s.vy * dt; s.life -= dt; if (s.t >= s.T) { explode(s.tx, s.ty, GRENADE.blast, GRENADE.dmg * G.mul.dmg); s.life = 0; } continue; }
@@ -4342,7 +4351,7 @@ signInBtn.addEventListener("click", async () => {
       if (s.life <= 0) continue;
       for (const e of G.enemies) {
         if (e.dead) continue;
-        const cy = ENEMY[e.type].air ? e.y : e.y - e.r * 0.9 * e.rise;
+        const cy = ENEMY[e.type].air ? e.y : e.y - e.r * 0.9 * e.rise - (e.hopY || 0);
         if (Math.hypot(e.x - s.x, cy - s.y) < e.r + 6) {
           if (s.hit) { if (s.hit.includes(e)) continue; s.hit.push(e); G.stats.hits += 1; damage(e, s.dmg, true); continue; }   // harpoon: goes through
           G.stats.hits += 1; s.life = 0;
@@ -4539,14 +4548,16 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${(wd === 2 ? [55, 60, 70,
     c.translate(0, OFF);
     // sky: deep night blue into a misty teal horizon
     const MG = bgWorld === 2;   // world 2: a mangrove at dusk
-    c.fillStyle = MG ? lin(c, 0, top, 0, SHORE_Y, "#0c0a24", "#28204e", "#6a3c66", "#c8765e") : lin(c, 0, top, 0, SHORE_Y, "#061120", "#0c2238", "#17405a", "#2c6a7a"); c.fillRect(0, top, W, SHORE_Y - top + 2);
+    const FB = bgWorld === 3;   // world 3: a firefly bayou under a green moon
+    c.fillStyle = FB ? lin(c, 0, top, 0, SHORE_Y, "#030f0c", "#08241c", "#12402e", "#2e6a48") : MG ? lin(c, 0, top, 0, SHORE_Y, "#0c0a24", "#28204e", "#6a3c66", "#c8765e") : lin(c, 0, top, 0, SHORE_Y, "#061120", "#0c2238", "#17405a", "#2c6a7a"); c.fillRect(0, top, W, SHORE_Y - top + 2);
     for (let i = 0; i < 70 * W / 540; i++) { c.globalAlpha = rr2(0.15, 0.7); c.fillStyle = "#dff6ff"; const x = rr2(0, W), y = rr2(top, 170); c.fillRect(x, y, 1.4, 1.4); } c.globalAlpha = 1;
     // moon with a wide soft halo
     const mx = 352 + (W - 540) * 0.3, my = 118;
     if (MG) { glow(c, mx, my + 40, 220, "rgba(255,160,110,.28)"); glow(c, mx, my + 40, 70, "rgba(255,220,170,.5)"); c.beginPath(); c.arc(mx, my + 40, 30, 0, TAU); c.fillStyle = rad(c, mx - 8, my + 32, 2, 32, "#fff6dc", "#ffcf8a", "#f08a5a"); c.fill(); }
+    else if (FB) { glow(c, mx, my, 190, "rgba(190,255,150,.20)"); glow(c, mx, my, 64, "rgba(230,255,200,.45)"); c.beginPath(); c.arc(mx, my, 26, 0, TAU); c.fillStyle = rad(c, mx - 7, my - 7, 2, 28, "#fbffe8", "#dff5b0", "#9ac87a"); c.fill(); }
     else { glow(c, mx, my, 170, "rgba(170,230,225,.22)"); glow(c, mx, my, 60, "rgba(235,255,245,.45)");
     c.beginPath(); c.arc(mx, my, 24, 0, TAU); c.fillStyle = rad(c, mx - 7, my - 7, 2, 26, "#ffffff", "#e4f5ec", "#b9d8cc"); c.fill(); }
-    if (!MG) { c.fillStyle = "rgba(150,185,175,.35)"; for (const [dx, dy, r] of [[-8, 4, 5], [7, -6, 3.5], [6, 9, 3]]) { c.beginPath(); c.arc(mx + dx, my + dy, r, 0, TAU); c.fill(); } }
+    if (!MG && !FB) { c.fillStyle = "rgba(150,185,175,.35)"; for (const [dx, dy, r] of [[-8, 4, 5], [7, -6, 3.5], [6, 9, 3]]) { c.beginPath(); c.arc(mx + dx, my + dy, r, 0, TAU); c.fill(); } }
     // three layers of cypress trees, fading into the fog with distance
     const cypress = (x, base, h, w, col, moss, rim) => {
       c.fillStyle = col;
@@ -4571,6 +4582,14 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${(wd === 2 ? [55, 60, 70,
       for (let x = 250; x < W + 40; x += rr2(110, 170)) mangrove(x, SHORE_Y + 6, rr2(120, 170), rr2(60, 84), "#242c40", "#2c3a48", null);
       c.fillStyle = lin(c, 0, SHORE_Y - 50, 0, SHORE_Y + 6, "rgba(200,140,130,0)", "rgba(200,140,130,.22)"); c.fillRect(0, SHORE_Y - 50, W, 56);
       for (let x = 340 + rr2(0, 60); x < W - 60; x += rr2(210, 300)) mangrove(x, SHORE_Y + 12, rr2(190, 240), rr2(90, 120), "#132026", "#1a3028", "rgba(255,190,150,.35)");
+    } else if (FB) {
+      for (let x = -20; x < W + 40; x += rr2(46, 70)) cypress(x, SHORE_Y + 2, rr2(70, 110), rr2(40, 56), "#1d4a34", "rgba(150,210,120,.30)", null);
+      c.fillStyle = lin(c, 0, SHORE_Y - 90, 0, SHORE_Y + 4, "rgba(150,220,140,0)", "rgba(150,220,140,.26)"); c.fillRect(0, SHORE_Y - 90, W, 94);
+      for (let x = 260; x < W + 40; x += rr2(120, 190)) cypress(x, SHORE_Y + 4, rr2(130, 200), rr2(56, 80), "#123424", "rgba(160,220,120,.5)", null);
+      c.fillStyle = lin(c, 0, SHORE_Y - 50, 0, SHORE_Y + 6, "rgba(140,210,130,0)", "rgba(140,210,130,.2)"); c.fillRect(0, SHORE_Y - 50, W, 56);
+      for (let x = 330 + rr2(0, 60); x < W - 60; x += rr2(220, 320)) cypress(x, SHORE_Y + 8, rr2(200, 260), rr2(74, 100), "#0a2418", "rgba(170,230,120,.6)", "rgba(220,255,170,.35)");
+      // fireflies over the bayou
+      for (let i = 0; i < 46 * W / 540; i++) { const x = rr2(0, W), y = rr2(top + 40, SHORE_Y + 60), r = rr2(1.2, 2.4); glow(c, x, y, r * 7, "rgba(230,255,120,.30)"); c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = "#f6ffb0"; c.fill(); }
     } else {
     for (let x = -20; x < W + 40; x += rr2(46, 70)) cypress(x, SHORE_Y + 2, rr2(70, 110), rr2(36, 52), "#2b5868", null, null);
     c.fillStyle = lin(c, 0, SHORE_Y - 90, 0, SHORE_Y + 4, "rgba(120,180,185,0)", "rgba(120,180,185,.35)"); c.fillRect(0, SHORE_Y - 90, W, 94);
@@ -4581,14 +4600,14 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${(wd === 2 ? [55, 60, 70,
     // far shore: dark grass band with reeds
     c.fillStyle = lin(c, 0, SHORE_Y - 6, 0, SHORE_Y + 8, "#173a3c", "#0f2a2e"); c.beginPath(); c.moveTo(0, SHORE_Y + 8); for (let x = 0; x <= W; x += 10) c.lineTo(x, SHORE_Y - 2 - Math.abs(Math.sin(x * 0.11)) * 5); c.lineTo(W, SHORE_Y + 8); c.fill();
     // water
-    c.fillStyle = MG ? lin(c, 0, SHORE_Y, 0, bottom, "#6a6a74", "#2e5650", "#173a38", "#0b2426") : lin(c, 0, SHORE_Y, 0, bottom, "#2e7380", "#1d5363", "#123a4a", "#0a2534"); c.fillRect(0, SHORE_Y, W, bottom - SHORE_Y);
+    c.fillStyle = FB ? lin(c, 0, SHORE_Y, 0, bottom, "#3a6a4a", "#1d4a36", "#0f3024", "#071c16") : MG ? lin(c, 0, SHORE_Y, 0, bottom, "#6a6a74", "#2e5650", "#173a38", "#0b2426") : lin(c, 0, SHORE_Y, 0, bottom, "#2e7380", "#1d5363", "#123a4a", "#0a2534"); c.fillRect(0, SHORE_Y, W, bottom - SHORE_Y);
     // world 2: arching mangrove roots standing in the water, with their reflections
     if (MG) for (let i = 0; i < 5 * W / 540; i++) { const x = rr2(300, W - 30), y = rr2(SHORE_Y + 26, 440), w = rr2(22, 40); c.lineCap = "round";
       for (let k = 0; k < 3; k++) { const ox = (k - 1) * w * 0.5; c.strokeStyle = "rgba(20,30,30,.35)"; c.lineWidth = 3; c.beginPath(); c.moveTo(x + ox - w * 0.4, y + 2); c.quadraticCurveTo(x + ox, y + w * 0.5, x + ox + w * 0.4, y + 2); c.stroke();
         c.strokeStyle = "#3a2e26"; c.lineWidth = 4; c.beginPath(); c.moveTo(x + ox - w * 0.4, y); c.quadraticCurveTo(x + ox, y - w * 0.7, x + ox + w * 0.4, y); c.stroke();
         c.strokeStyle = "rgba(255,190,150,.35)"; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x + ox - w * 0.3, y - w * 0.2); c.quadraticCurveTo(x + ox, y - w * 0.66, x + ox + w * 0.1, y - w * 0.6); c.stroke(); } }
     // reflections of the trees and the moon
-    for (let i = 0; i < 16; i++) { const y = SHORE_Y + 6 + i * 9, w = (60 - i * 2.6) * rr2(0.6, 1.1); c.fillStyle = MG ? `rgba(255,200,150,${0.46 - i * 0.024})` : `rgba(225,255,245,${0.42 - i * 0.022})`; rr(c, mx - w / 2 + rr2(-10, 10), y, w, 2.2, 1); c.fill(); }
+    for (let i = 0; i < 16; i++) { const y = SHORE_Y + 6 + i * 9, w = (60 - i * 2.6) * rr2(0.6, 1.1); c.fillStyle = FB ? `rgba(225,255,180,${0.40 - i * 0.021})` : MG ? `rgba(255,200,150,${0.46 - i * 0.024})` : `rgba(225,255,245,${0.42 - i * 0.022})`; rr(c, mx - w / 2 + rr2(-10, 10), y, w, 2.2, 1); c.fill(); }
     // low mist over the water
     for (let i = 0; i < 6 * W / 540; i++) { c.fillStyle = rad(c, 0, 0, 0, 1, "rgba(190,230,230,.16)", "rgba(190,230,230,0)"); c.save(); c.translate(rr2(250, W), SHORE_Y + rr2(4, 40)); c.scale(rr2(90, 170), rr2(12, 22)); c.beginPath(); c.arc(0, 0, 1, 0, TAU); c.fill(); c.restore(); }
     // lily pads with flowers
@@ -4956,13 +4975,52 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${(wd === 2 ? [55, 60, 70,
     waterRing(c, 0, 4, 30 * k, t, e.rise < 1 || bite);
     c.restore();
   }
+  // Bog Frog (world 3) and the Frog Queen boss: a round swamp frog with a glowing throat; it rests,
+  // then leaps. While biting the cabin its tongue lashes out.
+  const FROG = { b1: "#9ae86a", b2: "#3f9a3a", b3: "#1f5a26", belly: "#f0f6b0", spot: "#2a6a2a", sac: "#fff3a0" };
+  const FROG_Q = { b1: "#d2a0ff", b2: "#7a3ac8", b3: "#3a1670", belly: "#ffe6f6", spot: "#5a1e9a", sac: "#ffd2f0" };
+  function drawFrog(c, e, big) {
+    const t = e.t, bite = e.state === "bite", air = (e.hopY || 0) > 2, F = big ? FROG_Q : FROG;
+    const k = big ? e.r / 62 * 2.4 : e.r / 22, blink = (t % 4.3) < 0.12, puff = 0.5 + 0.5 * Math.sin(t * (bite ? 9 : 3.2));
+    c.save(); c.translate(e.x, e.y);
+    if (big) glow(c, 0, -46 * k, 70 * k, "rgba(220,150,255,.14)");
+    if (air) { c.fillStyle = "rgba(0,0,0,.28)"; c.beginPath(); c.ellipse(0, 2, 22 * k * (1 - e.hopY / 120), 5 * k, 0, 0, TAU); c.fill(); }
+    c.save(); c.beginPath(); c.rect(-70 * k, -200 * k, 140 * k, 202 * k); c.clip();
+    c.translate(0, (1 - e.rise) * 46 * k - (e.hopY || 0) + (air ? 0 : Math.sin(t * 3) * 1.2)); c.scale(k, k);
+    const stretch = air ? 1.12 : 1, squash = air ? 0.92 : 1;
+    // back legs: folded at rest, stretched in a leap
+    for (const sx of [-1, 1]) { c.beginPath(); if (air) { c.moveTo(14 * sx, -8); c.quadraticCurveTo(26 * sx, 4, 30 * sx, 14); c.lineTo(22 * sx, 12); c.quadraticCurveTo(16 * sx, 0, 8 * sx, -4); }
+      else { c.moveTo(10 * sx, -6); c.quadraticCurveTo(30 * sx, -18, 26 * sx, 0); c.lineTo(10 * sx, 0); } c.closePath(); paint(c, lin(c, 0, -18, 0, 4, F.b1, F.b2), 2); }
+    // body
+    c.save(); c.scale(squash, stretch);
+    c.beginPath(); c.ellipse(0, -16, 22, 18, 0, 0, TAU); paint(c, rad(c, -6, -26, 2, 26, F.b1, F.b2, F.b3), 2.5);
+    c.beginPath(); c.ellipse(-4, -9, 14, 9, 0, 0, TAU); c.fillStyle = F.belly; c.globalAlpha = 0.85; c.fill(); c.globalAlpha = 1;
+    c.fillStyle = F.spot; for (const [x, y, r] of [[8, -24, 3.2], [14, -15, 2.4], [2, -30, 2], [16, -26, 1.8]]) { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); }
+    // throat sac (glows like the fireflies)
+    c.beginPath(); c.ellipse(-14, -6, 7 + puff * 4, 5 + puff * 3, 0, 0, TAU); c.fillStyle = rad(c, -14, -6, 1, 10, "#ffffff", F.sac, "rgba(255,240,150,.35)"); c.fill(); c.lineWidth = 1.6; c.strokeStyle = OUT; c.stroke();
+    // eyes on top of the head
+    for (const [ex, ey] of [[-14, -31], [2, -34]]) { c.beginPath(); c.arc(ex, ey, 7, 0, TAU); paint(c, rad(c, ex - 2, ey - 2, 1, 8, F.b1, F.b2), 2);
+      c.beginPath(); c.arc(ex - 1, ey - 1, 4.6, 0, TAU); c.fillStyle = big ? "#ffe24a" : "#fff4b0"; c.fill();
+      if (blink) { c.beginPath(); c.arc(ex - 1, ey - 1, 4.8, Math.PI, 0); c.fillStyle = F.b2; c.fill(); } else { c.fillStyle = "#14100c"; c.beginPath(); c.ellipse(ex - 2.4, ey - 0.6, 1.3, 3.2, 0, 0, TAU); c.fill(); } }
+    if (big) { // the Frog Queen's crown of lily petals
+      for (let i = 0; i < 5; i++) { const a = -2.2 + i * 0.35; c.save(); c.translate(-6 + Math.cos(a) * 10, -40 + Math.sin(a) * 6); c.rotate(a + Math.PI / 2); c.beginPath(); c.ellipse(0, -6, 3.2, 7, 0, 0, TAU); paint(c, lin(c, 0, -13, 0, 1, "#fff6fb", "#ff9ad2", "#c8408a"), 1.3); c.restore(); }
+      c.beginPath(); c.arc(-6, -44, 3, 0, TAU); paint(c, "#ffe24a", 1.2); }
+    // mouth, and the tongue while biting
+    c.lineWidth = 2; c.strokeStyle = OUT; c.beginPath(); c.moveTo(-20, -18); c.quadraticCurveTo(-12, -14, -4, -19); c.stroke();
+    if (bite) { const L = 10 + puff * 18; c.strokeStyle = "#e0507a"; c.lineWidth = 4; c.beginPath(); c.moveTo(-18, -17); c.quadraticCurveTo(-18 - L * 0.5, -22, -18 - L, -16); c.stroke(); c.beginPath(); c.arc(-18 - L, -16, 3.4, 0, TAU); paint(c, "#ff7aa0", 1.4); }
+    // front feet
+    for (const fx of [-12, 6]) { c.beginPath(); c.ellipse(fx, air ? -2 : 0, 6, 3, 0, 0, TAU); paint(c, F.b2, 1.6); }
+    c.restore(); c.restore();
+    if (!air) waterRing(c, 0, 4, 26 * k, t, e.rise < 1 || bite);
+    c.restore();
+  }
   function drawEnemy(c, e) {
     c.save();
     if (e.hit > 0) c.filter = "brightness(2)";
     if (e.type === "croc") drawCroc(c, e, false); else if (e.type === "bigcroc") drawCroc(c, e, true);
-    else if (e.type === "spitter") drawSpitter(c, e); else if (e.type === "flyer") drawFlyer(c, e); else if (e.type === "turtle") drawTurtle(c, e, false); else if (e.turtle) drawTurtle(c, e, true); else drawBoss(c, e);
+    else if (e.type === "spitter") drawSpitter(c, e); else if (e.type === "flyer") drawFlyer(c, e); else if (e.type === "turtle") drawTurtle(c, e, false); else if (e.turtle) drawTurtle(c, e, true); else if (e.type === "frog") drawFrog(c, e, false); else if (e.frog) drawFrog(c, e, true); else drawBoss(c, e);
     c.restore();
-    if (e.type !== "boss" && e.hp < e.max) { const w = e.r * 1.6, top = ENEMY[e.type].air ? e.y - e.r - 12 : e.y - e.r * (e.type === "turtle" ? 1.9 : 2.9) * e.rise - 8; rr(c, e.x - w / 2 - 1.5, top - 1.5, w + 3, 8, 4); c.fillStyle = "rgba(10,12,16,.85)"; c.fill(); rr(c, e.x - w / 2, top, Math.max(0, w * e.hp / e.max), 5, 2.5); c.fillStyle = lin(c, 0, top, 0, top + 5, "#c8ff8a", "#3fbf3a"); c.fill(); }
+    if (e.type !== "boss" && e.hp < e.max) { const w = e.r * 1.6, top = ENEMY[e.type].air ? e.y - e.r - 12 : e.y - e.r * (e.type === "turtle" ? 1.9 : e.type === "frog" ? 2.2 : 2.9) * e.rise - 8 - (e.hopY || 0); rr(c, e.x - w / 2 - 1.5, top - 1.5, w + 3, 8, 4); c.fillStyle = "rgba(10,12,16,.85)"; c.fill(); rr(c, e.x - w / 2, top, Math.max(0, w * e.hp / e.max), 5, 2.5); c.fillStyle = lin(c, 0, top, 0, top + 5, "#c8ff8a", "#3fbf3a"); c.fill(); }
   }
 
   function draw() {
@@ -5129,7 +5187,7 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${(wd === 2 ? [55, 60, 70,
       buy: (k) => buyUpgrade(k),
       map: () => mapSheet(),
       // balance bot (tests/browser/swamp_balance.py): where to aim, and the same actions as the buttons
-      targets: () => G.enemies.filter(e => !e.dead).map(e => ({ type: e.type, x: e.x, y: ENEMY[e.type].air ? e.y : e.y - e.r * 0.9 * e.rise, hp: e.hp, r: e.r, bite: e.state === "bite" || (ENEMY[e.type].air && e.x <= CABIN_X - 29) })),
+      targets: () => G.enemies.filter(e => !e.dead).map(e => ({ type: e.type, x: e.x, y: ENEMY[e.type].air ? e.y : e.y - e.r * 0.9 * e.rise - (e.hopY || 0), hp: e.hp, r: e.r, bite: e.state === "bite" || (ENEMY[e.type].air && e.x <= CABIN_X - 29) })),
       goo: () => G.goo.filter(g => !g.dead).map(g => ({ x: g.x, y: g.y })),
       // world 2 checks (tests/browser/swamp_world2.py): enemy details, a bullet (shell=true) or blast hit
       ents: () => G.enemies.map(e => ({ type: e.type, hp: e.hp, max: e.max, state: e.state, turtle: !!e.turtle })),
