@@ -310,8 +310,9 @@ const MOVES = {
 };
 const DIFF = {
   easy: { react: 0.55, block: 0.15, aggr: 0.45, special: 0.4, combo: 0.1, dmg: 0.85 },
-  normal: { react: 0.32, block: 0.33, aggr: 0.6, special: 0.7, combo: 0.35, dmg: 1 },
-  hard: { react: 0.18, block: 0.55, aggr: 0.72, special: 0.9, combo: 0.6, dmg: 1.1 },
+  // owner, 2026-12-13: "Normal está muy fácil" -> Normal reacts faster, blocks and combos more, hits 12% harder
+  normal: { react: 0.23, block: 0.46, aggr: 0.68, special: 0.82, combo: 0.55, dmg: 1.12 },
+  hard: { react: 0.14, block: 0.62, aggr: 0.78, special: 0.95, combo: 0.75, dmg: 1.28 },
 };
 
 // ---------------- poses (angles in degrees from straight down; positive = towards the rival) ----------------

@@ -54,7 +54,7 @@ with sync_playwright() as p:
     ok("Punch button damages the rival", pg.evaluate("SFL.active(1).hp") < hp0)
     pg.evaluate("SFL.active(0).meter = 0"); pg.evaluate("SFL.press('special')"); pg.wait_for_timeout(80)
     ok("Special does nothing while the bar is not full", pg.evaluate("SFL.active(0).move") != "special")
-    pg.evaluate("SFL.active(0).meter = 100; SFL.active(0).state='idle'"); pg.evaluate("SFL.press('special')"); pg.wait_for_timeout(60)
+    pg.evaluate("const a=SFL.active(0), r=SFL.active(1); r.x = a.x + 300 * a.dir; r.state='idle'; r.ai=null; a.meter = 100; a.state='idle'; a.stun=0"); pg.evaluate("SFL.press('special')"); pg.wait_for_timeout(60)
     ok("Special works with a full bar and empties it", pg.evaluate("SFL.active(0).move") == "special" and pg.evaluate("SFL.active(0).meter") == 0)
     pg.wait_for_timeout(1200)
     a0 = pg.evaluate("SFL.G.act[0]"); pg.evaluate("SFL.active(0).state='idle'; SFL.G.tagCd[0]=0")
