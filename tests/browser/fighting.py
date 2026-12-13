@@ -248,7 +248,10 @@ with sync_playwright() as p:
     pg.wait_for_timeout(600); calm(pg); pg.evaluate("const a=SFL.active(0), r=SFL.active(1); r.x = a.x + 300 * a.dir; a.meter = 100"); pg.evaluate("SFL.press('special')"); pg.wait_for_timeout(30)
     sposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = [];
       for (let i = 0; i < 90 && f.state === 'attack'; i++) { const p = SFL.spriteOf(f).pose; if (seen[seen.length - 1] !== p) seen.push(p); await new Promise(r => requestAnimationFrame(r)); } return seen; }""")
-    ok(f"Lucía's Triangle Lock shows her grab picture until her special picture exists ({sposes})", [p for p in sposes if p != "guard"] == ["grab"])
+    ok(f"Lucía's Triangle Lock shows grab, grab, finishing pull ({sposes})", [p for p in sposes if p != "guard"] == ["grab", "special"])
+    ok("Lucía's special picture loads (1024x1024)", pg.evaluate("[SFL.SPRITES.J.special.naturalWidth, SFL.SPRITES.J.special.naturalHeight]") == [1024, 1024])
+    lsp = pose_feet(REPO + "/assets/fighting/lucia_09_special.png")
+    ok(f"lucia_09_special lines up with her guard: feet middle {lsp[0]:.0f}, floor {lsp[1]} (no jump)", abs(lsp[0] - 512) <= 25 and abs(lsp[1] - 974) <= 2)
     ok("Lucía's knockdown picture loads (1280x1024, wide because she lies down)", pg.evaluate("[SFL.SPRITES.J.down.naturalWidth, SFL.SPRITES.J.down.naturalHeight]") == [1280, 1024])
     pg.wait_for_timeout(300); calm(pg)
     lposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); f.state = 'down'; f.downT = 0.5;
