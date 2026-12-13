@@ -28,12 +28,14 @@ SHOP_PRICES = '{"pickaxes_10":"125","pickaxes_100":"1100","pickaxes_1000":"11000
 # Turning it off again: remove this line (or set it to "false").
 MINING_CYCLES_ENABLED = "true"
 # Lucky Wheel TEST MODE: only this wallet sees and spins the wheel (requested by the owner on 2026-12-07).
-# Payouts stay OFF (WHEEL_PAYOUTS_ENABLED is not set): SAVO prizes are recorded as pending, nothing is sent.
+# Payouts: ON for this test wallet only (WHEEL_PAYOUTS_ENABLED below, owner request 2026-12-13).
 # Needs migration 0004 in D1; without it the wheel stays closed. WHEEL_ENABLED is NOT set.
 WHEEL_TEST_WALLETS = "klv1egf0ls9utkgxxn2avnuvq5nzau5jzdd483340eaq3zkjgxvdjrvqxvc4zg"
 # Public address of the dedicated Lucky Wheel rewards wallet (owner, 2026-12-07). Used to double-check
-# every payout on the blockchain. Payouts stay OFF until WHEEL_PAYOUTS_ENABLED and the signer binding exist.
+# every payout on the blockchain.
 WHEEL_REWARDS_WALLET = "klv1zaqzl590ucyrjhv3k4vk3t890zd5ecc4084w7d022sne7fy775fqx92wst"
+# Step b of signer/README.md: real payouts to the test wallet only. Emergency stop: set it to "false".
+WHEEL_PAYOUTS_ENABLED = "true"
 # Daily missions and mining XP: open to every signed-in player (owner, 2026-12-07).
 # To turn off again: remove this line.
 DAILY_MISSIONS_ENABLED = "true"
@@ -54,13 +56,14 @@ SWAMP_WEAPON_PRICES = '{"smg":"25","flamer":"35","harpoon":"50"}'
 # ---- SAVO Lucky Wheel: current state ----------------------------------------------------------------
 # (1) Connection and cron: ACTIVE. The [[services]] binding to the reward signer (savo-rewards-signer,
 #     deployed by the owner on 2026-12-09) and the every-minute cron below are on. While payouts are
-#     off, the cron does nothing.
+#     off, the cron does nothing; now it sends queued prizes.
 # (2) Wheel: TEST MODE ONLY. WHEEL_ENABLED is not set; WHEEL_TEST_WALLETS (above) is the only wallet
 #     that sees and spins the wheel. It needs the tables of migration 0004 (applied by the owner in the
-#     D1 console on 2026-12-09; it only adds wheel_* tables). Game prizes are given; SAVO, KLV and NFT
-#     prizes wait as "queued".
-# (3) On-chain payouts: OFF. Nothing is sent while WHEEL_PAYOUTS_ENABLED is not "true". Even then the
-#     code also requires the REWARD_SIGNER binding, WHEEL_REWARDS_WALLET (above) and a
+#     D1 console on 2026-12-09; it only adds wheel_* tables). Game prizes are given; SAVO prizes are
+#     paid by the signer (KLV and NFT prizes are not configured).
+# (3) On-chain payouts: ON FOR THE TEST WALLET ONLY (owner request, 2026-12-13). The wheel is still in
+#     test mode, so only WHEEL_TEST_WALLETS can win SAVO. Payouts also need the
+#     REWARD_SIGNER binding, WHEEL_REWARDS_WALLET (above) and a
 #     SIGNER_SHARED_SECRET of at least 32 characters, stored as an encrypted Secret in BOTH Workers
 #     (never in this file).
 # Any payout in "review" pauses all payouts: 24 hours, then until the owner resolves it in D1

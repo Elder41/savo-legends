@@ -1,7 +1,8 @@
 # SAVO Lucky Wheel – automatic prize payouts
 
-Status: **prepared, not deployed.** Nothing here runs, moves tokens or changes production until the
-owner authorizes each step below in writing.
+Status: **deployed by the owner on 2026-12-09** (Worker `savo-rewards-signer`, connected to the game
+Worker by a service binding). Payouts are on only for the test wallets while the wheel is in test mode
+(see `wrangler.toml` of the game Worker). Every further step needs the owner's written authorization.
 
 ## Architecture
 
