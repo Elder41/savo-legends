@@ -41,6 +41,10 @@ WHEEL_PAYOUTS_ENABLED = "true"
 # REMOVE BOTH LINES before WHEEL_ENABLED = "true" (defaults: 50 mining actions on 3 different days).
 WHEEL_MIN_MINE_ACTIONS = "0"
 WHEEL_MIN_MINE_DAYS = "0"
+# Anti-abuse (defaults in code, no variable needed): ACTIVE_MINING_DAILY_LIMIT = 500 mining actions per
+# wallet per day, BATTLE_REWARD_DAILY_LIMIT = 50 rewarded wins per day, MARKET_MIN_MINE_DAYS = 3 verified
+# mining days to trade. Starter items are never tradeable. Risk log: worker/migrations/0007_risk_events.sql.
+# Details: worker/README.md, "Anti-abuse protections".
 # Daily missions and mining XP: open to every signed-in player (owner, 2026-12-07).
 # To turn off again: remove this line.
 DAILY_MISSIONS_ENABLED = "true"
