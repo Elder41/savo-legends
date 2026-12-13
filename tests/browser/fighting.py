@@ -291,6 +291,13 @@ with sync_playwright() as p:
     nposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); f.state = 'down'; f.downT = 0.5;
       for (let i = 0; i < 90; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose + ':' + f.state); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
     ok(f"Mina lies on the floor in her knockdown picture, then gets up ({nposes})", "Mina:down:down" in nposes and any(p.startswith("Mina:guard:") for p in nposes))
+    ok("Mina's elbow picture loads (1024x1024)", pg.evaluate("[SFL.SPRITES.T.elbow.naturalWidth, SFL.SPRITES.T.elbow.naturalHeight]") == [1024, 1024])
+    me = pose_feet(REPO + "/assets/fighting/mina_06_elbow.png")
+    ok(f"mina_06_elbow lines up with her guard: feet middle {me[0]:.0f}, floor {me[1]} (no jump)", abs(me[0] - 512) <= 25 and abs(me[1] - 974) <= 2)
+    pg.wait_for_timeout(1500); calm(pg); pg.evaluate("SFL.active(1).x = SFL.active(0).x + 70 * SFL.active(0).dir")
+    nposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); SFL.press('punch');
+      for (let i = 0; i < 30; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose + ':' + (f.move || '')); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
+    ok(f"Mina throws her elbow up close with the elbow picture ({nposes})", "Mina:elbow:elbow" in nposes)
     # controls: inside the screen and not on top of each other
     def boxes():
         return pg.evaluate("[...document.querySelectorAll('#controls .ctl')].map(e=>{const r=e.getBoundingClientRect();return [e.id,r.left,r.top,r.right,r.bottom]})")
