@@ -93,7 +93,9 @@ with sync_playwright() as p:
     ok(f"marcus_08_uppercut keeps the feet middle of the guard ({fu[0]:.0f} vs {g[0]:.0f})", abs(fu[0] - g[0]) <= 25)
     ok(f"Marcus's knee stands on the same ankle as his kick ({ak:.0f} vs {ae:.0f}), so he does not slide", abs(ak - ae) <= 8)
     ok("Marcus's guard, punch, hit and elbow pictures load (1024x1024)", pg.evaluate("['guard','punch','hit','elbow'].map(k => [SFL.SPRITES.B[k].naturalWidth, SFL.SPRITES.B[k].naturalHeight])") == [[1024, 1024]] * 4)
-    ok("Lucía's guard, punch, kick and hit pictures load (1024x1024)", pg.evaluate("['guard','punch','kick','hit'].map(k => [SFL.SPRITES.J[k].naturalWidth, SFL.SPRITES.J[k].naturalHeight])") == [[1024, 1024]] * 4)
+    ok("Lucía's guard, punch, kick, hit and elbow pictures load (1024x1024)", pg.evaluate("['guard','punch','kick','hit','elbow'].map(k => [SFL.SPRITES.J[k].naturalWidth, SFL.SPRITES.J[k].naturalHeight])") == [[1024, 1024]] * 5)
+    le = pose_feet(REPO + "/assets/fighting/lucia_06_elbow.png")
+    ok(f"lucia_06_elbow lines up with her guard: feet middle {le[0]:.0f}, floor {le[1]} (no jump)", abs(le[0] - 512) <= 25 and abs(le[1] - 974) <= 2)
     lh = pose_feet(REPO + "/assets/fighting/lucia_04_hit.png")
     ok(f"lucia_04_hit lines up with her guard: feet middle {lh[0]:.0f}, floor {lh[1]} (no jump)", abs(lh[0] - 512) <= 25 and abs(lh[1] - 974) <= 2)
     def back_ankle(pth):   # middle of the back leg 74 px above the floor, left half of the picture only
@@ -225,6 +227,10 @@ with sync_playwright() as p:
     lposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); f.state = 'hit'; f.stun = 0.3;
       for (let i = 0; i < 40; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
     ok(f"Lucía shows her hit picture when she is hit ({lposes})", "Lucía:hit" in lposes)
+    pg.wait_for_timeout(300); calm(pg); pg.evaluate("SFL.active(1).x = SFL.active(0).x + 70 * SFL.active(0).dir")
+    lposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); SFL.press('punch');
+      for (let i = 0; i < 30; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose + ':' + (f.move || '')); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
+    ok(f"Lucía throws her elbow up close with the elbow picture ({lposes})", "Lucía:elbow:elbow" in lposes)
     ok("Lucía's knockdown picture loads (1280x1024, wide because she lies down)", pg.evaluate("[SFL.SPRITES.J.down.naturalWidth, SFL.SPRITES.J.down.naturalHeight]") == [1280, 1024])
     pg.wait_for_timeout(300); calm(pg)
     lposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); f.state = 'down'; f.downT = 0.5;

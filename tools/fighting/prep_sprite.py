@@ -19,6 +19,7 @@ Marcus's knee: --checker --holes --anchor 431.5 208 --height 1064.
 Lucía's guard: --checker --holes --scale 0.74 (a little shorter than Kenji, head the same size).
 Lucía's hit: same, then four small checkerboard gaps (between the fingers and between hair strands) were cut by hand.
 Lucía's knockdown: --scale 0.70 --width 1280 --center (head, belt and feet checked against her guard).
+Lucía's elbow: --checker --holes --scale 0.74, then one thin checkerboard sliver in the hair was cut by hand.
 
 --height H  a taller picture (W x H) for a pose that stands higher than 1024 allows at the
 fighter's scale; the floor stays 50 px above the bottom edge (the game reads it that way).
