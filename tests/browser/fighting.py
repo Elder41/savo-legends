@@ -53,6 +53,17 @@ with sync_playwright() as p:
     for k in range(8):
         pb = pg.locator("#bPunch").bounding_box(); pg.mouse.move(pb["x"] + 30, pb["y"] + 30); pg.mouse.down(); pg.wait_for_timeout(60); pg.mouse.up(); pg.wait_for_timeout(170)
     ok("Punch button damages the rival", pg.evaluate("SFL.active(1).hp") < hp0)
+    # elbows and knees up close (owner request)
+    pg.evaluate("const a=SFL.active(0), r=SFL.active(1); r.x = a.x + 70 * a.dir; r.state='hit'; r.stun=2; r.ai=null; a.state='idle'; a.stun=0; a.combo=0"); pg.wait_for_timeout(120)
+    ok("up close the buttons read ELBOW and KNEE", pg.inner_text("#bPunch b") == "ELBOW" and pg.inner_text("#bKick b") == "KNEE")
+    hp1 = pg.evaluate("SFL.active(1).hp"); pg.evaluate("SFL.press('punch')"); pg.wait_for_timeout(40)
+    ok("Punch up close throws an elbow", pg.evaluate("SFL.active(0).move") == "elbow"); pg.wait_for_timeout(400)
+    pg.evaluate("const a=SFL.active(0), r=SFL.active(1); r.x = a.x + 70 * a.dir; r.state='hit'; r.stun=2; a.state='idle'"); pg.evaluate("SFL.press('kick')"); pg.wait_for_timeout(40)
+    ok("Kick up close throws a knee", pg.evaluate("SFL.active(0).move") == "knee"); pg.wait_for_timeout(450)
+    ok("elbow and knee hit the rival", pg.evaluate("SFL.active(1).hp") < hp1)
+    pg.evaluate("const a=SFL.active(0), r=SFL.active(1); r.x = a.x + 130 * a.dir; r.state='idle'; a.state='idle'"); pg.wait_for_timeout(120)
+    ok("at a distance they are PUNCH and KICK again", pg.inner_text("#bPunch b") == "PUNCH" and pg.inner_text("#bKick b") == "KICK")
+    pg.wait_for_timeout(900)
     # combo limit: the 6th hit in a row knocks the rival down; no more hits until they are up
     pg.evaluate("const a=SFL.active(0), r=SFL.active(1); r.x = a.x + 90 * a.dir; r.state='hit'; r.stun=1; r.ai=null; r.hp=900; a.combo=5; a.state='idle'; a.stun=0")
     pg.evaluate("SFL.press('punch')"); pg.wait_for_timeout(250)

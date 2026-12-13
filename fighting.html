@@ -228,7 +228,7 @@ a.btn{text-decoration:none;color:#fff}
     <button class="btn" id="randBtn">🎲 Random</button>
     <button class="btn big" id="fightBtn" disabled>FIGHT!</button>
   </div>
-  <p class="how"><b>Joystick:</b> move · ↑ jump · ↓ crouch (dodges punches) &nbsp;·&nbsp; <b>Punch</b> fast · <b>Kick</b> long reach · <b>Grab</b> beats Block · <b>Block</b> stops punches and kicks · <b>Special</b> when the bar is full · <b>Tag</b> swaps in your next fighter.<br>
+  <p class="how"><b>Joystick:</b> move · ↑ jump · ↓ crouch (dodges punches) &nbsp;·&nbsp; <b>Punch</b> fast · <b>Kick</b> long reach · up close they become <b>Elbow</b> and <b>Knee</b> · <b>Grab</b> beats Block · <b>Block</b> stops punches and kicks · <b>Special</b> when the bar is full · <b>Tag</b> swaps in your next fighter.<br>
   Styles: <b>Striking</b> (Karate, Boxing, Taekwondo) beats <b>Clinch</b> (Muay Thai) beats <b>Grappling</b> (Jiu-Jitsu, Wrestling) beats <b>Striking</b>: +20% damage.
   Keyboard: ← → move, ↑ jump, ↓ crouch, J punch, K kick, L grab, I special, Space block, T tag.</p>
   <div class="row"><a class="btn" href="index.html">← SAVO Legends</a></div>
@@ -298,13 +298,16 @@ const ROSTER = [
     mods: { grab: 1.3, grabRange: 16, punch: 0.95 }, special: "Mountain Slam", seq: ["grab", "grab", "grab"], grabSpecial: true, fx: "#7dff9a",
     alt: { name: "Goran", skin: "#e8b48a", top: "#c0262d", pants: "#c0262d", hairC: "#5a3a1a" } },
   { id: "R", name: "Rayan", style: "Muay Thai", skin: "#b97a4e", top: null, pants: "#141018", shorts: true, pantsTrim: "#f3c96b", belt: "#f3c96b", hands: "wraps", wraps: "#f2f2f2", feet: "skin", ankle: "#141018", armband: "#d8232f", tattoo: true, hair: "short", hairC: "#1a0d08",
-    mods: { kick: 1.1, punch: 1.1 }, special: "Elbow Storm", seq: ["elbow", "knee", "kick"], fx: "#ff6a3d",
+    mods: { kick: 1.1, punch: 1.1, elbow: 1.25, knee: 1.25 }, special: "Elbow Storm", seq: ["elbow", "knee", "kick"], fx: "#ff6a3d",
     alt: { name: "Arthit", skin: "#a8683e", pants: "#d8232f", armband: "#1f5fd6", hairC: "#2a1408" } },
 ];
 const BYID = Object.fromEntries(ROSTER.map(d => [d.id, d]));
 const MOVES = {
   punch: { t0: 0.07, t1: 0.15, t2: 0.30, dmg: 55, range: 104, stun: 0.26, push: 70, high: true, meter: 7, y: 140 },
   kick: { t0: 0.14, t1: 0.25, t2: 0.50, dmg: 95, range: 138, stun: 0.34, push: 130, meter: 9, y: 120 },
+  // owner, 2026-12-13: elbows and knees. Close to the rival, Punch becomes Elbow and Kick becomes Knee.
+  elbow: { t0: 0.08, t1: 0.16, t2: 0.36, dmg: 72, range: 88, stun: 0.3, push: 85, meter: 8, y: 145 },
+  knee: { t0: 0.10, t1: 0.20, t2: 0.44, dmg: 88, range: 84, stun: 0.34, push: 115, meter: 9, y: 105 },
   grab: { t0: 0.10, t1: 0.20, t2: 0.62, dmg: 120, range: 84, stun: 0, push: 200, grab: true, meter: 10, y: 130 },
   special: { t0: 0.16, hits: [0.24, 0.38, 0.54], t2: 0.98, dmg: 100, range: 180, stun: 0.32, push: 90, meter: 0, y: 125, dash: 440 },
 };
@@ -360,10 +363,14 @@ function moveRange(f, name) {
   return m.range;
 }
 function moveTime(f, name) { return name === "punch" ? ((f.def.mods || {}).punchSpeed || 1) : 1; }
+const CLOSE = 82;   // world units (inside elbow and knee reach) between the two fighters: closer than this, Punch -> Elbow, Kick -> Knee
+function isClose(f) { const o = G.teams[1 - f.side][G.act[1 - f.side]]; return !!o && !o.out && grounded(f) && Math.abs(o.x - f.x) <= CLOSE; }
 function startMove(f, name) {
   if (name === "special") { if (f.meter < 100) return false; f.meter = 0; G.flashT = 0.18; G.flashC = f.def.fx; sfx("special"); spawnRing(f.x, FLOOR - 120 + f.y, f.def.fx, 1.4); }
   if (name === "grab" && !grounded(f)) name = "kick";
   f.state = "attack"; f.move = name; f.mt = 0; f.hitMask = 0; f.connected = false; f.queued = null;
+  if ((name === "punch" || name === "kick") && isClose(f)) name = name === "punch" ? "elbow" : "knee";
+  f.move = name;
   if (name === "punch") f.alt = !f.alt;
   if (name === "special" && f.def.airSpecial && grounded(f)) { f.vy = -560; }
   if (name !== "special") sfx("whoosh");
@@ -495,8 +502,8 @@ function tryHit(f, o, i) {
   spawnRing(cx, cy, f.move === "special" ? f.def.fx : "#fff3b0", f.move === "special" ? 1 : 0.6);
   if (f.move === "special" || adv > 1) spawnShards(cx, cy, 6);
   spawnText(cx, cy - 26, (counter ? "COUNTER " : "") + "-" + dmg, counter ? "#ff9b3d" : "#ffe34d");
-  sfx(f.move === "kick" || knock ? "hitHeavy" : "hit");
-  if (f.combo >= 2) showCombo(f.side, f.combo, f.combo >= COMBO_MAX ? "Knockdown!" : f.move === "special" ? f.def.special : f.move === "kick" ? "Kick" : f.move === "grab" ? "Throw" : "Punch");
+  sfx(f.move === "kick" || f.move === "knee" || knock ? "hitHeavy" : "hit");
+  if (f.combo >= 2) showCombo(f.side, f.combo, f.combo >= COMBO_MAX ? "Knockdown!" : f.move === "special" ? f.def.special : ({ kick: "Kick", grab: "Throw", elbow: "Elbow", knee: "Knee" })[f.move] || "Punch");
   if (f.side === 0) G.stats.maxCombo = Math.max(G.stats.maxCombo, f.combo);
   if (o.hp <= 0) knockOut(o, f);
 }
@@ -980,6 +987,10 @@ function hud(force) {
     [...$(s === 0 ? "teamL" : "teamR").children].forEach((m, j) => { const t = G.teams[s][j]; m.classList.toggle("on", j === G.act[s]); m.classList.toggle("ko", t.out); m.lastChild.style.width = (100 * t.hp / t.maxHp) + "%"; });
   }
   $("clockTxt").textContent = Math.max(0, Math.ceil(G.clock));
+  const close = isClose(active(0));
+  if (lastHud.close !== close) { lastHud.close = close;
+    $("bPunch").querySelector("em").textContent = close ? "💪" : "👊"; $("bPunch").querySelector("b").textContent = close ? "ELBOW" : "PUNCH";
+    $("bKick").querySelector("em").textContent = "🦵"; $("bKick").querySelector("b").textContent = close ? "KNEE" : "KICK"; }
   $("roundTxt").textContent = "ROUND " + G.bout;
   const me = active(0);
   [...document.querySelectorAll("#sbar span i")].forEach((el, i) => { el.style.width = clamp((me.meter - i * 20) * 5, 0, 100) + "%"; });
