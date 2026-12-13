@@ -93,7 +93,9 @@ with sync_playwright() as p:
     ok(f"marcus_08_uppercut keeps the feet middle of the guard ({fu[0]:.0f} vs {g[0]:.0f})", abs(fu[0] - g[0]) <= 25)
     ok(f"Marcus's knee stands on the same ankle as his kick ({ak:.0f} vs {ae:.0f}), so he does not slide", abs(ak - ae) <= 8)
     ok("Marcus's guard, punch, hit and elbow pictures load (1024x1024)", pg.evaluate("['guard','punch','hit','elbow'].map(k => [SFL.SPRITES.B[k].naturalWidth, SFL.SPRITES.B[k].naturalHeight])") == [[1024, 1024]] * 4)
-    ok("Lucía's guard picture loads (1024x1024)", pg.evaluate("[SFL.SPRITES.J.guard.naturalWidth, SFL.SPRITES.J.guard.naturalHeight]") == [1024, 1024])
+    ok("Lucía's guard and punch pictures load (1024x1024)", pg.evaluate("['guard','punch'].map(k => [SFL.SPRITES.J[k].naturalWidth, SFL.SPRITES.J[k].naturalHeight])") == [[1024, 1024]] * 2)
+    lp = pose_feet(REPO + "/assets/fighting/lucia_02_punch.png")
+    ok(f"lucia_02_punch lines up with her guard: feet middle {lp[0]:.0f}, floor {lp[1]} (no jump)", abs(lp[0] - 512) <= 25 and abs(lp[1] - 974) <= 2)
     fl = pose_feet(REPO + "/assets/fighting/lucia_01_guardia.png")
     ok(f"lucia_01_guardia stands like the other guards: feet middle {fl[0]:.0f}, floor {fl[1]} (512, 974)", abs(fl[0] - 512) <= 2 and abs(fl[1] - 974) <= 2)
     ok("the rival versions (Daiki, Dex, Ana) keep the drawn look", pg.evaluate("SFL.ROSTER.filter(d => d.alt && 'sprite' in d.alt).every(d => d.alt.sprite === null)"))
@@ -202,6 +204,11 @@ with sync_playwright() as p:
     mposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); f.state = 'down'; f.downT = 0.5;
       for (let i = 0; i < 90; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose + ':' + f.state); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
     ok(f"Marcus lies on the floor in his knockdown picture, then gets up ({mposes})", "Marcus:down:down" in mposes and any(p.startswith("Marcus:guard:") for p in mposes))
+    pg.wait_for_timeout(1500); calm(pg); pg.evaluate("SFL.active(0).state='idle'; SFL.G.tagCd[0]=0"); pg.evaluate("SFL.tryTag(0)"); pg.wait_for_timeout(600); calm(pg)
+    pg.evaluate("SFL.active(1).x = SFL.active(0).x + 150 * SFL.active(0).dir")
+    lposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); SFL.press('punch');
+      for (let i = 0; i < 30; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
+    ok(f"after the next tag Lucía fights with her guard and punch pictures ({lposes})", "Lucía:punch" in lposes and "Lucía:guard" in lposes)
     # controls: inside the screen and not on top of each other
     def boxes():
         return pg.evaluate("[...document.querySelectorAll('#controls .ctl')].map(e=>{const r=e.getBoundingClientRect();return [e.id,r.left,r.top,r.right,r.bottom]})")
