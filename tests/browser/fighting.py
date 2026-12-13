@@ -54,7 +54,7 @@ with sync_playwright() as p:
     for k in range(8):
         pb = pg.locator("#bPunch").bounding_box(); pg.mouse.move(pb["x"] + 30, pb["y"] + 30); pg.mouse.down(); pg.wait_for_timeout(60); pg.mouse.up(); pg.wait_for_timeout(170)
     ok("Punch button damages the rival", pg.evaluate("SFL.active(1).hp") < hp0)
-    ok("Kenji's guard, punch, kick and hit pictures load (1024x1024)", pg.evaluate("['guard','punch','kick','hit'].map(k => [SFL.SPRITES.K[k].naturalWidth, SFL.SPRITES.K[k].naturalHeight])") == [[1024, 1024]] * 4)
+    ok("Kenji's guard, punch, kick, hit (1024x1024) and knockdown (1152x1024) pictures load", pg.evaluate("['guard','punch','kick','hit','down'].map(k => [SFL.SPRITES.K[k].naturalWidth, SFL.SPRITES.K[k].naturalHeight])") == [[1024, 1024]] * 4 + [[1152, 1024]])
     pg.wait_for_timeout(500)
     poses = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); f.state = 'idle'; SFL.press('punch');
       for (let i = 0; i < 40; i++) { seen.add(SFL.spriteOf(f).pose + ':' + f.state); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
@@ -68,6 +68,10 @@ with sync_playwright() as p:
     poses = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); f.state = 'hit'; f.stun = 0.3;
       for (let i = 0; i < 40; i++) { seen.add(SFL.spriteOf(f).pose + ':' + f.state); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
     ok(f"Kenji shows the hit picture when he is hit, then the guard again ({poses})", "hit:hit" in poses and "guard:idle" in poses)
+    pg.wait_for_timeout(400)
+    poses = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); f.state = 'down'; f.stun = 0.5;
+      for (let i = 0; i < 90; i++) { seen.add(SFL.spriteOf(f).pose + ':' + f.state); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
+    ok(f"Kenji lies on the floor in the knockdown picture, then gets up ({poses})", "down:down" in poses and any(p.startswith("guard:") for p in poses))
     # elbows and knees up close (owner request)
     pg.evaluate("const a=SFL.active(0), r=SFL.active(1); r.x = a.x + 70 * a.dir; r.state='hit'; r.stun=2; r.ai=null; a.state='idle'; a.stun=0; a.combo=0"); pg.wait_for_timeout(120)
     ok("up close the buttons read ELBOW and KNEE", pg.inner_text("#bPunch b") == "ELBOW" and pg.inner_text("#bKick b") == "KNEE")
@@ -102,7 +106,7 @@ with sync_playwright() as p:
     pg.evaluate("SFL.active(0).x = 90; SFL.fadeCtls()")
     thru = pg.evaluate("[...document.querySelectorAll('.ctl.thru')].map(e=>e.id)")
     ok(f"a fighter at the left edge fades the buttons in front of it ({thru})", "bTag" in thru and "bSpecial" not in thru and "bKick" not in thru)
-    pg.evaluate("const m = innerWidth / 2 * 440 / innerHeight; SFL.active(0).x = m - 70; SFL.active(1).x = m + 70; SFL.fadeCtls()")
+    pg.evaluate("const m = innerWidth / 2 * 440 / innerHeight; SFL.active(0).state = SFL.active(1).state = 'idle'; SFL.active(0).x = m - 70; SFL.active(1).x = m + 70; SFL.fadeCtls()")
     thru2 = pg.evaluate("[...document.querySelectorAll('.ctl.thru')].map(e=>e.id)")
     ok(f"with the fighters in the middle no button is faded ({thru2})", thru2 == [])
     a0 = pg.evaluate("SFL.G.act[0]"); pg.evaluate("SFL.active(0).state='idle'; SFL.G.tagCd[0]=0")
