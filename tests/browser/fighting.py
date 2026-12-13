@@ -5,6 +5,9 @@ import sys, os, time
 from playwright.sync_api import sync_playwright
 REPO = os.path.abspath(sys.argv[1]); res = []
 def ok(n, c): res.append(bool(c)); print(("PASS " if c else "FAIL ") + n)
+# put both fighters back in guard and freeze the computer, so a test is not spoiled by a stray hit
+CALM = ("(() => { const a = SFL.active(0), r = SFL.active(1); for (const f of [a, r]) { f.state = 'idle'; f.move = null; f.queued = null; f.stun = 0; f.inv = 0; f.y = 0; f.vy = 0; f.kb = 0; }"
+        " r.ai = {t: 9, hold: {mx: 0, block: false, down: false}, combo: 0}; })()")
 URL = "file://" + REPO + "/fighting.html"
 def page(b, w=844, h=390):
     pg = b.new_page(viewport={"width": w, "height": h}, has_touch=True, is_mobile=True)
@@ -56,19 +59,24 @@ with sync_playwright() as p:
     ok("Punch button damages the rival", pg.evaluate("SFL.active(1).hp") < hp0)
     ok("Kenji's guard, punch, kick, hit, elbow, knee, special (1024x1024) and knockdown (1152x1024) pictures load", pg.evaluate("['guard','punch','kick','hit','down','elbow','knee','special'].map(k => [SFL.SPRITES.K[k].naturalWidth, SFL.SPRITES.K[k].naturalHeight])") == [[1024, 1024]] * 4 + [[1152, 1024], [1024, 1024], [1024, 1024], [1024, 1024]])
     pg.wait_for_timeout(500)
+    pg.evaluate(CALM)
     poses = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); f.state = 'idle'; SFL.press('punch');
       for (let i = 0; i < 40; i++) { seen.add(SFL.spriteOf(f).pose + ':' + f.state); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
+    ok("Marcus's guard picture loads (1024x1024)", pg.evaluate("[SFL.SPRITES.B.guard.naturalWidth, SFL.SPRITES.B.guard.naturalHeight]") == [1024, 1024])
+    ok("the rival versions (Daiki, Dex) keep the drawn look", pg.evaluate("SFL.ROSTER.filter(d => d.alt && 'sprite' in d.alt).every(d => d.alt.sprite === null)"))
     ok(f"Kenji shows the punch picture while punching, then the guard again ({poses})", "punch:attack" in poses and "guard:idle" in poses)
     pg.wait_for_timeout(600)
-    pg.evaluate("const o = SFL.active(1); o.ai = {t: 9, hold: {mx: 0, block: false, down: false}, combo: 0}; SFL.active(0).x = o.x - 300")
+    pg.evaluate(CALM); pg.evaluate("SFL.active(0).x = SFL.active(1).x - 300")
     poses = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); f.state = 'idle'; SFL.press('kick');
       for (let i = 0; i < 50; i++) { seen.add(SFL.spriteOf(f).pose + ':' + f.state); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
     ok(f"Kenji shows the kick picture while kicking ({poses})", "kick:attack" in poses and "guard:idle" in poses)
     pg.wait_for_timeout(600)
+    pg.evaluate(CALM)
     poses = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); f.state = 'hit'; f.stun = 0.3;
       for (let i = 0; i < 40; i++) { seen.add(SFL.spriteOf(f).pose + ':' + f.state); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
     ok(f"Kenji shows the hit picture when he is hit, then the guard again ({poses})", "hit:hit" in poses and "guard:idle" in poses)
     pg.wait_for_timeout(400)
+    pg.evaluate(CALM)
     poses = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); f.state = 'down'; f.stun = 0.5;
       for (let i = 0; i < 90; i++) { seen.add(SFL.spriteOf(f).pose + ':' + f.state); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
     ok(f"Kenji lies on the floor in the knockdown picture, then gets up ({poses})", "down:down" in poses and any(p.startswith("guard:") for p in poses))
@@ -92,6 +100,7 @@ with sync_playwright() as p:
     ok("at a distance they are PUNCH and KICK again", pg.inner_text("#bPunch b") == "PUNCH" and pg.inner_text("#bKick b") == "KICK")
     pg.wait_for_timeout(900)
     # combo limit: the 6th hit in a row knocks the rival down; no more hits until they are up
+    pg.evaluate(CALM)
     pg.evaluate("const a=SFL.active(0), r=SFL.active(1); r.x = a.x + 90 * a.dir; r.state='hit'; r.stun=1; r.ai=null; r.hp=900; a.combo=5; a.state='idle'; a.stun=0")
     pg.evaluate("SFL.press('punch')"); pg.wait_for_timeout(250)
     st = pg.evaluate("[SFL.active(0).combo, SFL.active(1).state, SFL.active(1).hp]")
@@ -100,13 +109,14 @@ with sync_playwright() as p:
     ok("a fighter on the ground cannot be hit: the combo ends", pg.evaluate("SFL.active(1).hp") == st[2])
     pg.wait_for_timeout(1300)
     # a blocked hit ends the combo (owner saw a 7-hit combo: block after getting up kept the count)
-    pg.evaluate("const a=SFL.active(0), r=SFL.active(1); r.x = a.x + 95 * a.dir; r.dir = -a.dir; r.state='block'; r.ai={t:5,hold:{mx:0,block:true,down:false},combo:0}; a.combo=5; a.state='idle'; a.stun=0")
+    pg.evaluate(CALM)
+    pg.evaluate("const a=SFL.active(0), r=SFL.active(1); r.x = a.x + 95 * a.dir; r.dir = -a.dir; r.state='idle'; r.inv=0; r.stun=0; r.y=0; r.ai={t:5,hold:{mx:0,block:true,down:false},combo:0}; a.combo=5; a.state='idle'; a.stun=0")
     pg.evaluate("SFL.press('punch')"); pg.wait_for_timeout(200)
     ok("a blocked hit ends the combo", pg.evaluate("SFL.active(0).combo") == 0)
     pg.evaluate("SFL.active(1).ai=null"); pg.wait_for_timeout(500)
     pg.evaluate("SFL.active(0).meter = 0"); pg.evaluate("SFL.press('special')"); pg.wait_for_timeout(80)
     ok("Special does nothing while the bar is not full", pg.evaluate("SFL.active(0).move") != "special")
-    pg.evaluate("const a=SFL.active(0), r=SFL.active(1); r.x = a.x + 300 * a.dir; r.state='idle'; r.ai=null; a.meter = 100; a.state='idle'; a.stun=0"); pg.evaluate("SFL.press('special')"); pg.wait_for_timeout(60)
+    pg.evaluate(CALM); pg.evaluate("const a=SFL.active(0), r=SFL.active(1); r.x = a.x + 300 * a.dir; a.meter = 100"); pg.evaluate("SFL.press('special')"); pg.wait_for_timeout(60)
     ok("Special works with a full bar and empties it", pg.evaluate("SFL.active(0).move") == "special" and pg.evaluate("SFL.active(0).meter") == 0)
     sposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = [];
       for (let i = 0; i < 70 && f.state === 'attack'; i++) { const p = SFL.spriteOf(f).pose; if (seen[seen.length - 1] !== p) seen.push(p); await new Promise(r => requestAnimationFrame(r)); } return seen; }""")
