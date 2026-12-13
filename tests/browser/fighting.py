@@ -109,7 +109,7 @@ with sync_playwright() as p:
     ok(f"lucia_02_punch lines up with her guard: feet middle {lp[0]:.0f}, floor {lp[1]} (no jump)", abs(lp[0] - 512) <= 25 and abs(lp[1] - 974) <= 2)
     fl = pose_feet(REPO + "/assets/fighting/lucia_01_guardia.png")
     ok(f"lucia_01_guardia stands like the other guards: feet middle {fl[0]:.0f}, floor {fl[1]} (512, 974)", abs(fl[0] - 512) <= 2 and abs(fl[1] - 974) <= 2)
-    ok("the rival versions (Daiki, Dex, Ana) keep the drawn look", pg.evaluate("SFL.ROSTER.filter(d => d.alt && 'sprite' in d.alt).every(d => d.alt.sprite === null)"))
+    ok("the rival versions (Daiki, Dex, Ana, Jae) keep the drawn look", pg.evaluate("SFL.ROSTER.filter(d => d.alt && 'sprite' in d.alt).every(d => d.alt.sprite === null)"))
     ok(f"Kenji shows the punch picture while punching, then the guard again ({poses})", "punch:attack" in poses and "guard:idle" in poses)
     pg.wait_for_timeout(600)
     calm(pg); pg.evaluate("SFL.active(0).x = SFL.active(1).x - 300")
@@ -257,6 +257,13 @@ with sync_playwright() as p:
     lposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); f.state = 'down'; f.downT = 0.5;
       for (let i = 0; i < 90; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose + ':' + f.state); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
     ok(f"Lucía lies on the floor in her knockdown picture, then gets up ({lposes})", "Lucía:down:down" in lposes and any(p.startswith("Lucía:guard:") for p in lposes))
+    ok("Mina's guard picture loads (1024x1024)", pg.evaluate("[SFL.SPRITES.T.guard.naturalWidth, SFL.SPRITES.T.guard.naturalHeight]") == [1024, 1024])
+    mg = pose_feet(REPO + "/assets/fighting/mina_01_guardia.png")
+    ok(f"mina_01_guardia stands like the other guards: feet middle {mg[0]:.0f}, floor {mg[1]} (512, 974)", abs(mg[0] - 512) <= 2 and abs(mg[1] - 974) <= 2)
+    pg.wait_for_timeout(1500); calm(pg); pg.evaluate("SFL.active(0).state='idle'; SFL.G.tagCd[0]=0"); pg.evaluate("SFL.tryTag(0)"); pg.wait_for_timeout(600); calm(pg)
+    nposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set();
+      for (let i = 0; i < 30; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
+    ok(f"after the next tag Mina stands in her guard picture ({nposes})", "Mina:guard" in nposes)
     # controls: inside the screen and not on top of each other
     def boxes():
         return pg.evaluate("[...document.querySelectorAll('#controls .ctl')].map(e=>{const r=e.getBoundingClientRect();return [e.id,r.left,r.top,r.right,r.bottom]})")

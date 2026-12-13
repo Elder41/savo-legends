@@ -23,6 +23,7 @@ Lucía's elbow: --checker --holes --scale 0.74, then one thin checkerboard slive
 Lucía's knee (real transparency, other framing): --scale 0.67 --anchor 165 161 --height 1084.
 Lucía's grab: --checker --holes --scale 0.74, then the gap between the arms and two slivers in the braid were cut by hand.
 Lucía's special (real transparency, deeper stance): --scale 0.68 (head and belt checked against her guard).
+Mina's guard: --checker --holes --scale 0.74 (same height and head size as Lucía).
 
 --height H  a taller picture (W x H) for a pose that stands higher than 1024 allows at the
 fighter's scale; the floor stays 50 px above the bottom edge (the game reads it that way).
