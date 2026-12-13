@@ -1387,6 +1387,8 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
       const log = document.getElementById("battleLog");
       const result = await serverAction("battle/win");
       if (result.error) { log.textContent = result.error + " Press Reset and play a full battle."; return; }
+      const won = result.data && result.data.result || {};
+      if (won.dailyLimitReached) { log.textContent = "Victory! You reached today's " + (won.limit || 50) + " rewarded wins: this win counts, without rewards. Rewards are back tomorrow."; return; }
       log.textContent = "Victory! +30 practice XP, +5 crystals and +1 common chest. No tokens paid.";
     },
     async openChest(type) {
