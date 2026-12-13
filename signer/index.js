@@ -307,8 +307,16 @@ export class RewardSigner {
     if (request.method === "POST") { try { body = await request.json(); } catch { return reply({ status: "refused", error: "bad json" }, 400); } }
     try {
       if (url.pathname === "/payout" && request.method === "POST") return reply(await this.serial(() => this.payout(body)));
-      if (url.pathname === "/status" && request.method === "GET") return reply(await this.serial(() => this.status()));
-      if (url.pathname === "/resume" && request.method === "POST") return reply(await this.serial(() => this.resume()));
+      // Operational visibility and recovery are privileged actions. The game Worker shared token
+      // must never be sufficient to inspect signer state or clear an emergency halt.
+      if ((url.pathname === "/status" && request.method === "GET") ||
+          (url.pathname === "/resume" && request.method === "POST")) {
+        if (!safeEqual(request.headers.get("X-Signer-Admin-Token") || "", this.env.SIGNER_ADMIN_SECRET || "")) {
+          return reply({ status: "refused", error: "admin authorization required" }, 403);
+        }
+        if (url.pathname === "/status") return reply(await this.serial(() => this.status()));
+        return reply(await this.serial(() => this.resume()));
+      }
     } catch (error) {
       // Network or API trouble: nothing was decided, the caller simply tries again later.
       return reply({ status: "unavailable", error: String(error && error.message || error).slice(0, 200) }, 503);

@@ -20,7 +20,10 @@ owner authorizes each step below in writing.
   prize). A payout runner (cron every minute, and right after a winning spin) sends them to the
   signer, oldest first, under a D1 lease (one runner at a time). It never holds any private key.
 * **Reward signer** (`signer/`): a separate Worker with **no public address** (`workers_dev = false`,
-  no routes), reachable only through the service binding plus a shared token. The only copy of the
+  no routes), reachable only through the service binding plus a shared token. Payout requests use
+  `SIGNER_SHARED_SECRET`; operational `/status` and `/resume` requests additionally require a
+  separate `SIGNER_ADMIN_SECRET` that must exist only on the signer Worker. The game Worker must
+  never receive this admin secret. The only copy of the
   **rewards wallet** key lives here as an encrypted Cloudflare secret. A single Durable Object handles
   one request at a time and enforces, independently of the game:
   * only SAVO-3EX7, KLV and allow-listed NFT collections; a maximum per payout; a daily cap per class;
@@ -72,8 +75,10 @@ until `SIGNER_NFT_*` is set. Minting new NFTs is **not** part of this phase.
    Write down its public `klv1…` address.
 3. **Deploy the signer** as its own Worker from the `signer/` folder.
 4. In the Cloudflare dashboard → the signer Worker → *Settings → Variables and Secrets* → add as
-   **Secret** (encrypted): `REWARD_WALLET_PRIVATE_KEY` (the private key of the NEW wallet only) and
-   `SIGNER_SHARED_SECRET` (a long random value). Set the variable `REWARD_WALLET_ADDRESS`.
+   **Secrets** (encrypted): `REWARD_WALLET_PRIVATE_KEY` (the private key of the NEW wallet only),
+   `SIGNER_SHARED_SECRET` (a long random value shared with the game Worker), and a distinct
+   `SIGNER_ADMIN_SECRET` (a different long random value, stored ONLY on the signer Worker). Set the
+   variable `REWARD_WALLET_ADDRESS`. Never add `SIGNER_ADMIN_SECRET` to the game Worker.
    **Never paste the key in a chat, an email, a file or GitHub.** The signer refuses to work if the
    key does not belong to `REWARD_WALLET_ADDRESS`.
 5. In `wrangler.toml` of the game Worker, uncomment the `[[services]]` binding and the cron; add the
