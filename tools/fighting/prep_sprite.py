@@ -16,6 +16,7 @@ so the fighter does not slide when the pose changes. Kenji's kick: --anchor 292 
 --checker  the picture has the checkerboard painted in instead of real transparency: remove it.
 --holes    with --checker: also remove checkerboard closed in by the figure (gap between arm and body).
 Marcus's knee: --checker --holes --anchor 431.5 208 --height 1064.
+Lucía's guard: --checker --holes --scale 0.74 (a little shorter than Kenji, head the same size).
 
 --height H  a taller picture (W x H) for a pose that stands higher than 1024 allows at the
 fighter's scale; the floor stays 50 px above the bottom edge (the game reads it that way).
