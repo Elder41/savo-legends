@@ -35,7 +35,7 @@ with sync_playwright() as p:
         ok(f"[{label}] no Bog Frogs before world 3, frogs (and turtles) in world 3", "frog" not in t99 and t101.count("frog") >= 3 and "turtle" in t101, (t101.count("frog"),))
         # difficulty keeps rising smoothly from world 2 into world 3 (no jump)
         m = pg.evaluate("() => [99, 100, 101, 102, 150].map(L => SwampDefense.debug.plan(1, L).hpMul)")
-        ok(f"[{label}] monster strength continues the world-2 curve (no jump at level 101)", m[0] < m[2] < m[3] < m[4] and (m[2] - m[0]) < 0.1, m)
+        ok(f"[{label}] no jump at level 101: world 3 starts with a small breather, then grows gently", abs(m[2] - m[0]) < 0.3 and m[2] < m[3] < m[4] and m[4] - m[2] < 0.3, m)
         # clearing level 100 opens world 3
         D("level(100)"); D("speed(0)"); D("lock(true)"); D("clear()"); D("lock(false)"); D("wave(3)"); D("clear()"); D("sim(0.2)")
         st = D("state()"); txt = pg.inner_text("#sdSheet")
