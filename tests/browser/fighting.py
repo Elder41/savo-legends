@@ -9,6 +9,13 @@ def ok(n, c): res.append(bool(c)); print(("PASS " if c else "FAIL ") + n)
 # stray hit or by a knockout that sends the round to its KO / intro pause (where buttons do nothing)
 CALM = ("(() => { const a = SFL.active(0), r = SFL.active(1); for (const f of [a, r]) { f.state = 'idle'; f.move = null; f.queued = null; f.stun = 0; f.inv = 0; f.y = 0; f.vy = 0; f.kb = 0; f.hp = f.maxHp; }"
         " r.ai = {t: 9, hold: {mx: 0, block: false, down: false}, combo: 0}; SFL.G.slow = 0; SFL.G.hitstop = 0; })()")
+def pose_feet(path):
+    """(middle of the feet, bottom row) of a pose picture: the game swaps poses around these points."""
+    import numpy as np
+    from PIL import Image
+    A = np.array(Image.open(path).convert("RGBA"))[..., 3] > 128
+    ys, xs = np.where(A); y1 = ys.max(); cols = np.where(A[y1 - 50:y1 + 1].any(0))[0]
+    return (cols.min() + cols.max()) / 2, y1
 def calm(pg):
     pg.wait_for_function("SFL.G.phase === 'fight'", timeout=8000); pg.evaluate(CALM)
 URL = "file://" + REPO + "/fighting.html"
@@ -65,7 +72,11 @@ with sync_playwright() as p:
     calm(pg)
     poses = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); f.state = 'idle'; SFL.press('punch');
       for (let i = 0; i < 40; i++) { seen.add(SFL.spriteOf(f).pose + ':' + f.state); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
-    ok("Marcus's guard, punch and hit pictures load (1024x1024)", pg.evaluate("['guard','punch','hit'].map(k => [SFL.SPRITES.B[k].naturalWidth, SFL.SPRITES.B[k].naturalHeight])") == [[1024, 1024]] * 3)
+    g = pose_feet(REPO + "/assets/fighting/marcus_01_guardia.png")
+    for k in ["02_punch", "03_hit", "06_elbow"]:
+        f = pose_feet(REPO + f"/assets/fighting/marcus_{k}.png")
+        ok(f"marcus_{k} lines up with the guard: feet middle {f[0]:.0f} vs {g[0]:.0f}, floor {f[1]} vs {g[1]} (no jump)", abs(f[0] - g[0]) <= 25 and abs(f[1] - g[1]) <= 2)
+    ok("Marcus's guard, punch, hit and elbow pictures load (1024x1024)", pg.evaluate("['guard','punch','hit','elbow'].map(k => [SFL.SPRITES.B[k].naturalWidth, SFL.SPRITES.B[k].naturalHeight])") == [[1024, 1024]] * 4)
     ok("the rival versions (Daiki, Dex) keep the drawn look", pg.evaluate("SFL.ROSTER.filter(d => d.alt && 'sprite' in d.alt).every(d => d.alt.sprite === null)"))
     ok(f"Kenji shows the punch picture while punching, then the guard again ({poses})", "punch:attack" in poses and "guard:idle" in poses)
     pg.wait_for_timeout(600)
@@ -147,6 +158,10 @@ with sync_playwright() as p:
     mposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); f.state = 'hit'; f.stun = 0.3;
       for (let i = 0; i < 40; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
     ok(f"Marcus shows his hit picture when he is hit ({mposes})", "Marcus:hit" in mposes)
+    pg.wait_for_timeout(300); calm(pg); pg.evaluate("SFL.active(1).x = SFL.active(0).x + 70 * SFL.active(0).dir")
+    mposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); SFL.press('punch');
+      for (let i = 0; i < 30; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose + ':' + (f.move || '')); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
+    ok(f"Marcus throws his elbow up close with the elbow picture ({mposes})", "Marcus:elbow:elbow" in mposes)
     # controls: inside the screen and not on top of each other
     def boxes():
         return pg.evaluate("[...document.querySelectorAll('#controls .ctl')].map(e=>{const r=e.getBoundingClientRect();return [e.id,r.left,r.top,r.right,r.bottom]})")
