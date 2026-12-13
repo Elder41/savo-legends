@@ -1,8 +1,8 @@
 -- SAVO LEGENDS migration 0007: anti-abuse log.
 --
 -- ADDITIVE ONLY: one new table and its indexes. No existing table, column or row is changed.
--- NOT APPLIED. Apply only with the owner's written authorization (paste into the D1 console, or
---   npx wrangler d1 migrations apply savo-legends-db --remote).
+-- APPLIED by the owner in the D1 console on 2026-12-13, after a read-only schema check and a Time
+--   Travel bookmark (000001a6-00000111-00005140-7c44b891574b1fabe92dd29ac9e65475).
 -- Until it runs, the Worker simply logs nothing: every protection still works without it.
 --
 -- One row per signal for the owner to review: a daily limit reached, starter items refused on a
