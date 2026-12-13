@@ -4038,7 +4038,7 @@ signInBtn.addEventListener("click", async () => {
     for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
     if (boss) list.splice(3, 0, "boss");
     const m = levelMul(L);
-    return { list, interval: boss ? 1.5 : Math.max(0.85, (L <= 20 ? 1.85 - 0.027 * (L - 1) : 1.45 - 0.006 * L) - 0.08 * (w - 1)), hpMul: m.hp, dmgMul: m.dmg, spdMul: m.spd, bossMul: (0.6 + L / 500) * m.now.hp / m.hp * 0.7 * (1 + 0.1 * 0.22 * L) / (1 + 0.2 * 0.22 * L) * (L >= 30 ? 0.85 : 1), bossBite: Math.sqrt(m.now.dmg) * (L >= 30 ? 0.9 : 1) };
+    return { list, interval: boss ? 1.5 : Math.max(0.85, (L <= 20 ? 1.85 - 0.027 * (L - 1) : 1.45 - 0.006 * L) - 0.08 * (w - 1)), hpMul: m.hp, dmgMul: m.dmg, spdMul: m.spd, bossMul: (0.6 + L / 500) * m.now.hp / m.hp * 0.7 * (1 + 0.1 * 0.22 * L) / (1 + 0.2 * 0.22 * L) * (L >= 30 ? 0.85 : 1) * (bossName(L) === "Giant Turtle" ? 0.82 : 1) /* owner, 2026-12-13: Giant Turtle (level 100) -18% life */, bossBite: Math.sqrt(m.now.dmg) * (L >= 30 ? 0.9 : 1) };
   }
 
   // ---------------------------------------------------------------- practice progress and upgrades
