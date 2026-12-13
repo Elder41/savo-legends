@@ -41,6 +41,14 @@ DAILY_MISSIONS_ENABLED = "true"
 # To turn off again: remove this line.
 NEW_MATERIALS_ENABLED = "true"
 
+# Swamp Defense weapon shop (KLV only, one of each weapon per wallet): CLOSED. Nothing is set yet.
+# Weapons play differently but are not stronger than the free rifle, so every level stays beatable for free.
+# To test with the owner's wallet only, add (with the owner's written approval of the prices):
+#   SWAMP_WEAPONS_TEST_WALLETS = "klv1egf0ls9utkgxxn2avnuvq5nzau5jzdd483340eaq3zkjgxvdjrvqxvc4zg"
+#   SWAMP_WEAPON_PRICES = '{"smg":"<KLV>","harpoon":"<KLV>","flamer":"<KLV>"}'
+# Payments go to SHOP_RECEIVER_WALLET (or SWAMP_WEAPONS_RECEIVER_WALLET if set).
+# To open to every player afterwards: SWAMP_WEAPONS_ENABLED = "true".
+
 # ---- SAVO Lucky Wheel: current state ----------------------------------------------------------------
 # (1) Connection and cron: ACTIVE. The [[services]] binding to the reward signer (savo-rewards-signer,
 #     deployed by the owner on 2026-12-09) and the every-minute cron below are on. While payouts are

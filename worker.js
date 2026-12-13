@@ -1604,7 +1604,7 @@ async function handleShopAction(request, env, action) {
     const txHash = typeof body.txHash === "string" ? body.txHash.trim().toLowerCase() : "";
     if (!/^[0-9a-f]{24}$/.test(orderId) || !KLV_TX_HASH.test(txHash)) return json(request, { ok: false, error: "Invalid payment details." }, 400);
     const order = await db.prepare("SELECT * FROM shop_orders WHERE id = ?").bind(orderId).first();
-    if (!order || order.wallet !== wallet) return json(request, { ok: false, error: "Unknown order." }, 404);
+    if (!order || order.wallet !== wallet || !Object.prototype.hasOwnProperty.call(SHOP_PRODUCTS, order.product)) return json(request, { ok: false, error: "Unknown order." }, 404);
     if (order.status === "delivered") {
       if (order.tx_hash === txHash) {
         const mine = await readProgressRow(db, wallet);
@@ -1649,6 +1649,168 @@ async function handleShopAction(request, env, action) {
       }
       if (await paymentHashUsed(db, txHash)) return json(request, { ok: false, error: "This payment was already used." }, 409);
     }
+    return json(request, { ok: false, error: "The shop is busy. Please try again." }, 409);
+  }
+  return json(request, { ok: false, error: "Unknown action." }, 404);
+}
+
+// ---- Swamp Defense weapon shop ---------------------------------------------------------------------
+// Swamp Defense weapons are bought with KLV only, once per wallet, and stay owned forever. The server
+// only records WHO OWNS WHICH WEAPON (delivered rows in shop_orders with product "sdw:<id>"); the game
+// itself is practice and gives no SAVO, KLV or items. Weapons play differently but are not stronger than
+// the free rifle, so every level stays beatable without buying anything.
+//
+// CLOSED unless SWAMP_WEAPONS_ENABLED is "true" (or SWAMP_WEAPONS_TEST_WALLETS lists test wallets), a
+// valid receiver wallet exists (SWAMP_WEAPONS_RECEIVER_WALLET, else SHOP_RECEIVER_WALLET) and the weapon
+// has a price in SWAMP_WEAPON_PRICES (JSON, KLV), e.g. {"smg":"100","harpoon":"150","flamer":"200"}.
+const SWAMP_WEAPONS = {
+  smg: { name: "Swamp SMG", style: "Very fast bursts" },
+  harpoon: { name: "Harpoon Gun", style: "Pierces through a whole line" },
+  flamer: { name: "Flamethrower", style: "Short-range fire cone" }
+};
+const SWAMP_PREFIX = "sdw:";
+function swampWeaponConfig(env) {
+  const pick = v => (typeof v === "string" ? v.trim() : "");
+  const receiver = pick(env.SWAMP_WEAPONS_RECEIVER_WALLET) || pick(env.SHOP_RECEIVER_WALLET);
+  let prices = {};
+  try { prices = env.SWAMP_WEAPON_PRICES ? JSON.parse(env.SWAMP_WEAPON_PRICES) : {}; } catch { prices = {}; }
+  const units = {};
+  for (const id of Object.keys(SWAMP_WEAPONS)) {
+    const u = prices && typeof prices === "object" && prices[id] !== undefined ? parseKlvUnits(String(prices[id])) : null;
+    if (u) units[id] = u;
+  }
+  const receiverOk = !!decodeKleverAddress(receiver);
+  const testWallets = pick(env.SWAMP_WEAPONS_TEST_WALLETS).split(",").map(w => w.trim()).filter(w => decodeKleverAddress(w));
+  const enabled = env.SWAMP_WEAPONS_ENABLED === "true" && receiverOk;
+  const testMode = !enabled && receiverOk && testWallets.length > 0;
+  const openFor = wallet => enabled || (testMode && !!wallet && testWallets.includes(wallet));
+  return { enabled, testMode, openFor, receiver, units, api: (env.KLEVER_API || "https://api.mainnet.klever.org").replace(/\/+$/, "") };
+}
+async function swampOwned(db, wallet) {
+  const rows = await db.prepare("SELECT DISTINCT product FROM shop_orders WHERE wallet = ? AND status = 'delivered' AND product LIKE 'sdw:%'").bind(wallet).all();
+  return (rows.results || []).map(r => String(r.product).slice(SWAMP_PREFIX.length)).filter(id => Object.prototype.hasOwnProperty.call(SWAMP_WEAPONS, id)).sort();
+}
+function publicSwampOrder(o, now) {
+  const p = publicOrder(o, now);
+  return { ...p, product: undefined, weapon: String(o.product).slice(SWAMP_PREFIX.length) };
+}
+
+async function handleSwampWeaponList(request, env) {
+  const cfg = swampWeaponConfig(env);
+  const session = env.PLAYER_SESSION_SECRET ? await verifyPlayerSession(request, env) : null;
+  const wallet = session && session.walletAddress;
+  const open = cfg.openFor(wallet);
+  // Ownership is shown to every signed-in player, even while the shop is closed (bought weapons stay).
+  const owned = wallet ? await swampOwned(env.DB, wallet) : [];
+  const weapons = Object.entries(SWAMP_WEAPONS).map(([id, w]) => ({
+    id, name: w.name, style: w.style, owned: owned.includes(id),
+    price_klv: open && cfg.units[id] ? formatKlv(cfg.units[id]) : null,
+    available: open && !!cfg.units[id] && !owned.includes(id)
+  }));
+  return json(request, { ok: true, enabled: open, testMode: open && !cfg.enabled, signedIn: !!wallet, owned, weapons });
+}
+
+async function handleSwampWeaponAction(request, env, action) {
+  if (!env.PLAYER_SESSION_SECRET) return json(request, { ok: false, error: "Player sign-in is not enabled yet." }, 503);
+  const cfg = swampWeaponConfig(env);
+  if (!cfg.enabled && !cfg.testMode) return json(request, { ok: false, error: "The weapon shop is not open yet." }, 503);
+  const session = await verifyPlayerSession(request, env);
+  if (!session) return json(request, { ok: false, error: cfg.enabled ? "Sign in with Klever Wallet to buy." : "The weapon shop is not open yet." }, cfg.enabled ? 401 : 503);
+  const wallet = session.walletAddress;
+  if (!cfg.openFor(wallet)) return json(request, { ok: false, error: "The weapon shop is not open yet." }, 503);
+  const limit = await checkChatRateLimit(env.DB, request, "action", 60);
+  if (!limit.allowed) return json(request, { ok: false, error: "Too many actions. Wait a moment." }, 429);
+  let body = {};
+  const text = await request.text();
+  if (text.length > 1024) return json(request, { ok: false, error: "Request too large." }, 413);
+  if (text) { try { body = JSON.parse(text); } catch { return json(request, { ok: false, error: "Invalid JSON body." }, 400); } }
+  const db = env.DB;
+  const now = nowSeconds();
+
+  if (action === "order") {
+    const weapon = body.weapon;
+    if (typeof weapon !== "string" || !Object.prototype.hasOwnProperty.call(SWAMP_WEAPONS, weapon) || !cfg.units[weapon]) {
+      return json(request, { ok: false, error: "This weapon is not for sale." }, 400);
+    }
+    if (wallet === cfg.receiver) return json(request, { ok: false, error: "The shop wallet cannot buy from the shop." }, 409);
+    const product = SWAMP_PREFIX + weapon;
+    if ((await swampOwned(db, wallet)).includes(weapon)) return json(request, { ok: false, error: "You already own this weapon." }, 409);
+    // One open order per weapon: asking again returns the same order (same price, same reference).
+    const open = await db.prepare("SELECT * FROM shop_orders WHERE wallet = ? AND product = ? AND status = 'pending' AND expires_at > ? ORDER BY created_at DESC LIMIT 1")
+      .bind(wallet, product, now).first();
+    if (open) return json(request, { ok: true, result: { order: publicSwampOrder(open, now), reused: true } });
+    const id = randomId();
+    const results = await runGuardedBatch(db, [
+      guardStatement(db, "(SELECT COUNT(*) FROM shop_orders WHERE wallet = ? AND status = 'pending' AND expires_at > ?) < ?", wallet, now, SHOP_MAX_PENDING_ORDERS),
+      guardStatement(db, "NOT EXISTS (SELECT 1 FROM shop_orders WHERE wallet = ? AND product = ? AND status = 'pending' AND expires_at > ?)", wallet, product, now),
+      guardStatement(db, "NOT EXISTS (SELECT 1 FROM shop_orders WHERE wallet = ? AND product = ? AND status = 'delivered')", wallet, product),
+      db.prepare("INSERT INTO shop_orders (id, wallet, product, price_units, receiver, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .bind(id, wallet, product, cfg.units[weapon], cfg.receiver, now, now + SHOP_ORDER_SECONDS)
+    ]);
+    if (!results) return json(request, { ok: false, error: "Finish or wait for your other orders first." }, 409);
+    const order = await db.prepare("SELECT * FROM shop_orders WHERE id = ?").bind(id).first();
+    return json(request, { ok: true, result: { order: publicSwampOrder(order, now) } });
+  }
+
+  if (action === "confirm") {
+    const orderId = typeof body.orderId === "string" ? body.orderId : "";
+    const txHash = typeof body.txHash === "string" ? body.txHash.trim().toLowerCase() : "";
+    if (!/^[0-9a-f]{24}$/.test(orderId) || !KLV_TX_HASH.test(txHash)) return json(request, { ok: false, error: "Invalid payment details." }, 400);
+    const order = await db.prepare("SELECT * FROM shop_orders WHERE id = ?").bind(orderId).first();
+    if (!order || order.wallet !== wallet || !String(order.product).startsWith(SWAMP_PREFIX)) return json(request, { ok: false, error: "Unknown order." }, 404);
+    const weapon = String(order.product).slice(SWAMP_PREFIX.length);
+    if (order.status === "delivered") {
+      if (order.tx_hash === txHash) return json(request, { ok: true, result: { orderId, weapon, alreadyDelivered: true }, owned: await swampOwned(db, wallet) });
+      return json(request, { ok: false, error: "This order was already paid with another transaction." }, 409);
+    }
+    if (order.status === "refund_needed") {
+      return json(request, { ok: false, error: "You already owned this weapon when this payment arrived. It is recorded for a refund." }, 409);
+    }
+    // Another request may have just delivered this very order with this payment: answer as delivered.
+    const usedNow = async () => {
+      const cur = await db.prepare("SELECT status, tx_hash FROM shop_orders WHERE id = ?").bind(orderId).first();
+      if (cur && cur.status === "delivered" && cur.tx_hash === txHash) return json(request, { ok: true, result: { orderId, weapon, alreadyDelivered: true }, owned: await swampOwned(db, wallet) });
+      if (cur && cur.status === "refund_needed" && cur.tx_hash === txHash) return json(request, { ok: false, refundNeeded: true, error: "You already owned this weapon when this payment arrived. It is recorded for a refund." }, 409);
+      return json(request, { ok: false, error: "This payment was already used." }, 409);
+    };
+    if (await paymentHashUsed(db, txHash)) return await usedNow();
+    let lookup;
+    try { lookup = await fetchKleverTransaction(cfg, txHash); }
+    catch { return json(request, { ok: false, pending: true, error: "Could not reach the Klever network. Trying again…" }, 202); }
+    if (!lookup.found) return json(request, { ok: false, pending: true, error: "Waiting for the blockchain to confirm the payment…" }, 202);
+    const problem = checkShopPayment(lookup.tx, order);
+    if (problem) return json(request, { ok: false, error: problem }, 409);
+
+    const markUsed = db.prepare("INSERT INTO used_payments (tx_hash, source, reference, wallet) VALUES (?, 'swamp-weapon', ?, ?)").bind(txHash, orderId, wallet);
+    const notUsed = [
+      guardStatement(db, "NOT EXISTS (SELECT 1 FROM used_payments WHERE tx_hash = ?)", txHash),
+      guardStatement(db, "NOT EXISTS (SELECT 1 FROM klv_payments WHERE tx_hash = ?)", txHash)
+    ];
+    // A valid payment is honoured even if the order expired meanwhile: the player paid for it.
+    const delivered = await runGuardedBatch(db, [
+      guardStatement(db, "EXISTS (SELECT 1 FROM shop_orders WHERE id = ? AND wallet = ? AND status = 'pending')", orderId, wallet),
+      guardStatement(db, "NOT EXISTS (SELECT 1 FROM shop_orders WHERE wallet = ? AND product = ? AND status = 'delivered')", wallet, order.product),
+      ...notUsed,
+      db.prepare("UPDATE shop_orders SET status = 'delivered', tx_hash = ?, delivered_at = CURRENT_TIMESTAMP WHERE id = ?").bind(txHash, orderId),
+      markUsed
+    ]);
+    if (delivered) return json(request, { ok: true, result: { orderId, weapon, txHash }, owned: await swampOwned(db, wallet) });
+
+    const again = await db.prepare("SELECT status, tx_hash FROM shop_orders WHERE id = ?").bind(orderId).first();
+    if (again && again.status === "delivered") {
+      if (again.tx_hash === txHash) return json(request, { ok: true, result: { orderId, weapon, alreadyDelivered: true }, owned: await swampOwned(db, wallet) });
+      return json(request, { ok: false, error: "This order was already paid with another transaction." }, 409);
+    }
+    if (await paymentHashUsed(db, txHash)) return await usedNow();
+    // The weapon was already owned (paid through an older order): keep the payment on record for a refund.
+    const refund = await runGuardedBatch(db, [
+      guardStatement(db, "EXISTS (SELECT 1 FROM shop_orders WHERE id = ? AND wallet = ? AND status = 'pending')", orderId, wallet),
+      ...notUsed,
+      db.prepare("UPDATE shop_orders SET status = 'refund_needed', tx_hash = ? WHERE id = ?").bind(txHash, orderId),
+      markUsed
+    ]);
+    if (refund) return json(request, { ok: false, refundNeeded: true, error: "You already owned this weapon when this payment arrived. It is recorded for a refund." }, 409);
+    if (await paymentHashUsed(db, txHash)) return await usedNow();
     return json(request, { ok: false, error: "The shop is busy. Please try again." }, 409);
   }
   return json(request, { ok: false, error: "Unknown action." }, 404);
@@ -2594,6 +2756,12 @@ export default {
       }
       if (["/api/player/shop/order", "/api/player/shop/confirm"].includes(url.pathname) && request.method === "POST") {
         return await handleShopAction(request, env, url.pathname.slice("/api/player/shop/".length));
+      }
+      if (url.pathname === "/api/swamp/weapons" && request.method === "GET") {
+        return await handleSwampWeaponList(request, env);
+      }
+      if (["/api/player/swamp-weapons/order", "/api/player/swamp-weapons/confirm"].includes(url.pathname) && request.method === "POST") {
+        return await handleSwampWeaponAction(request, env, url.pathname.slice("/api/player/swamp-weapons/".length));
       }
       if (url.pathname === "/api/market/klv-offers" && request.method === "GET") {
         return await handleKlvMarketList(request, env);
