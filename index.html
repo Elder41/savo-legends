@@ -1293,6 +1293,32 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     async shop(action, body) {
       return await serverAction("shop/" + action, body);
     },
+    // Swamp Defense weapon shop. Ownership only: no game progress changes, so the answer is not
+    // applied as progress (unlike serverAction).
+    async swampWeaponList() {
+      const headers = { "Accept": "application/json" };
+      if (token) headers.Authorization = "Bearer " + token;
+      try {
+        const { response, data } = await fetchJsonWithTimeout(API + "/api/swamp/weapons", { headers, cache: "no-store" });
+        return response.ok && data && data.ok ? data : null;
+      } catch (e) { return null; }
+    },
+    async swampWeapon(action, body) {
+      if (!token) return { error: "Sign in with Klever Wallet to buy." };
+      const mySession = sessionId;
+      let response, data = {};
+      try {
+        ({ response, data } = await fetchJsonWithTimeout(API + "/api/player/swamp-weapons/" + action, {
+          method: "POST",
+          headers: { "Accept": "application/json", "Content-Type": "application/json", "Authorization": "Bearer " + token },
+          body: JSON.stringify(body || {}), cache: "no-store"
+        }));
+      } catch (e) { return { error: "Connection problem. Please try again." }; }
+      if (mySession !== sessionId) return { error: "You switched wallets. Please try again." };
+      if (response.status === 429) return { error: "Too many actions. Wait a moment." };
+      if (!response.ok || !data.ok) return { error: (data && data.error) || "Action failed. Please try again.", pending: !!(data && data.pending), refundNeeded: !!(data && data.refundNeeded) };
+      return { data };
+    },
     // Daily missions (Stage 2): the server counts progress and pays game rewards once a day.
     async missionClaim(mission) {
       return await serverAction("missions/claim", { mission });
@@ -1872,6 +1898,53 @@ async function shopConfirmLoop(orderId,txHash){
   status.textContent="The payment is still being confirmed. It is saved in this browser; open the Shop again later to finish. Transaction: "+txHash;
   return false;
 }
+// ---- Swamp Defense weapon shop: the bridge the game uses (window.savoSwampWeapons) ----
+// Same flow as the pickaxe shop: order -> pay in Klever Wallet with the order reference -> the server
+// checks the payment on the blockchain and records the weapon. Unconfirmed payments are kept in this
+// browser per wallet and finished the next time the weapon list is loaded.
+const swPendingKey=()=>{const w=typeof window.savoActiveWallet==="function"?window.savoActiveWallet():null;return w?"savoSwampWeaponPending:"+w:null;};
+function swPendingList(){const k=swPendingKey();if(!k)return[];try{const v=JSON.parse(localStorage.getItem(k)||"[]");return Array.isArray(v)?v.filter(x=>x&&typeof x.orderId==="string"&&typeof x.txHash==="string"):[];}catch(e){return[];}}
+function swPendingSave(list){const k=swPendingKey();if(!k)return;try{list.length?localStorage.setItem(k,JSON.stringify(list.slice(-10))):localStorage.removeItem(k);}catch(e){}}
+async function swConfirmLoop(orderId,txHash,say,tries){
+  for(let i=0;i<tries;i++){
+    const r=await window.savoServer.swampWeapon("confirm",{orderId,txHash});
+    if(!r.error){swPendingSave(swPendingList().filter(x=>x.txHash!==txHash));say(r.data.result&&r.data.result.alreadyDelivered?"This weapon was already delivered.":"Purchase complete! The weapon is yours.");return r.data.owned||null;}
+    if(!r.pending){if(!/Connection problem|switched wallets|Too many actions|busy/i.test(r.error))swPendingSave(swPendingList().filter(x=>x.txHash!==txHash));say(r.error);return null;}
+    say(r.error);await new Promise(ok=>setTimeout(ok,3000));
+  }
+  say("The payment is still being confirmed. It is saved on this phone; open Weapons again later to finish. Transaction: "+txHash);
+  return null;
+}
+let swResuming=false;
+window.savoSwampWeapons={
+  async list(){
+    if(!window.savoServer||typeof window.savoServer.swampWeaponList!=="function")return{enabled:false,signedIn:false,owned:[],weapons:[]};
+    if(!swResuming&&marketToken()&&swPendingList().length){swResuming=true;try{for(const x of swPendingList())await swConfirmLoop(x.orderId,x.txHash,()=>{},1);}finally{swResuming=false;}}
+    const data=await window.savoServer.swampWeaponList();
+    if(!data)throw new Error("weapon shop unavailable");
+    return data;
+  },
+  async buy(weapon,say){
+    say=typeof say==="function"?say:()=>{};
+    if(!marketToken()||!window.savoServer||typeof window.savoServer.swampWeapon!=="function"){say("Sign in with Klever Wallet to buy.");return null;}
+    say("Creating your order...");
+    const r=await window.savoServer.swampWeapon("order",{weapon});
+    if(r.error){say(r.error);return null;}
+    const order=r.data.result.order;
+    const names={smg:"Swamp SMG",harpoon:"Harpoon Gun",flamer:"Flamethrower"};
+    if(!window.confirm("Buy "+(names[order.weapon]||"this weapon")+" for "+order.klv+" KLV?\n\nPayment to the SAVO shop wallet "+order.receiver.slice(0,6)+"…"+order.receiver.slice(-4)+"\nOrder reference: "+order.memo+"\n\nKlever also charges a network fee. Blockchain payments cannot be undone.")){say("Purchase cancelled. No KLV was moved.");return null;}
+    if(typeof window.savoKleverPay!=="function"){say("Klever Wallet payments are not available on this page. Open SAVO LEGENDS in the Klever Wallet app.");return null;}
+    say("Approve the payment in Klever Wallet...");
+    let txHash;
+    // The order reference (memo) is required: never send this payment without it.
+    try{txHash=await window.savoKleverPay([{receiver:order.receiver,units:order.units}],order.memo,window.savoActiveWallet(),true);}
+    catch(e){say("Payment not sent: "+(e&&e.message?e.message:"cancelled")+". No KLV was moved.");return null;}
+    const list=swPendingList();list.push({orderId:order.id,txHash});swPendingSave(list);
+    say("Payment sent ("+txHash.slice(0,10)+"…). Waiting for the blockchain to confirm...");
+    const owned=await swConfirmLoop(order.id,txHash,say,40);
+    return owned?{owned}:null;
+  }
+};
 let shopResuming=false;
 async function shopResumePending(){
   if(shopResuming||shopPaying||!marketToken())return;
@@ -3854,6 +3927,12 @@ signInBtn.addEventListener("click", async () => {
  * on the right, the SAVO LEGENDS / SWAMP DEFENSE logo, "Wave x/5", the life bar with a heart,
  * the coin counter, four item buttons and the round fire button.
  *
+ * SHOP WEAPONS. The Swamp SMG, Harpoon Gun and Flamethrower are bought with KLV (once, owned forever)
+ * through window.savoSwampWeapons, which the main page provides (server + Klever Wallet). This file
+ * only asks that hook for the list of owned weapons and passes a "buy" tap to it. Shop weapons play
+ * differently but are NOT stronger than the free rifle (same or less damage per second), so every
+ * level stays beatable without buying anything.
+ *
  * PRACTICE ONLY. This file never calls the server, never reads or writes the inventory, wallets,
  * SAVO, KLV or NFTs. Its only storage is its own practice progress (levels, stars, practice
  * coins, upgrades) under the localStorage key "savoSwampDefense.v1" on this device. Practice coins
@@ -3890,8 +3969,18 @@ signInBtn.addEventListener("click", async () => {
 
   const WEAPONS = {
     rifle:    { name: "Rifle",   rate: 0.2,  dmg: 14, speed: 1300, pellets: 1, spread: 0 },
-    shotgun:  { name: "Shotgun", rate: 0.6,  dmg: 11, speed: 1150, pellets: 6, spread: 0.2 }
+    shotgun:  { name: "Shotgun", rate: 0.6,  dmg: 11, speed: 1150, pellets: 6, spread: 0.2 },
+    // Shop weapons (KLV). Rifle = 14 / 0.2 s = 70 damage per second; none of these is above it.
+    smg:      { name: "Swamp SMG",    rate: 0.08, dmg: 5.6, speed: 1450, pellets: 1, spread: 0.06, jitter: true, shop: true, style: "Very fast bursts" },
+    harpoon:  { name: "Harpoon Gun",  rate: 0.55, dmg: 30,  speed: 1050, pellets: 1, spread: 0, pierce: true, shop: true, style: "Pierces through a whole line" },
+    flamer:   { name: "Flamethrower", rate: 0.05, dmg: 3.5, speed: 620,  pellets: 1, spread: 0.16, jitter: true, life: 0.34, flame: true, shop: true, style: "Short-range fire cone" }
   };
+  const SHOP_IDS = ["smg", "harpoon", "flamer"];
+  // Weapons this wallet owns, as told by window.savoSwampWeapons (empty for guests).
+  let OWNED = new Set();
+  function setOwned(list) { OWNED = new Set((Array.isArray(list) ? list : []).filter(id => SHOP_IDS.includes(id))); if (G && WEAPONS[G.weapon].shop && !OWNED.has(G.weapon)) G.weapon = "rifle"; }
+  function weaponCycle() { return ["rifle", ...(G.shells > 0 ? ["shotgun"] : []), ...SHOP_IDS.filter(id => OWNED.has(id))]; }
+  function nextWeapon() { const list = weaponCycle(), i = list.indexOf(G.weapon); G.weapon = list[(i + 1) % list.length]; }
   const GRENADE = { dmg: 80, blast: 80, flight: 0.7 };
   const ROCKET = { dmg: 150, blast: 95, speed: 720 };
 
@@ -4142,11 +4231,12 @@ signInBtn.addEventListener("click", async () => {
     G.hero.fireT = w.rate / G.mul.rate; G.hero.recoil = 1;
     const m = muzzle();
     for (let i = 0; i < w.pellets; i++) {
-      const a = G.hero.aim + (w.pellets > 1 ? (i / (w.pellets - 1) - 0.5) * w.spread * 2 + rnd(-0.03, 0.03) : 0);
-      G.shots.push({ kind: "bullet", x: m.x, y: m.y, vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, dmg: w.dmg * G.mul.dmg, life: 1, weapon: G.weapon });
+      const a = G.hero.aim + (w.pellets > 1 ? (i / (w.pellets - 1) - 0.5) * w.spread * 2 + rnd(-0.03, 0.03) : w.jitter ? rnd(-w.spread, w.spread) : 0);
+      const life = w.life || 1;
+      G.shots.push({ kind: "bullet", x: m.x, y: m.y, vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, dmg: w.dmg * G.mul.dmg, life, life0: life, weapon: G.weapon, hit: w.pierce ? [] : null });
       G.stats.shots += 1;
     }
-    G.fx.push({ kind: "flash", x: m.x, y: m.y, t: 0, life: 0.08 });
+    if (!w.flame) G.fx.push({ kind: "flash", x: m.x, y: m.y, t: 0, life: 0.08 });
     updateHud();
   }
   function throwGrenade() {
@@ -4234,6 +4324,7 @@ signInBtn.addEventListener("click", async () => {
         if (e.dead) continue;
         const cy = ENEMY[e.type].air ? e.y : e.y - e.r * 0.9 * e.rise;
         if (Math.hypot(e.x - s.x, cy - s.y) < e.r + 6) {
+          if (s.hit) { if (s.hit.includes(e)) continue; s.hit.push(e); G.stats.hits += 1; damage(e, s.dmg, true); continue; }   // harpoon: goes through
           G.stats.hits += 1; s.life = 0;
           if (s.kind === "rocket") explode(s.x, s.y, ROCKET.blast, ROCKET.dmg * G.mul.dmg); else damage(e, s.dmg, true);
           break;
@@ -4296,7 +4387,7 @@ ${done ? (L >= LEVELS ? "<p>More worlds are coming. You can replay any level for
     document.getElementById("sdHpFill").style.width = (100 * G.cabin.hp / G.cabin.max) + "%";
     setText("sdScore", (P.coins + (G.state === "won" || G.state === "lost" ? 0 : G.stats.score)).toLocaleString("en-US"));
     const gun = document.getElementById("sdGun");
-    gun.innerHTML = (G.weapon === "rifle" ? ICON.bottle : ICON.shells) + `<b id="sdGunN">${G.weapon === "rifle" ? "\u221e" : G.shells}</b>`;
+    gun.innerHTML = (G.weapon === "shotgun" ? ICON.shells : WEAPONS[G.weapon].shop ? WICON[G.weapon] : ICON.bottle) + `<b id="sdGunN">${G.weapon === "shotgun" ? G.shells : "\u221e"}</b>`;
     gun.classList.toggle("on", !G.armed);
     setText("sdGrenadeN", G.grenades); setText("sdRocketN", G.rockets); setText("sdShieldN", G.shield.n);
     document.getElementById("sdGrenade").classList.toggle("on", G.armed === "grenade");
@@ -4332,7 +4423,7 @@ ${done ? (L >= LEVELS ? "<p>More worlds are coming. You can replay any level for
 <div class="sdGrid" id="sdGrid">${cells}</div>
 ${P.unlocked < L0 ? `<p class="sdPractice">Clear level ${L0 - 1} to open World ${wd}.</p>` : ""}
 ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${(wd === 2 ? [55, 60, 70, 80, 90, 100] : [25, 30, 35, 45, 50]).map(L => `<button type="button" class="sdCardBtn" data-sd="kit" data-l="${L}">Lv ${L}</button>`).join("")}</div>` : ""}
-<div class="sdRow"><button type="button" class="sdCardBtn go" data-sd="start">Play level ${P.unlocked}</button><button type="button" class="sdCardBtn" data-sd="upgrades">Upgrades</button><button type="button" class="sdCardBtn" data-sd="help">How to play</button><button type="button" class="sdCardBtn" data-sd="exit">Exit</button></div>
+<div class="sdRow"><button type="button" class="sdCardBtn go" data-sd="start">Play level ${P.unlocked}</button><button type="button" class="sdCardBtn" data-sd="upgrades">Upgrades</button><button type="button" class="sdCardBtn" data-sd="weapons">Weapons</button><button type="button" class="sdCardBtn" data-sd="help">How to play</button><button type="button" class="sdCardBtn" data-sd="exit">Exit</button></div>
 <p class="sdPractice">Practice mode \u00b7 progress is saved on this phone \u00b7 no SAVO, KLV or items are won or spent.</p></div>`);
     const nx = document.querySelector("#sdGrid .next"); if (nx && nx.scrollIntoView) nx.scrollIntoView({ block: "nearest" });
   }
@@ -4344,12 +4435,62 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${(wd === 2 ? [55, 60, 70,
       rows += `<div class="sdUp"><i class="ic">${UPG_ICON[k]()}</i><div class="tx"><b>${U.name}</b><span>Lv ${u}/${U.max} \u00b7 ${U.effect(u)}${max ? "" : " \u2192 " + U.effect(u + 1)}</span></div><button type="button" class="sdCardBtn${!max && P.coins >= c ? " go" : ""}" data-sd="buy" data-u="${k}" ${max || P.coins < c ? "disabled" : ""}>${max ? "MAX" : `<i>${ICON.coin}</i>${c.toLocaleString("en-US")}`}</button></div>`;
     }
     sheet(`<div class="sdCard sdShop"><h2>Upgrades</h2><div class="sdCoinLine"><i>${ICON.coin}</i><span id="sdShopCoins">${P.coins.toLocaleString("en-US")}</span> practice coins</div>${rows}
-<div class="sdRow"><button type="button" class="sdCardBtn go" data-sd="start">Play level ${P.unlocked}</button><button type="button" class="sdCardBtn" data-sd="map">Levels</button></div>
+<div class="sdRow"><button type="button" class="sdCardBtn go" data-sd="start">Play level ${P.unlocked}</button><button type="button" class="sdCardBtn" data-sd="weapons">Weapons</button><button type="button" class="sdCardBtn" data-sd="map">Levels</button></div>
 <p class="sdPractice">Practice coins are earned by playing and only buy these upgrades. They are not SAVO or KLV.</p></div>`);
+  }
+  // ---------------------------------------------------------------- weapon shop (KLV, via the main page)
+  const WICON = {
+    smg: `<svg viewBox="0 0 48 48"><rect x="6" y="20" width="16" height="10" rx="4" fill="#3a4a2e" stroke="#16180e" stroke-width="2"/><rect x="18" y="16" width="20" height="10" rx="2" fill="#5a6474" stroke="#16180e" stroke-width="2"/><rect x="36" y="19" width="9" height="4" rx="1.5" fill="#c8ced8" stroke="#16180e" stroke-width="1.5"/><rect x="24" y="25" width="6" height="14" rx="2" fill="#2a2e36" stroke="#16180e" stroke-width="2"/><circle cx="33" cy="14" r="2.5" fill="#7fffa0"/></svg>`,
+    harpoon: `<svg viewBox="0 0 48 48"><rect x="4" y="22" width="14" height="10" rx="4" fill="#7a4a24" stroke="#1b1220" stroke-width="2"/><rect x="14" y="20" width="18" height="9" rx="4" fill="#2a7a8a" stroke="#1b1220" stroke-width="2"/><path d="M24 24.5H40" stroke="#3a2a1a" stroke-width="3"/><path d="M46 24.5l-7-4 1.5 4-1.5 4z" fill="#e8eef4" stroke="#1b1220" stroke-width="1.5"/></svg>`,
+    flamer: `<svg viewBox="0 0 48 48"><ellipse cx="14" cy="32" rx="7" ry="6" fill="#d04a10" stroke="#1b1220" stroke-width="2"/><rect x="6" y="18" width="14" height="10" rx="4" fill="#6a2a12" stroke="#1b1220" stroke-width="2"/><rect x="16" y="19" width="16" height="8" rx="3" fill="#8a94a4" stroke="#1b1220" stroke-width="2"/><path d="M33 23c5-6 10-3 12 0-2 3-7 6-12 0z" fill="#ffb347" stroke="#c04a10" stroke-width="1.5"/></svg>`
+  };
+  let shopInfo = null, shopBusy = false, shopMsg = "";
+  const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+  async function refreshWeapons() {
+    const hook = window.savoSwampWeapons;
+    if (!hook || typeof hook.list !== "function") { shopInfo = { enabled: false, signedIn: false, weapons: [] }; return shopInfo; }
+    try { shopInfo = await hook.list(); } catch (e) { shopInfo = null; }
+    if (shopInfo && Array.isArray(shopInfo.owned)) setOwned(shopInfo.owned);
+    return shopInfo;
+  }
+  function weaponsSheet(loading) {
+    const info = shopInfo || { weapons: [] };
+    const byId = {}; for (const w of info.weapons || []) byId[w.id] = w;
+    let rows = "";
+    for (const id of SHOP_IDS) {
+      const W0 = WEAPONS[id], srv = byId[id] || {}, owned = OWNED.has(id);
+      let btn;
+      if (owned) btn = `<button type="button" class="sdCardBtn" disabled>\u2714 Owned</button>`;
+      else if (srv.available && srv.price_klv) btn = `<button type="button" class="sdCardBtn go" data-sd="wbuy" data-w="${id}" ${shopBusy ? "disabled" : ""}>${esc(srv.price_klv)} KLV</button>`;
+      else btn = `<button type="button" class="sdCardBtn" disabled>${loading ? "\u2026" : "Soon"}</button>`;
+      rows += `<div class="sdUp sdW" data-wid="${id}"><i class="ic">${WICON[id]}</i><div class="tx"><b>${W0.name}</b><span>${W0.style} \u00b7 not stronger than the rifle</span></div>${btn}</div>`;
+    }
+    let note;
+    if (loading) note = "Loading the weapon shop\u2026";
+    else if (!shopInfo) note = "Could not reach the weapon shop. Check your connection and try again.";
+    else if (!shopInfo.signedIn) note = "Sign in with Klever Wallet to buy weapons and use the ones you own.";
+    else if (!shopInfo.enabled) note = OWNED.size ? "Your weapons are ready: tap the weapon button during a level to switch." : "The weapon shop opens soon.";
+    else note = shopInfo.testMode ? "Test mode: the shop is open only for this wallet. Payments are real KLV." : "Pay once with KLV, keep the weapon forever. Klever adds its network fee (about 3 KLV).";
+    sheet(`<div class="sdCard sdShop"><h2>Weapons</h2><p class="sdPractice" id="sdWNote">${esc(note)}</p>${rows}
+<p class="sdPractice" id="sdWStatus" aria-live="polite">${esc(shopMsg)}</p>
+<div class="sdRow"><button type="button" class="sdCardBtn go" data-sd="start">Play level ${P.unlocked}</button><button type="button" class="sdCardBtn" data-sd="upgrades">Upgrades</button><button type="button" class="sdCardBtn" data-sd="map">Levels</button></div>
+<p class="sdPractice">Shop weapons play differently; they are never stronger than the free rifle, and every level can be won without buying anything. Bought with KLV only.</p></div>`);
+    if (loading) refreshWeapons().then(() => { if (opened && document.getElementById("sdWNote")) weaponsSheet(false); });
+  }
+  async function buyWeapon(id) {
+    const hook = window.savoSwampWeapons;
+    if (shopBusy || !SHOP_IDS.includes(id) || OWNED.has(id) || !hook || typeof hook.buy !== "function") return;
+    shopBusy = true; shopMsg = ""; weaponsSheet(false);
+    const say = (t) => { shopMsg = String(t || ""); const el = document.getElementById("sdWStatus"); if (el) el.textContent = shopMsg; };
+    try {
+      const r = await hook.buy(id, say);
+      if (r && Array.isArray(r.owned)) setOwned(r.owned);
+    } catch (e) { say("Purchase failed: " + (e && e.message ? e.message : "unknown error")); }
+    finally { shopBusy = false; await refreshWeapons(); if (opened && document.getElementById("sdWNote")) weaponsSheet(false); }
   }
   function helpSheet() {
     sheet(`<div class="sdCard"><h2>How to play</h2><p>Crocodiles are rising from the swamp. Defend the cabin!</p>
-<div class="sdHelp">\u{1f446} Touch the swamp to aim. Hold the <b>\u2316 button</b> (or your finger) to fire.<br>\u{1f37e} Tap the first button to switch <b>Rifle \u221e / Shotgun</b>.<br>\u{1f4a3} <b>Grenade</b> and \u{1f680} <b>Rocket</b>: tap, then aim and fire.<br>\u{1f6e1}\ufe0f <b>Shield</b>: protects the cabin for a few seconds.<br>\u2b50 Each level has ${WAVES} waves. Keep the cabin above 70% for 3 stars.<br>\u{1f451} Every 10th level: the <b>Swamp King</b>.<br>\u{1f422} World 2: <b>Shell Turtles</b> block most bullets. Hit them while they bite, or use grenades and rockets.<br>\u{1fa99} Coins buy <b>upgrades</b> between levels.</div>
+<div class="sdHelp">\u{1f446} Touch the swamp to aim. Hold the <b>\u2316 button</b> (or your finger) to fire.<br>\u{1f37e} Tap the first button to switch <b>Rifle \u221e / Shotgun</b> and any weapon you own.<br>\u{1f4a3} <b>Grenade</b> and \u{1f680} <b>Rocket</b>: tap, then aim and fire.<br>\u{1f6e1}\ufe0f <b>Shield</b>: protects the cabin for a few seconds.<br>\u2b50 Each level has ${WAVES} waves. Keep the cabin above 70% for 3 stars.<br>\u{1f451} Every 10th level: the <b>Swamp King</b>.<br>\u{1f422} World 2: <b>Shell Turtles</b> block most bullets. Hit them while they bite, or use grenades and rockets.<br>\u{1fa99} Coins buy <b>upgrades</b> between levels.</div>
 <div class="sdRow"><button type="button" class="sdCardBtn go" data-sd="map">Back</button></div></div>`);
   }
   function pause() {
@@ -4589,6 +4730,24 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${(wd === 2 ? [55, 60, 70,
     } else if (G.armed === "grenade") {
       c.beginPath(); c.ellipse(24, -2, 10, 12, 0, 0, TAU); paint(c, rad(c, 20, -7, 1, 13, "#9fd06a", "#4f8a2e", "#2a5a1a"));
       rr(c, 20, -16, 8, 5, 1); paint(c, "#8a8f9a", 1.5);
+    } else if (G.weapon === "smg") {
+      rr(c, -8, -5, 30, 13, 5); paint(c, lin(c, 0, -5, 0, 8, "#4a5a3a", "#2e3a24", "#1a2214"));
+      rr(c, 20, -8, 34, 13, 3); paint(c, lin(c, 0, -8, 0, 5, "#5a6474", "#343a46", "#1e222a"));
+      rr(c, 52, -4, 18, 6, 2); paint(c, lin(c, 0, -4, 0, 2, "#c8ced8", "#7a8494"), 2);
+      rr(c, 30, 4, 8, 18, 2); paint(c, lin(c, 0, 4, 0, 22, "#3a404e", "#16181e"), 2);
+      c.beginPath(); c.arc(46, -10, 3, 0, TAU); paint(c, "#7fffa0", 1.5);
+    } else if (G.weapon === "harpoon") {
+      rr(c, -8, -6, 30, 15, 6); paint(c, lin(c, 0, -6, 0, 9, "#8a5a30", "#5a3418", "#2e1a0a"));
+      rr(c, 20, -7, 44, 12, 5); paint(c, lin(c, 0, -7, 0, 5, "#3a8a9a", "#1f5a66", "#0e2e36"));
+      c.strokeStyle = "#3a2a1a"; c.lineWidth = 3.5; c.beginPath(); c.moveTo(40, -1); c.lineTo(82, -1); c.stroke();
+      c.beginPath(); c.moveTo(92, -1); c.lineTo(80, -7); c.lineTo(83, -1); c.lineTo(80, 5); c.closePath(); paint(c, "#dfe6ee", 1.5);
+      rr(c, 28, 4, 9, 13, 3); paint(c, "#2a3a40", 2);
+    } else if (G.weapon === "flamer") {
+      rr(c, -8, -6, 30, 15, 6); paint(c, lin(c, 0, -6, 0, 9, "#8a3a1a", "#5a2010", "#2e0e06"));
+      c.beginPath(); c.ellipse(14, 14, 9, 7, 0, 0, TAU); paint(c, rad(c, 11, 11, 1, 10, "#ffb04a", "#d04a10", "#7a2006"), 2);
+      rr(c, 20, -7, 30, 12, 4); paint(c, lin(c, 0, -7, 0, 5, "#9aa4b4", "#5a6474", "#2e3440"));
+      rr(c, 48, -5, 22, 8, 3); paint(c, lin(c, 0, -5, 0, 3, "#5a5f6a", "#2a2e36"), 2);
+      glow(c, 72, -1, 9, "rgba(120,190,255,.55)");
     } else if (G.weapon === "shotgun") {
       rr(c, -8, -6, 32, 15, 6); paint(c, lin(c, 0, -6, 0, 9, "#a8703c", "#6b4426", "#3a2212"));
       rr(c, 22, -9, 50, 8, 3); paint(c, lin(c, 0, -9, 0, -1, "#d8dde6", "#8a95a8", "#4a5060"), 2);
@@ -4808,7 +4967,9 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${(wd === 2 ? [55, 60, 70,
     for (const s of G.shots) {
       if (s.kind === "grenade") { c.save(); c.translate(s.x, s.y); c.rotate(s.spin); c.beginPath(); c.ellipse(0, 0, 7, 8.5, 0, 0, TAU); paint(c, rad(c, -2, -3, 0.5, 9, "#bfe88a", "#4f8a2e", "#24501a"), 1.8); rr(c, -3, -11, 6, 4, 1); paint(c, "#9aa0aa", 1.2); c.restore(); }
       else if (s.kind === "rocket") { c.save(); c.translate(s.x, s.y); c.rotate(Math.atan2(s.vy, s.vx)); glow(c, -18, 0, 16, "rgba(255,170,60,.6)"); rr(c, -14, -4.5, 22, 9, 4.5); paint(c, lin(c, 0, -4.5, 0, 4.5, "#ffffff", "#c8ccd4", "#8a909a"), 1.5); c.beginPath(); c.moveTo(8, -4.5); c.quadraticCurveTo(17, 0, 8, 4.5); c.closePath(); paint(c, "#e23a2a", 1.5); c.fillStyle = "#fff3b0"; c.beginPath(); c.arc(-16, 0, 3 + Math.random() * 2, 0, TAU); c.fill(); c.restore(); }
-      else { const a = Math.atan2(s.vy, s.vx); c.save(); c.translate(s.x, s.y); c.rotate(a); c.fillStyle = lin(c, -26, 0, 4, 0, "rgba(255,220,120,0)", "rgba(255,236,150,.9)", "#fffbe0"); rr(c, -26, -1.6, 30, 3.2, 1.6); c.fill(); c.restore(); }
+      else if (s.weapon === "flamer") { const k = 1 - s.life / s.life0, r = 7 + 20 * k; glow(c, s.x, s.y, r * 1.6, `rgba(255,140,40,${(0.45 * (1 - k)).toFixed(2)})`); c.fillStyle = `rgba(255,${(230 - 150 * k) | 0},${(120 - 100 * k) | 0},${(0.85 * (1 - k * 0.8)).toFixed(2)})`; c.beginPath(); c.arc(s.x, s.y, r, 0, TAU); c.fill(); }
+      else if (s.weapon === "harpoon") { const a = Math.atan2(s.vy, s.vx); c.save(); c.translate(s.x, s.y); c.rotate(a); c.strokeStyle = "#3a2a1a"; c.lineWidth = 4; c.beginPath(); c.moveTo(-40, 0); c.lineTo(6, 0); c.stroke(); c.beginPath(); c.moveTo(16, 0); c.lineTo(2, -7); c.lineTo(5, 0); c.lineTo(2, 7); c.closePath(); paint(c, lin(c, 2, -7, 2, 7, "#f2f6fa", "#9aa4b4", "#5a6474"), 1.5); c.restore(); }
+      else { const a = Math.atan2(s.vy, s.vx), L = s.weapon === "smg" ? 18 : 26; c.save(); c.translate(s.x, s.y); c.rotate(a); c.fillStyle = lin(c, -L, 0, 4, 0, "rgba(255,220,120,0)", s.weapon === "smg" ? "rgba(150,255,170,.9)" : "rgba(255,236,150,.9)", "#fffbe0"); rr(c, -L, -1.6, L + 4, 3.2, 1.6); c.fill(); c.restore(); }
     }
     for (const g of G.goo) { glow(c, g.x, g.y, 16, "rgba(255,230,90,.35)"); c.beginPath(); c.arc(g.x, g.y, 8, 0, TAU); paint(c, rad(c, g.x - 3, g.y - 3, 0.5, 9, "#fffbb0", "#ffd23a", "#c07a10"), 2, "#5a3a08"); }
     for (const f of G.fx) {
@@ -4882,6 +5043,8 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${(wd === 2 ? [55, 60, 70,
         else if (a === "resume") { sheet(""); G.state = G.prev || "play"; }
         else if (a === "map") { if (G.state === "paused") { G.state = "intro"; G.enemies = []; } mapSheet(); }
         else if (a === "upgrades") upgradesSheet();
+        else if (a === "weapons") weaponsSheet(true);
+        else if (a === "wbuy") buyWeapon(b.dataset.w);
         else if (a === "world") mapSheet(Number(b.dataset.w));
         else if (a === "help") helpSheet();
         else if (a === "kit" && TEST_TOOLS) { const L = Number(b.dataset.l); P.unlocked = LEVELS; P.upg = typicalUpgrades(L); saveProgress(); playLevel(L); }
@@ -4891,7 +5054,7 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${(wd === 2 ? [55, 60, 70,
       }
       if (ev.target.closest("#sdPause")) return pause();
       if (G.state !== "play" && G.state !== "between") return;
-      if (ev.target.closest("#sdGun")) { if (G.armed) G.armed = null; else G.weapon = G.weapon === "rifle" && G.shells > 0 ? "shotgun" : "rifle"; updateHud(); }
+      if (ev.target.closest("#sdGun")) { if (G.armed) G.armed = null; else nextWeapon(); updateHud(); }
       else if (ev.target.closest("#sdGrenade")) { G.armed = G.armed === "grenade" ? null : (G.grenades > 0 ? "grenade" : null); updateHud(); }
       else if (ev.target.closest("#sdRocket")) { G.armed = G.armed === "rocket" ? null : (G.rockets > 0 ? "rocket" : null); updateHud(); }
       else if (ev.target.closest("#sdShield")) useShield();
@@ -4915,6 +5078,7 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${(wd === 2 ? [55, 60, 70,
     }
     root.classList.remove("hidden"); opened = true;
     loadProgress(); if (TEST_TOOLS) P.unlocked = LEVELS; newGame(P.unlocked); layout(); mapSheet(); draw();
+    refreshWeapons();   // owned shop weapons (none for guests); the game never waits for it
     lastT = 0; acc = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
   }
   function close() {
@@ -4952,7 +5116,12 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${(wd === 2 ? [55, 60, 70,
       hit: (i, dmg, shell) => damage(G.enemies[i], dmg, !!shell),
       blast: (i, dmg) => { const e = G.enemies[i]; explode(e.x, e.y, 10, dmg); },
       arm: (k) => { G.armed = k === "grenade" ? (G.grenades > 0 ? k : null) : k === "rocket" ? (G.rockets > 0 ? k : null) : null; },
-      weapon: (w) => { G.weapon = w === "shotgun" && G.shells > 0 ? "shotgun" : "rifle"; },
+      weapon: (w) => { G.weapon = w === "shotgun" && G.shells > 0 ? "shotgun" : (SHOP_IDS.includes(w) && OWNED.has(w)) ? w : "rifle"; },
+      owned: () => [...OWNED].sort(),
+      setOwned: (list) => setOwned(list),
+      cycle: () => weaponCycle(),
+      wstats: () => Object.fromEntries(Object.entries(WEAPONS).map(([k, w]) => [k, { dps: w.dmg * w.pellets / w.rate, shop: !!w.shop }])),
+      weapons: () => weaponsSheet(true),
       shield: () => useShield(),
       sim: (seconds) => { for (let i = 0; i < Math.round(seconds / STEP); i++) step(STEP); },   // like step, without drawing
       run: () => G && { time: G.runTime, shots: G.stats.shots, hits: G.stats.hits },
