@@ -101,7 +101,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 #controls{position:absolute;inset:0;pointer-events:none}
 .ctl{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;
   border:3px solid #f3c96b;box-shadow:0 5px 12px rgba(0,0,0,.65),inset 0 3px 8px rgba(255,255,255,.18);transition:transform .05s}
-.ctl.down{transform:scale(.88);filter:brightness(1.35)}
+.ctl{opacity:.84}
+.ctl.down{transform:scale(.88);filter:brightness(1.35);opacity:1}
 .ctl em{font-style:normal;font-size:26px;line-height:28px;filter:drop-shadow(0 2px 1px rgba(0,0,0,.6))}
 .ctl b{font-family:"Lilita One",sans-serif;font-weight:400;font-size:12px;line-height:13px;text-shadow:0 2px 0 #000}
 #joy{left:calc(16px + var(--sl));bottom:calc(12px + var(--sb));width:128px;height:128px;border-width:3px;
@@ -272,7 +273,7 @@ const rand = Q.has("seed") ? mulberry(Number(Q.get("seed")) || 1) : Math.random;
 const RAD = Math.PI / 180, lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const cv = $("cv"), ctx = cv.getContext("2d");
 const WH = 440, FLOOR = 392, GRAV = 1750, FS = 1.22;   // FS: fighter size on screen
-let DPR = 1, S = 1, WW = 960;
+let DPR = 1, S = 1, WW = 960, EDGE = 160;   // EDGE: fighters stay this far from the screen sides (clear of the controls)
 
 // ---------------- styles and fighters (all original SAVO characters) ----------------
 const GROUP = { "Karate": "Striking", "Boxing": "Striking", "Taekwondo": "Striking", "Muay Thai": "Clinch", "Jiu-Jitsu": "Grappling", "Wrestling": "Grappling" };
@@ -447,7 +448,7 @@ function updateFighter(f, o, dt, live) {
     f.vy += GRAV * dt; f.y += f.vy * dt;
     if (f.y >= 0) { f.y = 0; f.vy = 0; if (f.state === "air") f.state = "idle"; if (f.state !== "ko") spawnDust(f.x); }
   }
-  f.x = clamp(f.x, 44, WW - 44);
+  f.x = clamp(f.x, EDGE, WW - EDGE);
   // pose easing
   const tp = targetPose(f), rate = f.state === "attack" ? 30 : f.state === "hit" ? 34 : (f.state === "down" || f.state === "ko") ? 9 : 13;
   const k = 1 - Math.exp(-rate * dt);
@@ -630,6 +631,12 @@ function hair(c, D, behind) {
   else { c.arc(0, -1, 16.2, Math.PI * 0.9, Math.PI * 1.9); c.lineTo(10, -7); c.lineTo(2, -9); c.lineTo(-5, -5); c.lineTo(-10, 4); }
   c.closePath(); fillO();
   if (D.hair === "ponytail") { c.beginPath(); c.arc(-13, -7, 3, 0, 7); c.fillStyle = "#f3c96b"; c.fill(); }
+}
+function youMarker(c, f, now) {
+  const J = joints(f.pose, f.dir), top = FLOOR + f.y - (J.low - (J.head[1] - 18)) * FS, y = top - 14 + Math.sin(now * 5) * 3;
+  c.fillStyle = "#58a6ff"; c.strokeStyle = "#0a1a3a"; c.lineWidth = 2.5;
+  c.beginPath(); c.moveTo(f.x - 10, y - 10); c.lineTo(f.x + 10, y - 10); c.lineTo(f.x, y + 2); c.closePath(); c.fill(); c.stroke();
+  c.font = "17px 'Lilita One', 'Arial Black', sans-serif"; c.textAlign = "center"; c.lineWidth = 4; c.strokeText("YOU", f.x, y - 14); c.fillStyle = "#fff"; c.fillText("YOU", f.x, y - 14);
 }
 function drawShadow(c, f) {
   const h = -f.y, s = clamp(1 - h / 260, 0.4, 1);
@@ -1050,9 +1057,9 @@ function resize() {
   DPR = Math.min(2, window.devicePixelRatio || 1);
   const w = Math.max(320, innerWidth), h = Math.max(240, innerHeight);
   cv.width = Math.round(w * DPR); cv.height = Math.round(h * DPR);
-  S = cv.height / WH; WW = cv.width / S;
+  S = cv.height / WH; WW = cv.width / S; EDGE = clamp(WW * 0.2, 90, 210);
   buildBg();
-  if (G.mode !== "select") for (let s = 0; s < 2; s++) for (const f of G.teams[s]) f.x = clamp(f.x, 44, WW - 44);
+  if (G.mode !== "select") for (let s = 0; s < 2; s++) for (const f of G.teams[s]) f.x = clamp(f.x, EDGE, WW - EDGE);
 }
 addEventListener("resize", resize); addEventListener("orientationchange", () => setTimeout(resize, 200));
 function step(dt) {
@@ -1077,7 +1084,7 @@ function step(dt) {
   const d = b.x - a.x, minGap = 62;
   if (Math.abs(d) < minGap && a.state !== "ko" && b.state !== "ko" && Math.abs(a.y - b.y) < 110) {
     const push = (minGap - Math.abs(d)) / 2, s = d >= 0 ? 1 : -1; a.x -= s * push; b.x += s * push;
-    a.x = clamp(a.x, 44, WW - 44); b.x = clamp(b.x, 44, WW - 44);
+    a.x = clamp(a.x, EDGE, WW - EDGE); b.x = clamp(b.x, EDGE, WW - EDGE);
   }
   if (G.phase === "intro" && G.phaseT <= 0) { G.phase = "fight"; banner("FIGHT!"); }
   else if (G.phase === "ko" && G.phaseT <= 0) nextBout();
@@ -1094,6 +1101,7 @@ function render(now) {
     drawShadow(ctx, a); drawShadow(ctx, b);
     const order = b.state === "attack" ? [a, b] : [b, a];
     for (const f of order) drawFighter(ctx, f, f.x, FLOOR);
+    if (!AUTO && !a.out) youMarker(ctx, a, now);
     drawParts(ctx);
   }
   if (G.flashT > 0) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = G.flashT * 2; ctx.fillStyle = G.flashC; ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalAlpha = 1; }

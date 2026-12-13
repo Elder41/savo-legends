@@ -41,6 +41,10 @@ with sync_playwright() as p:
     ok("joystick right walks towards the rival", pg.evaluate("SFL.active(0).x") > x0 + 60)
     pg.mouse.up(); pg.wait_for_timeout(100)
     ok("joystick released: stops", abs(pg.evaluate("SFL.input.mx")) == 0)
+    pg.mouse.move(cx, cy); pg.mouse.down(); pg.mouse.move(cx - 60, cy, steps=4); pg.wait_for_timeout(2500); pg.mouse.up()
+    jr = pg.locator("#joy").bounding_box(); bl = pg.locator("#bBlock").bounding_box()
+    px = pg.evaluate("SFL.active(0).x * (innerHeight / 440)")
+    ok(f"walking back stops clear of the joystick (fighter at {round(px)}px, joystick ends {round(jr['x']+jr['width'])}px)", px - 45 > jr["x"] + jr["width"] - 20)
     pg.evaluate("SFL.G.diff='easy'; SFL.active(1).x = SFL.active(0).x + 95; SFL.active(1).state='idle'")
     hp0 = pg.evaluate("SFL.active(1).hp"); hits = 0
     for k in range(8):
