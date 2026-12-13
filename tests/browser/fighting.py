@@ -238,6 +238,17 @@ with sync_playwright() as p:
     lposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); SFL.press('kick');
       for (let i = 0; i < 40; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose + ':' + (f.move || '')); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
     ok(f"Lucía throws her knee up close with the knee picture ({lposes})", "Lucía:knee:knee" in lposes)
+    ok("Lucía's grab picture loads (1024x1024)", pg.evaluate("[SFL.SPRITES.J.grab.naturalWidth, SFL.SPRITES.J.grab.naturalHeight]") == [1024, 1024])
+    lgp = pose_feet(REPO + "/assets/fighting/lucia_08_grab.png")
+    ok(f"lucia_08_grab lines up with her guard: feet middle {lgp[0]:.0f}, floor {lgp[1]} (no jump)", abs(lgp[0] - 512) <= 25 and abs(lgp[1] - 974) <= 2)
+    pg.wait_for_timeout(300); calm(pg); pg.evaluate("SFL.active(1).x = SFL.active(0).x + 90 * SFL.active(0).dir")
+    lposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); SFL.press('grab');
+      for (let i = 0; i < 40; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose + ':' + (f.move || '')); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
+    ok(f"Lucía grabs with her grab picture ({lposes})", "Lucía:grab:grab" in lposes)
+    pg.wait_for_timeout(600); calm(pg); pg.evaluate("const a=SFL.active(0), r=SFL.active(1); r.x = a.x + 300 * a.dir; a.meter = 100"); pg.evaluate("SFL.press('special')"); pg.wait_for_timeout(30)
+    sposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = [];
+      for (let i = 0; i < 90 && f.state === 'attack'; i++) { const p = SFL.spriteOf(f).pose; if (seen[seen.length - 1] !== p) seen.push(p); await new Promise(r => requestAnimationFrame(r)); } return seen; }""")
+    ok(f"Lucía's Triangle Lock shows her grab picture until her special picture exists ({sposes})", [p for p in sposes if p != "guard"] == ["grab"])
     ok("Lucía's knockdown picture loads (1280x1024, wide because she lies down)", pg.evaluate("[SFL.SPRITES.J.down.naturalWidth, SFL.SPRITES.J.down.naturalHeight]") == [1280, 1024])
     pg.wait_for_timeout(300); calm(pg)
     lposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); f.state = 'down'; f.downT = 0.5;
