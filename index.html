@@ -748,7 +748,7 @@ body.kgOn .kgHome{display:none}
     <div class="row"><h2 class="title">🔥 Campfire Chat</h2><span class="tag">LIVE CHAT</span></div>
     <p class="muted">Meet other adventurers and talk around the fire. Messages are shared in the campfire room.</p>
     <label class="muted" for="chatName">Player name</label>
-    <input id="chatName" maxlength="24" autocomplete="nickname" placeholder="Your player name" style="width:100%;margin:6px 0 12px;padding:12px;border-radius:10px;border:1px solid var(--line);background:#100d20;color:var(--text)">
+    <input id="chatName" maxlength="24" autocomplete="nickname" placeholder="Your player name (kept for your wallet)" style="width:100%;margin:6px 0 12px;padding:12px;border-radius:10px;border:1px solid var(--line);background:#100d20;color:var(--text)">
     <div id="chatStatus" class="notice" role="status">Connecting to the campfire...</div>
     <div id="chatMessages" aria-live="polite" style="display:flex;flex-direction:column;gap:8px;max-height:360px;overflow-y:auto;padding:10px;background:#100d20;border:1px solid var(--line);border-radius:12px;margin:10px 0">
       <p class="muted">Loading messages...</p>
@@ -2130,8 +2130,9 @@ function addChatMessage(item) {
   const heading = document.createElement("div");
   heading.style.cssText = "font-size:11px;color:var(--gold);font-weight:700;margin-bottom:4px";
   const date = item.created_at ? new Date(item.created_at) : new Date();
-  // Verified messages show a short wallet tag; older messages sent without sign-in are marked.
-  const who = item.verified && item.wallet_tag ? " ✓ " + String(item.wallet_tag) : " · unverified";
+  // Verified messages show the wallet's user name and a short wallet tag; the few old messages
+  // sent before sign-in was required have no wallet and are marked as old.
+  const who = item.verified && item.wallet_tag ? " ✓ " + String(item.wallet_tag) : " · old message";
   heading.textContent = String(item.display_name || "Player") + who + " · " + (isNaN(date.getTime()) ? "" : date.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}));
   const body = document.createElement("div");
   body.style.cssText = "font-size:13px;white-space:pre-wrap;color:var(--text)";
@@ -2171,7 +2172,8 @@ chatNameEl.addEventListener("change", () => {
 
 chatFormEl.addEventListener("submit", async event => {
   event.preventDefault();
-  const displayName = chatNameEl.value.trim().slice(0,24) || "Player";
+  // An empty name is fine: the server keeps this wallet's user name (or gives it one).
+  const displayName = chatNameEl.value.trim().slice(0,24);
   const message = chatInputEl.value.trim();
   if (!message) return;
   const sessionToken = typeof window.savoSessionToken === "function" ? window.savoSessionToken() : null;
@@ -2183,7 +2185,6 @@ chatFormEl.addEventListener("submit", async event => {
   sendButton.disabled = true;
   chatStatusEl.textContent = "Sending...";
   try {
-    try { localStorage.setItem("savoLegendsChatName", displayName); } catch(e) {}
     const response = await fetch(CHAT_API + "/api/messages", {
       method:"POST",
       headers:{"Content-Type":"application/json","Accept":"application/json","Authorization":"Bearer " + sessionToken},
@@ -2191,6 +2192,11 @@ chatFormEl.addEventListener("submit", async event => {
     });
     const data = await response.json();
     if (!response.ok || !data.ok) throw new Error(data.error || "Message could not be sent");
+    if (data.message && data.message.display_name) {
+      // Show and remember the name the server gave this wallet.
+      chatNameEl.value = String(data.message.display_name).slice(0,24);
+      try { localStorage.setItem("savoLegendsChatName", chatNameEl.value); } catch(e) {}
+    }
     if (data.message) {
       if (!chatMessagesEl.querySelector(".muted") || chatMessagesEl.children.length) {
         const placeholder = chatMessagesEl.querySelector("p.muted");
