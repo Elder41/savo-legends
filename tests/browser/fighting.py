@@ -54,7 +54,7 @@ with sync_playwright() as p:
     for k in range(8):
         pb = pg.locator("#bPunch").bounding_box(); pg.mouse.move(pb["x"] + 30, pb["y"] + 30); pg.mouse.down(); pg.wait_for_timeout(60); pg.mouse.up(); pg.wait_for_timeout(170)
     ok("Punch button damages the rival", pg.evaluate("SFL.active(1).hp") < hp0)
-    ok("Kenji's guard, punch, kick, hit, elbow (1024x1024) and knockdown (1152x1024) pictures load", pg.evaluate("['guard','punch','kick','hit','down','elbow'].map(k => [SFL.SPRITES.K[k].naturalWidth, SFL.SPRITES.K[k].naturalHeight])") == [[1024, 1024]] * 4 + [[1152, 1024], [1024, 1024]])
+    ok("Kenji's guard, punch, kick, hit, elbow, knee (1024x1024) and knockdown (1152x1024) pictures load", pg.evaluate("['guard','punch','kick','hit','down','elbow','knee'].map(k => [SFL.SPRITES.K[k].naturalWidth, SFL.SPRITES.K[k].naturalHeight])") == [[1024, 1024]] * 4 + [[1152, 1024], [1024, 1024], [1024, 1024]])
     pg.wait_for_timeout(500)
     poses = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); f.state = 'idle'; SFL.press('punch');
       for (let i = 0; i < 40; i++) { seen.add(SFL.spriteOf(f).pose + ':' + f.state); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
@@ -82,7 +82,11 @@ with sync_playwright() as p:
     ok(f"Kenji shows the elbow picture while throwing an elbow ({eposes})", "elbow:attack" in eposes)
     pg.wait_for_timeout(100)
     pg.evaluate("const a=SFL.active(0), r=SFL.active(1); r.x = a.x + 70 * a.dir; r.state='hit'; r.stun=2; a.state='idle'"); pg.evaluate("SFL.press('kick')"); pg.wait_for_timeout(40)
-    ok("Kick up close throws a knee", pg.evaluate("SFL.active(0).move") == "knee"); pg.wait_for_timeout(450)
+    ok("Kick up close throws a knee", pg.evaluate("SFL.active(0).move") == "knee")
+    kposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set();
+      for (let i = 0; i < 20; i++) { seen.add(SFL.spriteOf(f).pose + ':' + f.state); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
+    ok(f"Kenji shows the knee picture while throwing a knee ({kposes})", "knee:attack" in kposes)
+    pg.wait_for_timeout(150)
     ok("elbow and knee hit the rival", pg.evaluate("SFL.active(1).hp") < hp1)
     pg.evaluate("const a=SFL.active(0), r=SFL.active(1); r.x = a.x + 130 * a.dir; r.state='idle'; a.state='idle'"); pg.wait_for_timeout(120)
     ok("at a distance they are PUNCH and KICK again", pg.inner_text("#bPunch b") == "PUNCH" and pg.inner_text("#bKick b") == "KICK")
