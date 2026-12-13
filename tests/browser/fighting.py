@@ -62,7 +62,7 @@ with sync_playwright() as p:
     pg.evaluate(CALM)
     poses = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); f.state = 'idle'; SFL.press('punch');
       for (let i = 0; i < 40; i++) { seen.add(SFL.spriteOf(f).pose + ':' + f.state); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
-    ok("Marcus's guard picture loads (1024x1024)", pg.evaluate("[SFL.SPRITES.B.guard.naturalWidth, SFL.SPRITES.B.guard.naturalHeight]") == [1024, 1024])
+    ok("Marcus's guard and punch pictures load (1024x1024)", pg.evaluate("['guard','punch'].map(k => [SFL.SPRITES.B[k].naturalWidth, SFL.SPRITES.B[k].naturalHeight])") == [[1024, 1024]] * 2)
     ok("the rival versions (Daiki, Dex) keep the drawn look", pg.evaluate("SFL.ROSTER.filter(d => d.alt && 'sprite' in d.alt).every(d => d.alt.sprite === null)"))
     ok(f"Kenji shows the punch picture while punching, then the guard again ({poses})", "punch:attack" in poses and "guard:idle" in poses)
     pg.wait_for_timeout(600)
@@ -134,6 +134,10 @@ with sync_playwright() as p:
     tagged = pg.evaluate("SFL.tryTag(0)")
     ok("Tag swaps in the next fighter and starts a cooldown", tagged and pg.evaluate("SFL.G.act[0]") != a0 and pg.evaluate("SFL.G.tagCd[0]") > 5)
     ok("Tag button shows the cooldown", pg.is_visible("#tagCd"))
+    pg.wait_for_timeout(600); pg.evaluate(CALM)
+    mposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); SFL.press('punch');
+      for (let i = 0; i < 30; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
+    ok(f"after the tag Marcus fights with his own pictures, punch included ({mposes})", "Marcus:punch" in mposes and "Marcus:guard" in mposes)
     # controls: inside the screen and not on top of each other
     def boxes():
         return pg.evaluate("[...document.querySelectorAll('#controls .ctl')].map(e=>{const r=e.getBoundingClientRect();return [e.id,r.left,r.top,r.right,r.bottom]})")
