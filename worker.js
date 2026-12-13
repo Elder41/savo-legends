@@ -248,6 +248,25 @@ function walletTag(address) {
   if (!address || typeof address !== "string") return null;
   return address.slice(0, 6) + "…" + address.slice(-4);
 }
+// The name a chat message shows: for a message with a wallet, the latest name that wallet used.
+const CHAT_CURRENT_NAME = "COALESCE((SELECT n.display_name FROM savo_chat_messages n WHERE n.wallet_address = m.wallet_address ORDER BY n.id DESC LIMIT 1), m.display_name)";
+async function chatDefaultName(db, wallet) {
+  const fallback = "Player-" + wallet.slice(-6).toUpperCase();
+  const last = await db.prepare(
+    "SELECT display_name FROM savo_chat_messages WHERE wallet_address = ? ORDER BY id DESC LIMIT 1"
+  ).bind(wallet).first();
+  if (last && last.display_name) return last.display_name;
+  let name = "";
+  try {
+    const profile = await db.prepare("SELECT username FROM players WHERE wallet_address = ?").bind(wallet).first();
+    name = String((profile && profile.username) || "").trim().replace(/[<>]/g, "").slice(0, 24);
+  } catch { name = ""; } // a database without a players.username column: use the fallback
+  if (name.length < 2 || /^player$/i.test(name) || /^klv1[0-9a-z]{6,}/i.test(name)) return fallback;
+  const taken = await db.prepare(
+    "SELECT 1 FROM savo_chat_messages WHERE lower(display_name) = lower(?) AND wallet_address IS NOT NULL AND wallet_address <> ? LIMIT 1"
+  ).bind(name, wallet).first();
+  return taken ? fallback : name;
+}
 function withWalletTag(row) {
   if (!row) return row;
   const { wallet_address, ...rest } = row;
@@ -2911,12 +2930,14 @@ export default {
 
       if (url.pathname === "/api/messages" && request.method === "GET") {
         const after = Math.max(0, Number(url.searchParams.get("after") || 0));
+        // One name per wallet: every message from a wallet shows the name that wallet uses now
+        // (its latest chat name), so the same address never appears under different names.
         const result = after > 0
           ? await env.DB.prepare(
-              "SELECT id, display_name, wallet_address, message, created_at FROM savo_chat_messages WHERE room_key = ? AND id > ? ORDER BY id ASC LIMIT 100"
+              "SELECT m.id, " + CHAT_CURRENT_NAME + " AS display_name, m.wallet_address, m.message, m.created_at FROM savo_chat_messages m WHERE m.room_key = ? AND m.id > ? ORDER BY m.id ASC LIMIT 100"
             ).bind("campfire-main", after).all()
           : await env.DB.prepare(
-              "SELECT id, display_name, wallet_address, message, created_at FROM (SELECT id, display_name, wallet_address, message, created_at FROM savo_chat_messages WHERE room_key = ? ORDER BY id DESC LIMIT 50) ORDER BY id ASC"
+              "SELECT m.id, " + CHAT_CURRENT_NAME + " AS display_name, m.wallet_address, m.message, m.created_at FROM (SELECT id, display_name, wallet_address, message, created_at FROM savo_chat_messages WHERE room_key = ? ORDER BY id DESC LIMIT 50) m ORDER BY m.id ASC"
             ).bind("campfire-main").all();
 
         // The full wallet address is never sent to other players, only a short tag.
@@ -2944,11 +2965,23 @@ export default {
           return json(request, { ok: false, error: "Invalid JSON body." }, 400);
         }
 
-        const displayName = String(body.displayName || "Player").trim().replace(/[<>]/g, "").slice(0, 24);
         const message = String(body.message || "").trim();
         if (!message) return json(request, { ok: false, error: "Write a message first." }, 400);
         if (message.length > 500) return json(request, { ok: false, error: "Message is too long (500 characters maximum)." }, 400);
-        if (!displayName) return json(request, { ok: false, error: "Enter a player name." }, 400);
+
+        // Every wallet always has a user name. A player who types no name (or the generic
+        // "Player") keeps the name the wallet already uses in the chat; a new wallet gets its
+        // profile name, or else "Player-" plus the end of its address (unique per wallet).
+        let displayName = String(body.displayName || "").trim().replace(/[<>]/g, "").slice(0, 24);
+        if (/^klv1[0-9a-z]{6,}/i.test(displayName)) {
+          return json(request, { ok: false, error: "A player name cannot look like a wallet address." }, 400);
+        }
+        if (displayName.length < 2 || /^player$/i.test(displayName)) {
+          displayName = await chatDefaultName(env.DB, wallet);
+        }
+        if (/^player-/i.test(displayName) && displayName.toUpperCase() !== ("Player-" + wallet.slice(-6)).toUpperCase()) {
+          return json(request, { ok: false, error: "Names like Player-XXXXXX are given automatically. Choose a different name." }, 400);
+        }
 
         // A name belongs to the first wallet that used it in verified messages. Older messages
         // without a wallet (sent before sign-in was required) do not reserve any name.
