@@ -482,7 +482,9 @@ function tryHit(f, o, i) {
   const blocked = o.state === "block" && !isGrab && o.dir === -f.dir;
   if (blocked) {
     dmg *= 0.12; o.state = "blockstun"; o.stun = 0.16; o.kb = f.dir * m.push * 0.7; o.meter = Math.min(100, o.meter + 4); f.meter = Math.min(100, f.meter + 2);
-    o.hp = Math.max(1, o.hp - dmg); spawnSparks(cx, cy, "#8fd0ff", 8, 260); sfx("block"); G.hitstop = 0.035; f.connected = false; return;
+    o.hp = Math.max(1, o.hp - dmg); spawnSparks(cx, cy, "#8fd0ff", 8, 260); sfx("block"); G.hitstop = 0.035; f.connected = false;
+    f.combo = 0;                                                  // a blocked hit ends the combo
+    return;
   }
   const counter = o.state === "attack" && o.move && o.mt < (MOVES[o.move].t0 || MOVES[o.move].hits[0]);
   if (counter) dmg *= 1.25;
@@ -505,6 +507,7 @@ function tryHit(f, o, i) {
   sfx(f.move === "kick" || f.move === "knee" || knock ? "hitHeavy" : "hit");
   if (f.combo >= 2) showCombo(f.side, f.combo, f.combo >= COMBO_MAX ? "Knockdown!" : f.move === "special" ? f.def.special : ({ kick: "Kick", grab: "Throw", elbow: "Elbow", knee: "Knee" })[f.move] || "Punch");
   if (f.side === 0) G.stats.maxCombo = Math.max(G.stats.maxCombo, f.combo);
+  if (f.combo >= COMBO_MAX) f.combo = 0;                       // the knockdown ends it: the next combo starts from 1
   if (o.hp <= 0) knockOut(o, f);
 }
 
