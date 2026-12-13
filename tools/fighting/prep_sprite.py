@@ -15,6 +15,10 @@ so the fighter does not slide when the pose changes. Kenji's kick: --anchor 292 
 
 --checker  the picture has the checkerboard painted in instead of real transparency: remove it.
 
+--height H  a taller picture (W x H) for a pose that stands higher than 1024 allows at the
+fighter's scale; the floor stays 50 px above the bottom edge (the game reads it that way).
+Marcus's kick: --checker --anchor 271.5 208 --height 1064.
+
 --width W --center  for a lying pose that is longer than 1024: a W x 1024 picture with the
 middle of the body at the middle (Kenji's knockdown: --scale 0.604 --width 1152 --center;
 0.604 = guard scale x 0.76, checked by head, glove and foot size against the guard).
@@ -38,8 +42,9 @@ def remove_checker(img):
     out.putalpha(Image.fromarray((fg * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.8)))
     return out
 
-def prep(src, dst, scale, size=1024, anchor_x=512, feet_y=974, anchor=None, width=None, center=False, checker=False):
+def prep(src, dst, scale, size=1024, anchor_x=512, feet_y=974, anchor=None, width=None, center=False, checker=False, height=None):
     width = width or size
+    if height: size, feet_y = height, height - 50
     im = Image.open(src)
     if checker: im = remove_checker(im)
     a = np.array(im.convert("RGBA")).astype(np.float32)
@@ -71,8 +76,10 @@ if __name__ == "__main__":
     if "--anchor" in args: i = args.index("--anchor"); an = (float(args[i + 1]), float(args[i + 2])); del args[i:i + 3]
     wd = None
     if "--width" in args: i = args.index("--width"); wd = int(args[i + 1]); del args[i:i + 2]
+    ht = None
+    if "--height" in args: i = args.index("--height"); ht = int(args[i + 1]); del args[i:i + 2]
     ck = "--checker" in args
     if ck: args.remove("--checker")
     ce = "--center" in args
     if ce: args.remove("--center")
-    prep(args[0], args[1], sc, anchor=an, width=wd, center=ce, checker=ck)
+    prep(args[0], args[1], sc, anchor=an, width=wd, center=ce, checker=ck, height=ht)

@@ -290,7 +290,7 @@ const ROSTER = [
     alt: { name: "Daiki", sprite: null, top: "#2b2233", trim: "#d8232f", pants: "#2b2233", belt: "#d8232f", hair: "short", hairC: "#4a2412", emblem: false } },
   { id: "B", name: "Marcus", style: "Boxing", skin: "#8a5634", top: null, pants: "#c0262d", shorts: true, pantsTrim: "#f3c96b", belt: "#f3c96b", gloves: "#d8232f", feet: "#f2f2f2", hair: "fade", hairC: "#140b06",
     mods: { punch: 1.3, kick: 0.85, punchSpeed: 0.82 }, special: "Thunder Rush", seq: ["punch", "punch2", "punch"], fx: "#ffd84a",
-    sprite: { poses: { guard: "assets/fighting/marcus_01_guardia.png", punch: "assets/fighting/marcus_02_punch.png", hit: "assets/fighting/marcus_03_hit.png", elbow: "assets/fighting/marcus_06_elbow.png", down: "assets/fighting/marcus_04_down.png" }, charH: 850, feet: 974 },
+    sprite: { poses: { guard: "assets/fighting/marcus_01_guardia.png", punch: "assets/fighting/marcus_02_punch.png", hit: "assets/fighting/marcus_03_hit.png", elbow: "assets/fighting/marcus_06_elbow.png", down: "assets/fighting/marcus_04_down.png", kick: "assets/fighting/marcus_05_kick.png" }, charH: 850, feet: 974 },
     alt: { name: "Dex", sprite: null, skin: "#c98b5e", pants: "#1f5fd6", pantsTrim: "#ffffff", belt: "#ffffff", gloves: "#1f5fd6", hair: "short", hairC: "#2a1408" } },
   { id: "J", name: "Lucía", style: "Jiu-Jitsu", skin: "#d9a27a", top: "#2f6fd6", trim: "#13306b", sleeves: true, long: true, pants: "#2f6fd6", belt: "#6b2fa8", hands: "skin", feet: "skin", hair: "braid", hairC: "#3a1f12",
     mods: { grab: 1.45, grabRange: 12 }, special: "Triangle Lock", seq: ["grab", "grab", "grab"], grabSpecial: true, fx: "#4ab8ff",
@@ -695,7 +695,7 @@ function drawSprite(c, f, x, groundY, S1) {
   if (f.state === "attack" && f.move === "special") { c.save(); c.globalAlpha = 0.45 + 0.2 * Math.sin(f.t * 40); c.shadowColor = f.def.fx; c.shadowBlur = 40;
     c.fillStyle = f.def.fx; c.beginPath(); c.ellipse(0, -110, 60, 115, 0, 0, 7); c.fill(); c.restore(); }
   c.rotate(rot * RAD); c.scale(1, sy);
-  c.drawImage(img, dx - W / 2, -sp.feet * k, W, H);
+  c.drawImage(img, dx - W / 2, -(img.naturalHeight - 1024 + sp.feet) * k, W, H);   // floor sits 50 px above each picture's bottom edge, whatever its height
   c.restore();
 }
 function drawShadow(c, f) {
