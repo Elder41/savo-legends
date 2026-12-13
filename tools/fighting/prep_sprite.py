@@ -31,6 +31,7 @@ Mina's knockdown (real transparency): --scale 0.70 --width 1280 --center (head c
 Mina's elbow: --checker --holes --scale 0.74, then thin checkerboard slivers between the strands of the bun were cut by hand.
 Mina's knee (real transparency): --scale 0.74 --anchor 371 210 (standing foot on her guard's back foot).
 Mina's Tornado Kick (real transparency, in the air): --scale 0.74 --anchor 470 700 --width 1400 (belt knot over the middle).
+Bruno's guard (white background, --checker cuts it too): --checker --scale 0.80 (as tall as Kenji, wider).
 
 --height H  a taller picture (W x H) for a pose that stands higher than 1024 allows at the
 fighter's scale; the floor stays 50 px above the bottom edge (the game reads it that way).
