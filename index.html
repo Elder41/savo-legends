@@ -417,7 +417,7 @@ body.kgOn .kgHome{display:none}
 .kgIc{display:inline-block;flex:0 0 auto;background-position:center;background-size:contain;background-repeat:no-repeat;font-style:normal}
 .kgLogo{top:calc(56px + env(safe-area-inset-top));filter:drop-shadow(0 8px 18px rgba(0,0,0,.55)) drop-shadow(0 0 16px rgba(176,124,255,.35))}
 .kgCoin{background:linear-gradient(180deg,rgba(30,18,48,.94),rgba(8,5,16,.94)) padding-box,var(--kgGold) border-box!important}
-.kgCoin i.s,.kgCoin i.k{width:30px!important;height:30px!important;box-shadow:none!important;font-size:0}
+.kgCoin i.s,.kgCoin i.k,.kgCoin i.n{width:30px!important;height:30px!important;box-shadow:none!important;font-size:0}
 .kgIco{background:linear-gradient(180deg,rgba(30,18,48,.94),rgba(8,5,16,.94)) padding-box,var(--kgGold) border-box!important}
 .kgIco .kgIc{width:24px;height:24px}
 .kgLeft{background:linear-gradient(180deg,rgba(14,9,26,.9),rgba(8,5,16,.86));border:1.5px solid rgba(243,201,107,.45);box-shadow:0 8px 22px rgba(0,0,0,.5)}
@@ -443,7 +443,7 @@ body.kgOn .kgHome{display:none}
   .kgPlayer{order:1;max-width:none;flex:1 1 auto}.kgSp{display:none}
   #kgMail{order:3}#kgGear{order:4}
   .kgBr{display:block;order:5;flex:0 0 100%;height:0}
-  #kgSavo{order:6;margin-left:auto}#kgKlv{order:7;margin-right:auto}
+  #kgSavo{order:6;margin-left:auto}#kgKlv{order:7}#kgNft{order:8;margin-right:auto}
   .kgWho b{font-size:15px}
   .kgLogo{top:calc(114px + env(safe-area-inset-top))}
   .kg{--kgTop:250px}
@@ -452,7 +452,7 @@ body.kgOn .kgHome{display:none}
 @media (max-aspect-ratio:1/1) and (max-height:600px){.kg{--kgTop:184px}.kgLogoImg{width:120px}}
 .kgNav .kgBadge{position:absolute!important;left:22px;right:auto;top:1px;margin:0!important;min-width:17px;height:17px;font-size:10px}
 @media (min-width:760px) and (min-aspect-ratio:5/4){.kgNav .kgBadge{left:30px}}
-@media (max-width:350px){.kgCoin{padding:0 6px 0 3px!important;gap:3px}.kgCoin i.s,.kgCoin i.k{width:22px!important;height:22px!important}.kgTop{gap:3px}.kgPlayer{max-width:30%;padding-right:4px}}
+@media (max-width:350px){.kgCoin{padding:0 6px 0 3px!important;gap:3px}.kgCoin i.s,.kgCoin i.k,.kgCoin i.n{width:22px!important;height:22px!important}.kgTop{gap:3px}.kgPlayer{max-width:30%;padding-right:4px}}
 @media (min-width:760px) and (min-aspect-ratio:5/4){
   .kg{--kgTop:132px;--kgRW:330px}
   .kgLogo{top:calc(2px + env(safe-area-inset-top))}.kgLogoImg{width:330px}
@@ -460,7 +460,7 @@ body.kgOn .kgHome{display:none}
   .kgCard{padding:6% 8% 5%!important}.kgCard .t1{font-size:24px;line-height:26px}.kgCard .t2{font-size:40px;line-height:42px}.kgCard .t3{font-size:13px}
   .kgTile .kgIc{width:54px;height:44px}
   .kgChat .kgIc{width:36px;height:34px}
-  .kgCoin i.s,.kgCoin i.k{width:38px!important;height:38px!important}
+  .kgCoin i.s,.kgCoin i.k,.kgCoin i.n{width:38px!important;height:38px!important}
   .kgIco .kgIc{width:28px;height:28px}
 }
 @media (min-height:500px) and (max-height:620px) and (min-aspect-ratio:5/4){.kg{--kgTop:104px}.kgLogoImg{width:190px}}
@@ -484,6 +484,7 @@ body.kgOn .kgHome{display:none}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
 <style id="compact-game-cards-row">
+.kgCoin i.n{background:url(data:image/webp;base64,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) center/contain no-repeat!important;border-radius:0!important;box-shadow:none!important;font-size:0}
 .kgI-i_shop{background-image:url(data:image/webp;base64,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)}
 /* Mobile home: feature cards stack in a clear right-side column, like the approved reference. */
 @media (max-width:700px){
@@ -599,6 +600,8 @@ body.kgOn .kgHome{display:none}
 @media (max-width:700px) and (max-height:600px){
   .kgLeft{gap:1px!important;padding:3px!important}
 }
+/* Short landscape screens: no room beside the logo, so the NFT button shows in portrait and on larger screens only. */
+@media (max-height:500px) and (min-aspect-ratio:5/4){#kgNft{display:none!important}}
 /* Short landscape screens: the 9 buttons, 34px each, without gaps. */
 @media (orientation:landscape) and (max-height:500px){
   .kg{--kgNavH:34px}
@@ -615,6 +618,7 @@ body.kgOn .kgHome{display:none}
     <span class="kgSp"></span>
     <span class="kgBr" aria-hidden="true"></span><button type="button" class="kgCoin kgFrame" id="kgSavo" aria-label="SAVO balance"><i class="s" aria-hidden="true"></i><span><small>SAVO</small><b id="kgSavoVal">—</b></span></button>
     <button type="button" class="kgCoin kgFrame" id="kgKlv" aria-label="KLV balance"><i class="k" aria-hidden="true"></i><span><small>KLV</small><b id="kgKlvVal">—</b></span></button>
+    <button type="button" class="kgCoin kgFrame" id="kgNft" aria-label="NFT Collection"><i class="n" aria-hidden="true"></i><span><small>NFTs</small><b>View</b></span></button>
     <button type="button" class="kgIco kgFrame" id="kgMail" aria-label="Notifications and rewards"><i class="kgIc kgI-i_mail" aria-hidden="true"></i><span class="kgBadge" id="kgMailBadge" hidden>0</span></button>
     <button type="button" class="kgIco kgFrame" id="kgGear" aria-label="Settings and wallet"><i class="kgIc kgI-i_gear" aria-hidden="true"></i></button>
   </div>
@@ -801,12 +805,12 @@ body.kgOn .kgHome{display:none}
       <div class="log" id="dmStatus" role="status"></div>
     </div>
     <div class="grid">
-      <div class="item"><div class="emoji">💜</div><b>SAVO</b><span class="muted">Daily rewards: Lucky Wheel prizes (coming soon)</span></div>
+      <div class="item"><div class="emoji">💜</div><b>SAVO</b><span class="muted">Daily rewards: Lucky Wheel prizes, paid automatically (final testing)</span></div>
       <div class="item"><div class="emoji">🟢</div><b>KLV</b><span class="muted">Marketplace sales today; tournaments and events later</span></div>
     </div>
     <p class="muted">Reward rules: SAVO is intended for daily missions, battles, chests, achievements and regular gameplay. KLV is reserved for tournaments, competitions, special events and rankings.</p>
-    <p class="notice">Daily missions, mining cycles and chests give game items. Token prizes (SAVO, KLV) are decided by the game server and paid only through verified blockchain transactions. Automatic SAVO prizes are being prepared and are not active yet.</p>
-    <div class="log" id="rewardLog">No automatic token prizes are active yet. KLV you earn by selling materials in the Marketplace goes straight to your Klever Wallet.</div>
+    <p class="notice">Daily missions, mining cycles and chests give game items. Token prizes (SAVO, KLV) are decided by the game server and paid only through verified blockchain transactions. Lucky Wheel SAVO prizes are paid automatically to the winner's Klever Wallet; they are in final testing and open to everyone soon.</p>
+    <div class="log" id="rewardLog">Lucky Wheel SAVO prizes: final testing, opening soon. KLV you earn by selling materials in the Marketplace goes straight to your Klever Wallet.</div>
     <h3 class="title" style="margin-top:18px">🏆 Tournaments</h3>
     <p class="muted">Official tournaments and KLV prize information from the SAVO LEGENDS server.</p>
     <div class="log" id="tournamentStatus" role="status">Loading tournaments...</div>
@@ -3849,6 +3853,7 @@ signInBtn.addEventListener("click", async () => {
   $("kgGear").addEventListener("click", toWallet);
   $("kgSavo").addEventListener("click", toWallet);
   $("kgKlv").addEventListener("click", toWallet);
+  $("kgNft").addEventListener("click", () => openTab("nfts"));
   $("kgMail").addEventListener("click", () => openTab("rewards", "dmPanel"));
   $("kgHome").addEventListener("click", goHome);
   $("kgTabHome").addEventListener("click", goHome);
