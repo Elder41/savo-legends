@@ -279,6 +279,13 @@ with sync_playwright() as p:
     nposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); SFL.press('kick');
       for (let i = 0; i < 40; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
     ok(f"Mina kicks with her kick picture ({nposes})", "Mina:kick" in nposes)
+    ok("Mina's hit picture loads (1024x1024)", pg.evaluate("[SFL.SPRITES.T.hit.naturalWidth, SFL.SPRITES.T.hit.naturalHeight]") == [1024, 1024])
+    mh = pose_feet(REPO + "/assets/fighting/mina_04_hit.png")
+    ok(f"mina_04_hit lines up with her guard: feet middle {mh[0]:.0f}, floor {mh[1]} (no jump)", abs(mh[0] - 512) <= 25 and abs(mh[1] - 974) <= 2)
+    pg.wait_for_timeout(300); calm(pg)
+    nposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); f.state = 'hit'; f.stun = 0.3;
+      for (let i = 0; i < 40; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
+    ok(f"Mina shows her hit picture when she is hit ({nposes})", "Mina:hit" in nposes)
     # controls: inside the screen and not on top of each other
     def boxes():
         return pg.evaluate("[...document.querySelectorAll('#controls .ctl')].map(e=>{const r=e.getBoundingClientRect();return [e.id,r.left,r.top,r.right,r.bottom]})")
