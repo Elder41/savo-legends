@@ -271,6 +271,14 @@ with sync_playwright() as p:
     ok("Mina's punch picture loads (1024x1024)", pg.evaluate("[SFL.SPRITES.T.punch.naturalWidth, SFL.SPRITES.T.punch.naturalHeight]") == [1024, 1024])
     mp = pose_feet(REPO + "/assets/fighting/mina_02_punch.png")
     ok(f"mina_02_punch lines up with her guard: feet middle {mp[0]:.0f}, floor {mp[1]} (no jump)", abs(mp[0] - 512) <= 25 and abs(mp[1] - 974) <= 2)
+    ok("Mina's kick picture loads (1024x1024)", pg.evaluate("[SFL.SPRITES.T.kick.naturalWidth, SFL.SPRITES.T.kick.naturalHeight]") == [1024, 1024])
+    mk, mgk = back_ankle(REPO + "/assets/fighting/mina_03_kick.png"), back_ankle(REPO + "/assets/fighting/mina_01_guardia.png")
+    ok(f"Mina's kick stands on her guard's back foot ({mk:.0f} vs {mgk:.0f}), so she does not slide", abs(mk - mgk) <= 10)
+    pg.wait_for_timeout(600); calm(pg)
+    pg.evaluate("SFL.active(1).x = SFL.active(0).x + 150 * SFL.active(0).dir")
+    nposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); SFL.press('kick');
+      for (let i = 0; i < 40; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
+    ok(f"Mina kicks with her kick picture ({nposes})", "Mina:kick" in nposes)
     # controls: inside the screen and not on top of each other
     def boxes():
         return pg.evaluate("[...document.querySelectorAll('#controls .ctl')].map(e=>{const r=e.getBoundingClientRect();return [e.id,r.left,r.top,r.right,r.bottom]})")
