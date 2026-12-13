@@ -14,6 +14,8 @@ standing ankle) at output column OUT_X (where that same foot is in the guard pic
 so the fighter does not slide when the pose changes. Kenji's kick: --anchor 292 244.
 
 --checker  the picture has the checkerboard painted in instead of real transparency: remove it.
+--holes    with --checker: also remove checkerboard closed in by the figure (gap between arm and body).
+Marcus's knee: --checker --holes --anchor 431.5 208 --height 1064.
 
 --height H  a taller picture (W x H) for a pose that stands higher than 1024 allows at the
 fighter's scale; the floor stays 50 px above the bottom edge (the game reads it that way).
@@ -26,14 +28,20 @@ middle of the body at the middle (Kenji's knockdown: --scale 0.604 --width 1152 
 import sys, numpy as np
 from PIL import Image, ImageFilter
 
-def remove_checker(img):
+def remove_checker(img, holes=False):
     """Some generated pictures come with the grey-and-white 'transparent' checkerboard painted in
-    (RGB, no alpha). Cut it away: light colourless pixels joined to the border are background."""
+    (RGB, no alpha). Cut it away: light colourless pixels joined to the border are background.
+    holes=True: also cut checkerboard closed in by the figure (a gap between arm and body), told
+    from white clothes by being a mix of light and grey squares."""
     from scipy import ndimage
     a = np.array(img.convert("RGB")).astype(int)
     bgcol = (a.min(2) >= 196) & (a.max(2) - a.min(2) <= 18)   # grey squares near the figure can be shaded down to ~210
     lab, n = ndimage.label(bgcol)
     border = np.unique(np.r_[lab[0], lab[-1], lab[:, 0], lab[:, -1]]); border = border[border > 0]
+    if holes:
+        mn = a.min(2); size = ndimage.sum(bgcol, lab, range(1, n + 1))
+        grey = ndimage.sum(bgcol & (mn < 228), lab, range(1, n + 1)) / np.maximum(size, 1)
+        border = np.union1d(border, np.where((size >= 300) & (grey >= 0.25) & (grey <= 0.75))[0] + 1)
     fg = ~np.isin(lab, border)
     fg = ndimage.binary_opening(fg, iterations=1)
     lab2, n2 = ndimage.label(fg); fg = lab2 == (np.argmax(ndimage.sum(fg, lab2, range(1, n2 + 1))) + 1)
@@ -42,11 +50,11 @@ def remove_checker(img):
     out.putalpha(Image.fromarray((fg * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.8)))
     return out
 
-def prep(src, dst, scale, size=1024, anchor_x=512, feet_y=974, anchor=None, width=None, center=False, checker=False, height=None):
+def prep(src, dst, scale, size=1024, anchor_x=512, feet_y=974, anchor=None, width=None, center=False, checker=False, height=None, holes=False):
     width = width or size
     if height: size, feet_y = height, height - 50
     im = Image.open(src)
-    if checker: im = remove_checker(im)
+    if checker: im = remove_checker(im, holes)
     a = np.array(im.convert("RGBA")).astype(np.float32)
     A = a[..., 3]
     A[A >= 240] = 255                      # body solid (sources come out ~253)
@@ -80,6 +88,8 @@ if __name__ == "__main__":
     if "--height" in args: i = args.index("--height"); ht = int(args[i + 1]); del args[i:i + 2]
     ck = "--checker" in args
     if ck: args.remove("--checker")
+    ho = "--holes" in args
+    if ho: args.remove("--holes")
     ce = "--center" in args
     if ce: args.remove("--center")
-    prep(args[0], args[1], sc, anchor=an, width=wd, center=ce, checker=ck, height=ht)
+    prep(args[0], args[1], sc, anchor=an, width=wd, center=ce, checker=ck, height=ht, holes=ho)
