@@ -54,7 +54,7 @@ with sync_playwright() as p:
     for k in range(8):
         pb = pg.locator("#bPunch").bounding_box(); pg.mouse.move(pb["x"] + 30, pb["y"] + 30); pg.mouse.down(); pg.wait_for_timeout(60); pg.mouse.up(); pg.wait_for_timeout(170)
     ok("Punch button damages the rival", pg.evaluate("SFL.active(1).hp") < hp0)
-    ok("Kenji's guard, punch and kick pictures load (1024x1024)", pg.evaluate("['guard','punch','kick'].map(k => [SFL.SPRITES.K[k].naturalWidth, SFL.SPRITES.K[k].naturalHeight])") == [[1024, 1024]] * 3)
+    ok("Kenji's guard, punch, kick and hit pictures load (1024x1024)", pg.evaluate("['guard','punch','kick','hit'].map(k => [SFL.SPRITES.K[k].naturalWidth, SFL.SPRITES.K[k].naturalHeight])") == [[1024, 1024]] * 4)
     pg.wait_for_timeout(500)
     poses = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); f.state = 'idle'; SFL.press('punch');
       for (let i = 0; i < 40; i++) { seen.add(SFL.spriteOf(f).pose + ':' + f.state); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
@@ -64,6 +64,10 @@ with sync_playwright() as p:
     poses = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); f.state = 'idle'; SFL.press('kick');
       for (let i = 0; i < 50; i++) { seen.add(SFL.spriteOf(f).pose + ':' + f.state); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
     ok(f"Kenji shows the kick picture while kicking ({poses})", "kick:attack" in poses and "guard:idle" in poses)
+    pg.wait_for_timeout(600)
+    poses = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); f.state = 'hit'; f.stun = 0.3;
+      for (let i = 0; i < 40; i++) { seen.add(SFL.spriteOf(f).pose + ':' + f.state); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
+    ok(f"Kenji shows the hit picture when he is hit, then the guard again ({poses})", "hit:hit" in poses and "guard:idle" in poses)
     # elbows and knees up close (owner request)
     pg.evaluate("const a=SFL.active(0), r=SFL.active(1); r.x = a.x + 70 * a.dir; r.state='hit'; r.stun=2; r.ai=null; a.state='idle'; a.stun=0; a.combo=0"); pg.wait_for_timeout(120)
     ok("up close the buttons read ELBOW and KNEE", pg.inner_text("#bPunch b") == "ELBOW" and pg.inner_text("#bKick b") == "KNEE")

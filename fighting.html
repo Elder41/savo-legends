@@ -286,7 +286,7 @@ const ROSTER = [
   { id: "K", name: "Kenji", style: "Karate", skin: "#e8b88e", top: "#f3eefa", trim: "#7b3fe0", sleeves: true, pants: "#f3eefa", belt: "#15101c", hands: "skin", wraps: "#2a1a3e", feet: "skin", hair: "ponytail", hairC: "#1b1220", emblem: true,
     mods: { kick: 1.08, combo: 1.08 }, special: "Crystal Roundhouse", seq: ["kick", "punch", "kick"], fx: "#c07aff",
     // Pose art from the owner, made with tools/fighting/prep_sprite.py (same scale and feet point in every pose).
-    sprite: { poses: { guard: "assets/fighting/kenji_01_guardia.png", punch: "assets/fighting/kenji_02_punch.png", kick: "assets/fighting/kenji_03_kick.png" }, charH: 850, feet: 974 },
+    sprite: { poses: { guard: "assets/fighting/kenji_01_guardia.png", punch: "assets/fighting/kenji_02_punch.png", kick: "assets/fighting/kenji_03_kick.png", hit: "assets/fighting/kenji_04_hit.png" }, charH: 850, feet: 974 },
     alt: { name: "Daiki", sprite: null, top: "#2b2233", trim: "#d8232f", pants: "#2b2233", belt: "#d8232f", hair: "short", hairC: "#4a2412", emblem: false } },
   { id: "B", name: "Marcus", style: "Boxing", skin: "#8a5634", top: null, pants: "#c0262d", shorts: true, pantsTrim: "#f3c96b", belt: "#f3c96b", gloves: "#d8232f", feet: "#f2f2f2", hair: "fade", hairC: "#140b06",
     mods: { punch: 1.3, kick: 0.85, punchSpeed: 0.82 }, special: "Thunder Rush", seq: ["punch", "punch2", "punch"], fx: "#ffd84a",
@@ -659,6 +659,7 @@ const imgOk = img => img && img.complete && img.naturalWidth > 0;
 // which picture a fighter shows right now (falls back to the guard picture while a pose is missing)
 function spritePose(f) {
   if (f.state === "attack" && (f.move === "punch" || f.move === "kick")) { const m = MOVES[f.move]; if (f.mt >= m.t0 * 0.6 && f.mt < m.t1 + (m.t2 - m.t1) * 0.5) return f.move; }
+  if (f.state === "hit") return "hit";
   return "guard";
 }
 function spriteOf(f) {
@@ -672,7 +673,7 @@ function drawSprite(c, f, x, groundY, S1) {
   switch (f.state) {
     case "attack": { const m = MOVES[f.move], p = clamp(f.mt / (m.t2 || 0.5), 0, 1), own = S1.pose !== "guard";
       dx = (own ? 8 : 26) * Math.sin(Math.PI * p); rot = own ? 0 : 4 * Math.sin(Math.PI * p); break; }
-    case "hit": rot = -10; dx = -12; break;
+    case "hit": if (S1.pose === "hit") dx = -4; else { rot = -10; dx = -12; } break;
     case "blockstun": case "block": sy = 0.96; rot = -3; break;
     case "down": case "ko": rot = -90; break;
     case "getup": rot = -35; break;
