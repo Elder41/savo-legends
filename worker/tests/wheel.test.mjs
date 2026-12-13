@@ -617,3 +617,20 @@ test("after 24 hours payouts stay paused while a payout is unresolved; they resu
     assert.equal(t.sim.transfers.length, 1); // the other prize, paid exactly once
   } finally { t.restore(); }
 });
+
+test("a mining requirement of 0 works only in test mode; open to everyone, the defaults come back", async () => {
+  const tester = randomAddress();
+  const zero = { WHEEL_MIN_MINE_ACTIONS: "0", WHEEL_MIN_MINE_DAYS: "0" };
+  let t = await setup({ ...zero, WHEEL_ENABLED: undefined, WHEEL_TEST_WALLETS: tester });
+  try {
+    seed(t.db, tester, 0, 0);
+    assert.equal((await t.status(tester)).data.me.onchainPrizesUnlocked, true);
+  } finally { t.restore(); }
+  t = await setup(zero);
+  try {
+    const w = randomAddress(); seed(t.db, w, 10, 1);
+    assert.equal((await t.status(w)).data.me.onchainPrizesUnlocked, false);
+    const ok = randomAddress(); seed(t.db, ok, 50, 3);
+    assert.equal((await t.status(ok)).data.me.onchainPrizesUnlocked, true);
+  } finally { t.restore(); }
+});

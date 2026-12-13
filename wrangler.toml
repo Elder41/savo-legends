@@ -36,6 +36,11 @@ WHEEL_TEST_WALLETS = "klv1egf0ls9utkgxxn2avnuvq5nzau5jzdd483340eaq3zkjgxvdjrvqxv
 WHEEL_REWARDS_WALLET = "klv1zaqzl590ucyrjhv3k4vk3t890zd5ecc4084w7d022sne7fy775fqx92wst"
 # Step b of signer/README.md: real payouts to the test wallet only. Emergency stop: set it to "false".
 WHEEL_PAYOUTS_ENABLED = "true"
+# TEST MODE ONLY (owner, 2026-12-13): the test wallet can win SAVO without the mining requirement, to test
+# a real payout sooner. Only WHEEL_TEST_WALLETS can spin while WHEEL_ENABLED is not set.
+# REMOVE BOTH LINES before WHEEL_ENABLED = "true" (defaults: 50 mining actions on 3 different days).
+WHEEL_MIN_MINE_ACTIONS = "0"
+WHEEL_MIN_MINE_DAYS = "0"
 # Daily missions and mining XP: open to every signed-in player (owner, 2026-12-07).
 # To turn off again: remove this line.
 DAILY_MISSIONS_ENABLED = "true"

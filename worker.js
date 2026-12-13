@@ -2266,9 +2266,11 @@ function wheelConfig(env) {
     savoPool: envInt(env, "WHEEL_SAVO_DAILY_POOL_UNITS", 1000 * WHEEL_SAVO_UNITS, 10000 * WHEEL_SAVO_UNITS),
     klvPrize, klvPool, klvEnabled: klvPrize > 0 && klvPool >= klvPrize,
     nftCollections, nftDaily, nftEnabled: nftDaily > 0 && nftCollections.length > 0,
-    minMineActions: envInt(env, "WHEEL_MIN_MINE_ACTIONS", 50, 1000000),
+    // 0 is accepted only in test mode (only WHEEL_TEST_WALLETS can spin); once the wheel is open to
+    // everyone a 0 falls back to the default, so a forgotten test setting cannot remove the protection.
+    minMineActions: envInt(env, "WHEEL_MIN_MINE_ACTIONS", 50, 1000000) || (enabled ? 50 : 0),
     // Anti multi-wallet: on-chain prizes also need active mining on this many different UTC days.
-    minMineDays: envInt(env, "WHEEL_MIN_MINE_DAYS", 3, 365),
+    minMineDays: envInt(env, "WHEEL_MIN_MINE_DAYS", 3, 365) || (enabled ? 3 : 0),
     api: (env.KLEVER_API || "https://api.mainnet.klever.org").replace(/\/+$/, "")
   };
 }
