@@ -8,11 +8,15 @@ and the soles to y=974 of a 1024x1024 transparent PNG.
 
 --scale is source px -> output px. Use the same value for every pose of a fighter
 (Kenji: 960/1208, from his guard picture).
+
+--anchor SRC_X OUT_X  for a pose on one foot: put source column SRC_X (the middle of the
+standing ankle) at output column OUT_X (where that same foot is in the guard picture),
+so the fighter does not slide when the pose changes. Kenji's kick: --anchor 292 244.
 """
 import sys, numpy as np
 from PIL import Image
 
-def prep(src, dst, scale, size=1024, anchor_x=512, feet_y=974):
+def prep(src, dst, scale, size=1024, anchor_x=512, feet_y=974, anchor=None):
     a = np.array(Image.open(src).convert("RGBA")).astype(np.float32)
     A = a[..., 3]
     A[A >= 240] = 255                      # body solid (sources come out ~253)
@@ -21,6 +25,7 @@ def prep(src, dst, scale, size=1024, anchor_x=512, feet_y=974):
     ys, xs = np.where(A > 128)
     y1 = ys.max(); feet = np.where((A[y1 - 60:y1 + 1] > 128).any(0))[0]
     fmid = (feet.min() + feet.max()) / 2
+    if anchor: fmid, anchor_x = anchor
     a[..., :3] *= a[..., 3:4] / 255        # premultiply so the edges stay clean when resized
     h, w = A.shape
     r = np.array(Image.fromarray(a.round().astype(np.uint8)).resize((round(w * scale), round(h * scale)), Image.LANCZOS)).astype(np.float32)
@@ -36,4 +41,6 @@ def prep(src, dst, scale, size=1024, anchor_x=512, feet_y=974):
 if __name__ == "__main__":
     args = sys.argv[1:]; sc = 960 / 1208
     if "--scale" in args: i = args.index("--scale"); sc = float(args[i + 1]); del args[i:i + 2]
-    prep(args[0], args[1], sc)
+    an = None
+    if "--anchor" in args: i = args.index("--anchor"); an = (float(args[i + 1]), float(args[i + 2])); del args[i:i + 3]
+    prep(args[0], args[1], sc, anchor=an)
