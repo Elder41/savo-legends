@@ -36,6 +36,7 @@ with sync_playwright() as p:
     for i in "KBJTL": pg.tap(f'.card[data-id="{i}"]')
     ok("select: order numbers 1-5 shown, Muay Thai left out", pg.evaluate("[...document.querySelectorAll('.card.sel .no')].map(e=>e.textContent).join('')") == "12345" and not pg.is_disabled("#fightBtn"))
     pg.tap("#fightBtn"); pg.wait_for_timeout(1900)
+    ok("each round lasts 99 seconds", pg.evaluate("SFL.G.clock") > 96 and int(pg.inner_text("#clockTxt")) >= 97)
     ok("fight starts: HUD names, Karate vs Muay Thai advantage shown", pg.inner_text("#nameL") == "KENJI" and pg.inner_text("#nameR") == "ARTHIT" and "Striking beats Clinch" in pg.inner_text("#adv"))
     x0 = pg.evaluate("SFL.active(0).x")
     jb = pg.locator("#joy").bounding_box(); cx, cy = jb["x"] + jb["width"] / 2, jb["y"] + jb["height"] / 2

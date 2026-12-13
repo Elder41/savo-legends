@@ -189,7 +189,7 @@ a.btn{text-decoration:none;color:#fff}
         <div class="dia" id="diaL"></div>
       </div>
     </div>
-    <div class="clock"><small id="roundTxt">ROUND 1</small><b class="f" id="clockTxt">60</b><button id="pauseBtn" aria-label="Pause">II</button></div>
+    <div class="clock"><small id="roundTxt">ROUND 1</small><b class="f" id="clockTxt">99</b><button id="pauseBtn" aria-label="Pause">II</button></div>
     <div class="side r">
       <div class="por"><canvas id="porR" width="96" height="96"></canvas></div>
       <div class="pinfo">
@@ -791,7 +791,8 @@ function sfx(type) {
 }
 
 // ---------------- game ----------------
-const G = { mode: "select", diff: "normal", teams: [[], []], act: [0, 0], bout: 1, clock: 60, phase: "intro", phaseT: 0, hitstop: 0, shake: 0, slow: 0, kos: [0, 0], tagCd: [0, 0],
+const ROUND_TIME = 99;   // owner, 2026-12-13: 99 seconds per round
+const G = { mode: "select", diff: "normal", teams: [[], []], act: [0, 0], bout: 1, clock: ROUND_TIME, phase: "intro", phaseT: 0, hitstop: 0, shake: 0, slow: 0, kos: [0, 0], tagCd: [0, 0],
   stats: { maxCombo: 0, time: 0 }, paused: false, flashT: 0, flashC: "#fff", winner: -1, teamIds: [] };
 const active = s => G.teams[s][G.act[s]];
 function startFight(ids) {
@@ -811,7 +812,7 @@ function beginBout(first) {
   const a = active(0), b = active(1);
   for (const f of [a, b]) { f.y = 0; f.vy = 0; f.vx = 0; f.kb = 0; f.state = "idle"; f.move = null; f.queued = null; f.combo = 0; f.inv = 0; f.stun = 0; f.ai = null; f.pose = Object.assign({}, P.idle); }
   a.x = WW / 2 - 170; b.x = WW / 2 + 170; a.dir = 1; b.dir = -1;
-  G.clock = 60; G.phase = "intro"; G.phaseT = first ? 1.5 : 1.25;
+  G.clock = ROUND_TIME; G.phase = "intro"; G.phaseT = first ? 1.5 : 1.25;
   banner("ROUND " + G.bout); sfx("bell");
   showAdvantage(); hud(true);
 }
