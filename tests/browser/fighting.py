@@ -52,6 +52,14 @@ with sync_playwright() as p:
     for k in range(8):
         pb = pg.locator("#bPunch").bounding_box(); pg.mouse.move(pb["x"] + 30, pb["y"] + 30); pg.mouse.down(); pg.wait_for_timeout(60); pg.mouse.up(); pg.wait_for_timeout(170)
     ok("Punch button damages the rival", pg.evaluate("SFL.active(1).hp") < hp0)
+    # combo limit: the 6th hit in a row knocks the rival down; no more hits until they are up
+    pg.evaluate("const a=SFL.active(0), r=SFL.active(1); r.x = a.x + 90 * a.dir; r.state='hit'; r.stun=1; r.ai=null; r.hp=900; a.combo=5; a.state='idle'; a.stun=0")
+    pg.evaluate("SFL.press('punch')"); pg.wait_for_timeout(250)
+    st = pg.evaluate("[SFL.active(0).combo, SFL.active(1).state, SFL.active(1).hp]")
+    ok(f"6th hit in a row knocks the rival down (combo {st[0]}, rival {st[1]})", st[0] == 6 and st[1] == "down" and "Knockdown" in pg.inner_text("#comboL"))
+    pg.evaluate("const a=SFL.active(0), r=SFL.active(1); r.x = a.x + 90 * a.dir; a.state='idle'"); pg.evaluate("SFL.press('punch')"); pg.wait_for_timeout(200)
+    ok("a fighter on the ground cannot be hit: the combo ends", pg.evaluate("SFL.active(1).hp") == st[2])
+    pg.wait_for_timeout(1300)
     pg.evaluate("SFL.active(0).meter = 0"); pg.evaluate("SFL.press('special')"); pg.wait_for_timeout(80)
     ok("Special does nothing while the bar is not full", pg.evaluate("SFL.active(0).move") != "special")
     pg.evaluate("const a=SFL.active(0), r=SFL.active(1); r.x = a.x + 300 * a.dir; r.state='idle'; r.ai=null; a.meter = 100; a.state='idle'; a.stun=0"); pg.evaluate("SFL.press('special')"); pg.wait_for_timeout(60)

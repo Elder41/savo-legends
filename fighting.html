@@ -280,7 +280,7 @@ const GROUP = { "Karate": "Striking", "Boxing": "Striking", "Taekwondo": "Striki
 const BEATS = { Striking: "Clinch", Clinch: "Grappling", Grappling: "Striking" };
 const GCOL = { Striking: "#c0262d", Clinch: "#d9701a", Grappling: "#1f5fd6" };
 const GICON = { Striking: "👊", Clinch: "🦵", Grappling: "🤼" };
-const ADV = 1.2;
+const ADV = 1.2, COMBO_MAX = 6;   // owner, 2026-12-13: at the 6th hit in a row the rival is knocked down and gets up protected
 const ROSTER = [
   { id: "K", name: "Kenji", style: "Karate", skin: "#e8b88e", top: "#f3eefa", trim: "#7b3fe0", sleeves: true, pants: "#f3eefa", belt: "#15101c", hands: "skin", wraps: "#2a1a3e", feet: "skin", hair: "ponytail", hairC: "#1b1220", emblem: true,
     mods: { kick: 1.08, combo: 1.08 }, special: "Crystal Roundhouse", seq: ["kick", "punch", "kick"], fx: "#c07aff",
@@ -464,7 +464,7 @@ function tryHit(f, o, i) {
   const isGrab = !!m.grab || (f.move === "special" && f.def.grabSpecial);
   if (m.high && o.state === "crouch") return;                 // punches go over a crouch
   if (isGrab && o.y < -24) return;                              // you cannot grab someone in the air
-  if (o.state === "down" && !isGrab) { if (f.move !== "special") return; }
+  if (o.state === "down") return;                               // no hitting a fighter on the ground: combos end there
   f.hitMask |= 1 << i;
   const md = f.def.mods || {}, last = m.hits ? i === m.hits.length - 1 : true;
   let dmg = m.dmg * (md[f.move === "special" ? "special" : f.move] || 1);
@@ -481,10 +481,10 @@ function tryHit(f, o, i) {
   if (counter) dmg *= 1.25;
   const chain = o.state === "hit" || o.state === "down" || o.state === "blockstun";
   f.combo = chain ? f.combo + 1 : 1;
-  dmg *= Math.max(0.5, Math.pow(0.9, f.combo - 1)) * (f.combo > 1 ? (md.combo || 1) : 1);
+  dmg *= Math.max(0.4, Math.pow(0.85, f.combo - 1)) * (f.combo > 1 ? (md.combo || 1) : 1);
   dmg = Math.round(dmg);
   o.hp = Math.max(0, o.hp - dmg); o.flash = 0.12; o.move = null;
-  const knock = isGrab ? last : (f.move === "special" && last);
+  const knock = (isGrab ? last : (f.move === "special" && last)) || f.combo >= COMBO_MAX;
   if (knock) { o.state = "down"; o.downT = 0.8; o.vy = -330; o.kb = f.dir * m.push * 1.5; }
   else { o.state = "hit"; o.stun = m.stun; o.kb = f.dir * m.push; if (o.y < -4) o.vy = Math.min(o.vy, -260); }
   f.meter = Math.min(100, f.meter + (m.meter || 6)); o.meter = Math.min(100, o.meter + 5);
@@ -496,7 +496,7 @@ function tryHit(f, o, i) {
   if (f.move === "special" || adv > 1) spawnShards(cx, cy, 6);
   spawnText(cx, cy - 26, (counter ? "COUNTER " : "") + "-" + dmg, counter ? "#ff9b3d" : "#ffe34d");
   sfx(f.move === "kick" || knock ? "hitHeavy" : "hit");
-  if (f.combo >= 2) showCombo(f.side, f.combo, f.move === "special" ? f.def.special : f.move === "kick" ? "Kick" : f.move === "grab" ? "Throw" : "Punch");
+  if (f.combo >= 2) showCombo(f.side, f.combo, f.combo >= COMBO_MAX ? "Knockdown!" : f.move === "special" ? f.def.special : f.move === "kick" ? "Kick" : f.move === "grab" ? "Throw" : "Punch");
   if (f.side === 0) G.stats.maxCombo = Math.max(G.stats.maxCombo, f.combo);
   if (o.hp <= 0) knockOut(o, f);
 }
