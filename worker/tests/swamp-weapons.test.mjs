@@ -259,3 +259,23 @@ test("weapons bought stay owned (and visible) even after the shop closes", async
   // without sign-in nobody owns anything
   assert.deepEqual((await wlist(db, null)).data.owned, []);
 });
+
+test("wrangler.toml: test mode for the owner's wallet only, prices 25 / 50 / 35 KLV, not open to everyone", async () => {
+  const { readFileSync } = await import("node:fs");
+  const toml = readFileSync(path.join(here, "..", "..", "wrangler.toml"), "utf8");
+  const v = (name) => { const m = toml.match(new RegExp("^" + name + "\\s*=\\s*(\"([^\"]*)\"|'([^']*)')", "m")); return m ? (m[2] ?? m[3]) : undefined; };
+  const env = { PLAYER_SESSION_SECRET: SECRET, KLEVER_API, SHOP_RECEIVER_WALLET: v("SHOP_RECEIVER_WALLET"),
+    SWAMP_WEAPONS_TEST_WALLETS: v("SWAMP_WEAPONS_TEST_WALLETS"), SWAMP_WEAPON_PRICES: v("SWAMP_WEAPON_PRICES"), SWAMP_WEAPONS_ENABLED: v("SWAMP_WEAPONS_ENABLED") };
+  assert.equal(env.SWAMP_WEAPONS_ENABLED, undefined);
+  const owner = env.SWAMP_WEAPONS_TEST_WALLETS;
+  const db = fresh(); seed(db, owner, {});
+  const mine = (await wlist(db, owner, env)).data;
+  assert.equal(mine.enabled, true); assert.equal(mine.testMode, true);
+  assert.deepEqual(mine.weapons.map(w => [w.id, w.price_klv]), [["smg", "25"], ["harpoon", "50"], ["flamer", "35"]]);
+  const other = (await wlist(db, B, env)).data;
+  assert.equal(other.enabled, false);
+  assert.ok(other.weapons.every(w => w.price_klv === null));
+  assert.equal((await word(db, B, "smg", env)).status, 503);
+  const o = (await word(db, owner, "smg", env)).data.result.order;
+  assert.deepEqual([o.units, o.receiver], [25000000, v("SHOP_RECEIVER_WALLET")]);
+});
