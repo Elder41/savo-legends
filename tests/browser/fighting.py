@@ -1,0 +1,70 @@
+# SAVO Fighting Legends practice prototype (fighting.html, owner request 2026-12-13).
+# Separate page: no payments, no rewards, index.html untouched.
+#   python3 tests/browser/fighting.py .
+import sys, os, time
+from playwright.sync_api import sync_playwright
+REPO = os.path.abspath(sys.argv[1]); res = []
+def ok(n, c): res.append(bool(c)); print(("PASS " if c else "FAIL ") + n)
+URL = "file://" + REPO + "/fighting.html"
+def page(b, w=844, h=390):
+    pg = b.new_page(viewport={"width": w, "height": h}, has_touch=True, is_mobile=True)
+    errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.route("**/*", lambda r, q: r.continue_() if q.url.startswith("file://") else r.abort())
+    return pg, errs
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    # 1. full matches, computer against computer, at high speed
+    winners = []
+    for seed, diff in [(1, "normal"), (2, "normal"), (3, "easy"), (4, "hard")]:
+        pg, errs = page(b)
+        pg.goto(URL + f"?auto=1&speed=8&seed={seed}&diff={diff}")
+        t0 = time.time()
+        while time.time() - t0 < 120 and pg.evaluate("SFL.G.mode") != "result": pg.wait_for_timeout(500)
+        st = pg.evaluate("({mode:SFL.G.mode,w:SFL.G.winner,kos:SFL.G.kos,bout:SFL.G.bout,t:SFL.G.stats.time})")
+        winners.append(st["w"])
+        ok(f"seed {seed} ({diff}): full 5-vs-5 fight ends with a result screen", st["mode"] == "result" and pg.is_visible("#result"))
+        ok(f"seed {seed}: winner knocked out all 5 rivals, bouts {st['bout']}, {round(st['t'])}s of fight", st["kos"][st["w"]] == 5 and st["kos"][1 - st["w"]] < 5 and st["bout"] >= 5)
+        ok(f"seed {seed}: no page errors", not errs); print(errs[:3]) if errs else None
+        pg.close()
+    ok("both sides can win (computer vs computer)", 0 in winners and 1 in winners)
+    # 2. team select, touch controls, HUD
+    pg, errs = page(b)
+    pg.goto(URL + "?seed=9&rival=RKBJT"); pg.wait_for_timeout(500)
+    ok("select: 6 original fighters, FIGHT locked until 5 are picked", pg.locator(".card").count() == 6 and pg.is_disabled("#fightBtn"))
+    for i in "KBJTL": pg.tap(f'.card[data-id="{i}"]')
+    ok("select: order numbers 1-5 shown, Muay Thai left out", pg.evaluate("[...document.querySelectorAll('.card.sel .no')].map(e=>e.textContent).join('')") == "12345" and not pg.is_disabled("#fightBtn"))
+    pg.tap("#fightBtn"); pg.wait_for_timeout(1900)
+    ok("fight starts: HUD names, Karate vs Muay Thai advantage shown", pg.inner_text("#nameL") == "KENJI" and pg.inner_text("#nameR") == "ARTHIT" and "Striking beats Clinch" in pg.inner_text("#adv"))
+    x0 = pg.evaluate("SFL.active(0).x")
+    jb = pg.locator("#joy").bounding_box(); cx, cy = jb["x"] + jb["width"] / 2, jb["y"] + jb["height"] / 2
+    pg.mouse.move(cx, cy); pg.mouse.down(); pg.mouse.move(cx + 60, cy, steps=4); pg.wait_for_timeout(700)
+    ok("joystick right walks towards the rival", pg.evaluate("SFL.active(0).x") > x0 + 60)
+    pg.mouse.up(); pg.wait_for_timeout(100)
+    ok("joystick released: stops", abs(pg.evaluate("SFL.input.mx")) == 0)
+    pg.evaluate("SFL.G.diff='easy'; SFL.active(1).x = SFL.active(0).x + 95; SFL.active(1).state='idle'")
+    hp0 = pg.evaluate("SFL.active(1).hp"); hits = 0
+    for k in range(8):
+        pb = pg.locator("#bPunch").bounding_box(); pg.mouse.move(pb["x"] + 30, pb["y"] + 30); pg.mouse.down(); pg.wait_for_timeout(60); pg.mouse.up(); pg.wait_for_timeout(170)
+    ok("Punch button damages the rival", pg.evaluate("SFL.active(1).hp") < hp0)
+    pg.evaluate("SFL.active(0).meter = 0"); pg.evaluate("SFL.press('special')"); pg.wait_for_timeout(80)
+    ok("Special does nothing while the bar is not full", pg.evaluate("SFL.active(0).move") != "special")
+    pg.evaluate("SFL.active(0).meter = 100; SFL.active(0).state='idle'"); pg.evaluate("SFL.press('special')"); pg.wait_for_timeout(60)
+    ok("Special works with a full bar and empties it", pg.evaluate("SFL.active(0).move") == "special" and pg.evaluate("SFL.active(0).meter") == 0)
+    pg.wait_for_timeout(1200)
+    a0 = pg.evaluate("SFL.G.act[0]"); pg.evaluate("SFL.active(0).state='idle'; SFL.G.tagCd[0]=0")
+    tagged = pg.evaluate("SFL.tryTag(0)")
+    ok("Tag swaps in the next fighter and starts a cooldown", tagged and pg.evaluate("SFL.G.act[0]") != a0 and pg.evaluate("SFL.G.tagCd[0]") > 5)
+    ok("Tag button shows the cooldown", pg.is_visible("#tagCd"))
+    # controls: inside the screen and not on top of each other
+    def boxes():
+        return pg.evaluate("[...document.querySelectorAll('#controls .ctl')].map(e=>{const r=e.getBoundingClientRect();return [e.id,r.left,r.top,r.right,r.bottom]})")
+    for (w, h) in [(844, 390), (667, 375), (932, 430), (1280, 720)]:
+        pg.set_viewport_size({"width": w, "height": h}); pg.wait_for_timeout(250)
+        bx = boxes(); inside = all(l >= 0 and t >= 0 and r <= w + 0.5 and bt <= h + 0.5 for _, l, t, r, bt in bx)
+        over = [(a[0], c[0]) for i, a in enumerate(bx) for c in bx[i + 1:] if a[1] < c[3] - 2 and c[1] < a[3] - 2 and a[2] < c[4] - 2 and c[2] < a[4] - 2]
+        ok(f"{w}x{h}: 7 controls on screen, none overlapping {over}", len(bx) == 7 and inside and not over)
+    pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(250)
+    ok("phone upright: asks to turn it sideways", pg.is_visible("#rotate"))
+    ok("no page errors", not errs); print(errs[:3]) if errs else None
+    b.close()
+print(f"{sum(res)}/{len(res)} passed"); sys.exit(0 if all(res) else 1)
