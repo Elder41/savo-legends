@@ -102,6 +102,9 @@ with sync_playwright() as p:
         al = _np.asarray(_I.open(pth))[..., 3]; xs = _np.nonzero(al[al.shape[0] - 50 - 74, :450] > 128)[0]; return (xs.min() + xs.max()) / 2
     lk, lg = back_ankle(REPO + "/assets/fighting/lucia_03_kick.png"), back_ankle(REPO + "/assets/fighting/lucia_01_guardia.png")
     ok(f"Lucía's kick stands on her guard's back foot ({lk:.0f} vs {lg:.0f}), so she does not slide", abs(lk - lg) <= 10)
+    lq = back_ankle(REPO + "/assets/fighting/lucia_07_knee.png")
+    ok(f"Lucía's knee stands on her guard's back foot ({lq:.0f} vs {lg:.0f}), so she does not slide", abs(lq - lg) <= 10)
+    ok("Lucía's knee picture loads (1024x1084, taller because she stands up)", pg.evaluate("[SFL.SPRITES.J.knee.naturalWidth, SFL.SPRITES.J.knee.naturalHeight]") == [1024, 1084])
     lp = pose_feet(REPO + "/assets/fighting/lucia_02_punch.png")
     ok(f"lucia_02_punch lines up with her guard: feet middle {lp[0]:.0f}, floor {lp[1]} (no jump)", abs(lp[0] - 512) <= 25 and abs(lp[1] - 974) <= 2)
     fl = pose_feet(REPO + "/assets/fighting/lucia_01_guardia.png")
@@ -231,6 +234,10 @@ with sync_playwright() as p:
     lposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); SFL.press('punch');
       for (let i = 0; i < 30; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose + ':' + (f.move || '')); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
     ok(f"Lucía throws her elbow up close with the elbow picture ({lposes})", "Lucía:elbow:elbow" in lposes)
+    pg.wait_for_timeout(300); calm(pg); pg.evaluate("SFL.active(1).x = SFL.active(0).x + 70 * SFL.active(0).dir")
+    lposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); SFL.press('kick');
+      for (let i = 0; i < 40; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose + ':' + (f.move || '')); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
+    ok(f"Lucía throws her knee up close with the knee picture ({lposes})", "Lucía:knee:knee" in lposes)
     ok("Lucía's knockdown picture loads (1280x1024, wide because she lies down)", pg.evaluate("[SFL.SPRITES.J.down.naturalWidth, SFL.SPRITES.J.down.naturalHeight]") == [1280, 1024])
     pg.wait_for_timeout(300); calm(pg)
     lposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); f.state = 'down'; f.downT = 0.5;

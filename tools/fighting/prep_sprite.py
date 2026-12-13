@@ -20,6 +20,7 @@ Lucía's guard: --checker --holes --scale 0.74 (a little shorter than Kenji, hea
 Lucía's hit: same, then four small checkerboard gaps (between the fingers and between hair strands) were cut by hand.
 Lucía's knockdown: --scale 0.70 --width 1280 --center (head, belt and feet checked against her guard).
 Lucía's elbow: --checker --holes --scale 0.74, then one thin checkerboard sliver in the hair was cut by hand.
+Lucía's knee (real transparency, other framing): --scale 0.67 --anchor 165 161 --height 1084.
 
 --height H  a taller picture (W x H) for a pose that stands higher than 1024 allows at the
 fighter's scale; the floor stays 50 px above the bottom edge (the game reads it that way).
