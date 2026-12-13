@@ -305,6 +305,11 @@ with sync_playwright() as p:
     nposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); SFL.press('kick');
       for (let i = 0; i < 40; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose + ':' + (f.move || '')); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
     ok(f"Mina throws her knee up close with the knee picture ({nposes})", "Mina:knee:knee" in nposes)
+    ok("Mina's Tornado Kick picture loads (1400x1024, wide for the long leg)", pg.evaluate("[SFL.SPRITES.T.special.naturalWidth, SFL.SPRITES.T.special.naturalHeight]") == [1400, 1024])
+    pg.wait_for_timeout(600); calm(pg); pg.evaluate("const a=SFL.active(0), r=SFL.active(1); r.x = a.x + 300 * a.dir; a.meter = 100"); pg.evaluate("SFL.press('special')"); pg.wait_for_timeout(30)
+    sposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = [];
+      for (let i = 0; i < 120 && f.state === 'attack'; i++) { const p = SFL.spriteOf(f).pose; if (seen[seen.length - 1] !== p) seen.push(p); await new Promise(r => requestAnimationFrame(r)); } return seen; }""")
+    ok(f"Mina's Tornado Kick shows her flying kick picture ({sposes})", [p for p in sposes if p != "guard"] == ["special"])
     # controls: inside the screen and not on top of each other
     def boxes():
         return pg.evaluate("[...document.querySelectorAll('#controls .ctl')].map(e=>{const r=e.getBoundingClientRect();return [e.id,r.left,r.top,r.right,r.bottom]})")
