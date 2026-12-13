@@ -32,6 +32,7 @@ with sync_playwright() as p:
     # 2. team select, touch controls, HUD
     pg, errs = page(b)
     pg.goto(URL + "?seed=9&rival=RKBJT"); pg.wait_for_timeout(500)
+    ok("official temple arena picture is used (1920x1080)", pg.evaluate("[SFL.BG.ready, SFL.BG.img.naturalWidth, SFL.BG.img.naturalHeight]") == [True, 1920, 1080])
     ok("select: 6 original fighters, FIGHT locked until 5 are picked", pg.locator(".card").count() == 6 and pg.is_disabled("#fightBtn"))
     for i in "KBJTL": pg.tap(f'.card[data-id="{i}"]')
     ok("select: order numbers 1-5 shown, Muay Thai left out", pg.evaluate("[...document.querySelectorAll('.card.sel .no')].map(e=>e.textContent).join('')") == "12345" and not pg.is_disabled("#fightBtn"))

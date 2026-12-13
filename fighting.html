@@ -656,10 +656,22 @@ function drawShadow(c, f) {
 }
 
 // ---------------- arena background (temple of image 3 + purple crystals of image 2) ----------------
-const BG = { cv: document.createElement("canvas"), torches: [], crystals: [] };
+const BG = { cv: document.createElement("canvas"), torches: [], crystals: [], img: new Image(), ready: false };
+// Official arena art (owner, 2026-12-13): assets/fighting/escenario_templo.png, 1920x1080; the page loads the lighter .jpg copy.
+// If it cannot load, the drawn temple below is used. ?bg=draw forces the drawn one.
+if (Q.get("bg") !== "draw") { BG.img.onload = () => { BG.ready = true; buildBg(); }; BG.img.src = "assets/fighting/escenario_templo.jpg"; }
 function buildBg() {
   const b = BG.cv; b.width = cv.width; b.height = cv.height;
   const c = b.getContext("2d"); c.setTransform(S, 0, 0, S, 0, 0);
+  if (BG.ready) {
+    // cover the screen, bottom aligned, so the fighters always stand on the tiled floor of the picture
+    const iw = BG.img.naturalWidth, ih = BG.img.naturalHeight, k = Math.max(WW / iw, WH / ih), dw = iw * k, dh = ih * k;
+    c.drawImage(BG.img, (WW - dw) / 2, WH - dh, dw, dh);
+    BG.torches = []; BG.crystals = [];
+    const g = c.createRadialGradient(WW / 2, 260, 220, WW / 2, 260, Math.max(WW, 600)); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(8,2,20,.45)");
+    c.fillStyle = g; c.fillRect(0, 0, WW, WH);
+    return;
+  }
   const R = mulberry(7), cx = WW / 2;
   let g = c.createLinearGradient(0, 0, 0, 300);
   g.addColorStop(0, "#241450"); g.addColorStop(0.35, "#5a2a86"); g.addColorStop(0.65, "#c0588e"); g.addColorStop(0.85, "#f08c78"); g.addColorStop(1, "#f6b07a");
@@ -1137,7 +1149,7 @@ resize(); buildSelect(); soundLabel();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { buildBg(); });
 if (AUTO) { const t = (Q.get("team") || "KBJTL").split("").filter(id => BYID[id]); G.diff = DIFF[Q.get("diff")] ? Q.get("diff") : "normal"; startFight(t.length === 5 ? t : ["K", "B", "J", "T", "L"]); }
 requestAnimationFrame(frame);
-window.SFL = { G, active, startFight, tryTag, press, input, keys, ROSTER, MOVES, toSelect };
+window.SFL = { G, active, startFight, tryTag, press, input, keys, ROSTER, MOVES, toSelect, BG };
 })();
 </script>
 </body>
