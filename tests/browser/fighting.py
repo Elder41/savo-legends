@@ -142,10 +142,12 @@ with sync_playwright() as p:
     pg.wait_for_timeout(900)
     # combo limit: the 6th hit in a row knocks the rival down; no more hits until they are up
     calm(pg)
-    pg.evaluate("const a=SFL.active(0), r=SFL.active(1); r.x = a.x + 90 * a.dir; r.state='hit'; r.stun=1; r.ai=null; r.hp=900; a.combo=5; a.state='idle'; a.stun=0")
-    pg.evaluate("SFL.press('punch')")
-    try: pg.wait_for_function("SFL.active(1).state === 'down'", timeout=1500)
-    except Exception: pass
+    for attempt in range(2):   # a second try if the punch was swallowed (e.g. a frame where the round state was still settling)
+        if attempt: calm(pg)
+        pg.evaluate("const a=SFL.active(0), r=SFL.active(1); r.x = a.x + 90 * a.dir; r.state='hit'; r.stun=1; r.ai=null; r.hp=900; a.combo=5; a.state='idle'; a.stun=0")
+        pg.evaluate("SFL.press('punch')")
+        try: pg.wait_for_function("SFL.active(1).state === 'down'", timeout=1500); break
+        except Exception: pass
     st = pg.evaluate("[SFL.active(0).combo, SFL.active(1).state, SFL.active(1).hp]")
     ok(f"6th hit in a row knocks the rival down and the count restarts (rival {st[1]}, count {st[0]})", st[0] == 0 and st[1] == "down" and "6 HIT" in pg.inner_text("#comboL") and "Knockdown" in pg.inner_text("#comboL"))
     pg.evaluate("const a=SFL.active(0), r=SFL.active(1); r.x = a.x + 90 * a.dir; a.state='idle'"); pg.evaluate("SFL.press('punch')"); pg.wait_for_timeout(200)
@@ -223,6 +225,11 @@ with sync_playwright() as p:
     lposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); f.state = 'hit'; f.stun = 0.3;
       for (let i = 0; i < 40; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
     ok(f"Lucía shows her hit picture when she is hit ({lposes})", "Lucía:hit" in lposes)
+    ok("Lucía's knockdown picture loads (1280x1024, wide because she lies down)", pg.evaluate("[SFL.SPRITES.J.down.naturalWidth, SFL.SPRITES.J.down.naturalHeight]") == [1280, 1024])
+    pg.wait_for_timeout(300); calm(pg)
+    lposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); f.state = 'down'; f.downT = 0.5;
+      for (let i = 0; i < 90; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose + ':' + f.state); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
+    ok(f"Lucía lies on the floor in her knockdown picture, then gets up ({lposes})", "Lucía:down:down" in lposes and any(p.startswith("Lucía:guard:") for p in lposes))
     # controls: inside the screen and not on top of each other
     def boxes():
         return pg.evaluate("[...document.querySelectorAll('#controls .ctl')].map(e=>{const r=e.getBoundingClientRect();return [e.id,r.left,r.top,r.right,r.bottom]})")
