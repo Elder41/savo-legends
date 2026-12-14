@@ -66,7 +66,7 @@ async function token(wallet) {
 // ---- simulated blockchain: transactions + who holds which Genesis NFT ----
 const chain = new Map();
 let nfts = {};          // wallet -> { nonce: qty }
-let apiDown = false, ownershipCalls = 0;
+let apiDown = false, ownershipCalls = 0, textFields = false;
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (url, init) => {
   const u = String(url);
@@ -77,7 +77,8 @@ globalThis.fetch = async (url, init) => {
     ownershipCalls++;
     if (apiDown) return J({ error: "down" }, 503);
     const mine = nfts[m[1]] || {};
-    const col = Object.entries(mine).filter(([, q]) => q > 0).map(([n, q]) => ({ address: m[1], collection: m[2], assetId: m[2] + "/" + n, nftNonce: Number(n), balance: q }));
+    const col = Object.entries(mine).filter(([, q]) => q > 0).map(([n, q]) => ({ address: m[1], collection: m[2], assetId: m[2] + "/" + n,
+      nftNonce: textFields ? String(n) : Number(n), balance: textFields ? String(q) : q }));
     col.push({ address: m[1], collection: "OTHER-1234", assetId: "OTHER-1234/4", nftNonce: 4, balance: 1 });   // other collections never count
     return J({ data: { collection: col }, pagination: { totalPages: 1 }, error: "" });
   }
@@ -283,4 +284,26 @@ test("admin panel: admins only, read-only view of the 24 cards, sold / available
   const rows = db.sqlite.prepare("SELECT COUNT(*) AS n FROM genesis_vip_uses").get().n;
   await call(db, ADMIN, "GET", "/api/admin/genesis", undefined, VIP);
   assert.equal(db.sqlite.prepare("SELECT COUNT(*) AS n FROM genesis_vip_uses").get().n, rows, "the panel never writes");
+});
+
+// ---- Klever Blockchain v1.7.23 compatibility ----
+test("v1.7.23: nonce and balance written as text are read the same (discount by the real rarity)", async () => {
+  const db = fresh(); give(12, B); textFields = true;
+  try {
+    const r = await order(db, B, "pickaxes_10");
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+    assert.deepEqual(r.data.result.vip, { active: true, rarity: "Legendary", discountPercent: 10, card: 12 });
+  } finally { textFields = false; }
+});
+
+test("v1.7.23: an NFT listed for sale (held by the marketplace, not the wallet) gives the seller no discount", async () => {
+  const db = fresh(); give(4, B);
+  assert.equal((await order(db, B, "pickaxes_10")).data.result.vip.active, true);
+  // Listing on the Klever marketplace moves the NFT out of the seller's wallet into escrow.
+  nfts[B][4] = 0; nfts["klv1escrowmarketplacexxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"] = { 4: 1 };
+  clockOffset += 120;   // past the 60 s listing cache; orders always read the chain anyway
+  const r = await order(db, B, "pickaxes_100");
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.result.order.klv, "1100");
+  assert.deepEqual(r.data.result.vip, { active: false, reason: "no_card" });
 });
