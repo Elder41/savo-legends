@@ -351,6 +351,7 @@ body.kgOn{overflow:hidden}
 .kgPickBtn span{display:block;font-weight:900;font-size:17px}
 .kgPickBtn small{display:block;font-size:12px;color:#e8dcff;margin-top:2px}
 .kgPickBtn.sd{background:linear-gradient(#3f8a5a,#1f4f3a)}
+.kgPickBtn.fl{background:linear-gradient(#a8323e,#4a1240);border-color:#f3c96b}
 .kgPickX{border:0;background:none;color:#f3c96b;font-weight:800;font-size:14px;padding:6px}
 .kgToast.on{opacity:1}
 /* button on the classic screens that brings the kingdom back */
@@ -423,6 +424,9 @@ body.kgOn .kgHome{display:none}
 .kgLeft{background:linear-gradient(180deg,rgba(14,9,26,.9),rgba(8,5,16,.86));border:1.5px solid rgba(243,201,107,.45);box-shadow:0 8px 22px rgba(0,0,0,.5)}
 .kgNav{color:#fff8ef}
 .kgNav .kgIc{width:26px;height:26px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.6))}
+.kgNav .kgIcEmoji{display:grid;place-items:center;font-size:20px;line-height:1;overflow:hidden;background:none!important}
+@media (min-width:760px) and (min-aspect-ratio:5/4){.kgNav .kgIcEmoji{font-size:28px}}
+@media (max-height:500px) and (min-aspect-ratio:5/4){.kgNav .kgIcEmoji{font-size:15px}}
 .kgNav:not(.on){border-bottom:1px solid rgba(243,201,107,.22)}
 .kgNav.on{background:linear-gradient(90deg,#a46bff,#6a34d0) padding-box,var(--kgGold) border-box;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,0 100%);padding-right:16px}
 .kgCard{height:auto!important;border:0!important;padding:6% 8% 5%!important;display:flex!important;flex-direction:column;justify-content:flex-start;box-shadow:0 6px 18px rgba(0,0,0,.45)}
@@ -466,7 +470,7 @@ body.kgOn .kgHome{display:none}
 /* Laptop screens (owner report, 2026-12-13): with the browser bars a laptop is often only 620-780px tall.
    The cards and the menu shrink a little so the bottom row and the chat button never cover them. */
 @media (min-width:760px) and (min-aspect-ratio:5/4) and (min-height:621px) and (max-height:780px){
-  .kg{--kgRW:min(330px,calc((100dvh - 246px) / 1.47));--kgNavH:min(50px,calc((100dvh - 272px) / 9))}
+  .kg{--kgRW:min(330px,calc((100dvh - 246px) / 1.47));--kgNavH:min(50px,calc((100dvh - 272px) / 10))}
   .kgCard .t1{font-size:calc(var(--kgRW) * 24 / 330);line-height:1.1}.kgCard .t2{font-size:calc(var(--kgRW) * 40 / 330);line-height:1.05}
 }
 @media (min-height:500px) and (max-height:620px) and (min-aspect-ratio:5/4){.kg{--kgTop:104px}.kgLogoImg{width:190px}}
@@ -497,12 +501,14 @@ body.kgOn .kgHome{display:none}
   /* The five game cards are small square tiles in one row, just above the bottom bar, so the
      kingdom scene stays visible. Each tile shows its picture and a short name only. */
   .kg{--kgGameH:clamp(54px,16vw,68px);--kgGameBottom:calc(64px + env(safe-area-inset-bottom));
-      --kgNavH:clamp(34px,calc((100dvh - var(--kgTop) - var(--kgGameH) - var(--kgGameBottom) - 8px - 39px) / 9),44px)}
+      --kgNavH:clamp(34px,calc((100dvh - var(--kgTop) - var(--kgGameH) - var(--kgGameBottom) - 8px - 43px) / 10),44px)}
+  /* 10 menu items (Fighting added 2026-12-14): on the smallest phones the buttons may go down to 30px so the menu still ends above the game row. */
+  @media (max-height:600px){.kg{--kgNavH:clamp(30px,calc((100dvh - var(--kgTop) - var(--kgGameH) - var(--kgGameBottom) - 8px - 43px) / 10),44px)}}
   /* The menu ends 8px above the game row; on short phones it moves up (never under the top bar)
      instead of shrinking its buttons below a comfortable 34px. */
   .kgLeft{
     gap:3px!important;
-    top:max(112px, min(var(--kgTop), calc(100dvh - var(--kgGameBottom) - var(--kgGameH) - 8px - (9 * var(--kgNavH) + 39px))))!important;
+    top:max(112px, min(var(--kgTop), calc(100dvh - var(--kgGameBottom) - var(--kgGameH) - 8px - (10 * var(--kgNavH) + 43px))))!important;
   }
   .kgRight{
     position:absolute!important;
@@ -598,19 +604,20 @@ body.kgOn .kgHome{display:none}
     z-index:8!important;
   }
 }
-/* With 9 menu buttons the menu can reach the logo's height: the logo moves to the free space on the right. */
+/* With 10 menu buttons the menu can reach the logo's height: the logo moves to the free space on the right. */
 @media (max-width:700px) and (max-height:700px){
   .kgLogo{left:calc((100% + var(--kgLW) + 8px) / 2)!important}
 }
-/* Very short phones: tighter menu spacing so all 9 buttons (34px each) fit above the game row. */
+/* Very short phones: tighter menu spacing so all 10 buttons fit above the game row. */
 @media (max-width:700px) and (max-height:600px){
   .kgLeft{gap:1px!important;padding:3px!important}
 }
 /* Short landscape screens: no room beside the logo, so the NFT button shows in portrait and on larger screens only. */
 @media (max-height:500px) and (min-aspect-ratio:5/4){#kgNft{display:none!important}}
-/* Short landscape screens: the 9 buttons, 34px each, without gaps. */
+/* Short landscape screens: the 10 buttons, up to 34px each, without gaps; on a 390px-tall phone they
+   are about 32px so the last one (Shop) stays on screen. */
 @media (orientation:landscape) and (max-height:500px){
-  .kg{--kgNavH:34px}
+  .kg{--kgNavH:min(34px,calc((100dvh - 66px) / 10))}
   .kgLeft{gap:0!important;padding:3px!important}
 }
 </style>
@@ -638,6 +645,7 @@ body.kgOn .kgHome{display:none}
     <button type="button" class="kgNav" data-kg="market"><em class="kgIc kgI-i_market" aria-hidden="true"></em>Market</button>
     <button type="button" class="kgNav" data-kg="events"><em class="kgIc kgI-i_events" aria-hidden="true"></em>Events</button>
     <button type="button" class="kgNav" data-kg="ranking"><em class="kgIc kgI-i_ranking" aria-hidden="true"></em>Ranking</button>
+    <button type="button" class="kgNav" data-kg="fighting"><em class="kgIc kgIcEmoji" aria-hidden="true">🥋</em>Fighting</button>
     <button type="button" class="kgNav" data-kg="shop"><em class="kgIc kgI-i_shop" aria-hidden="true"></em>Shop</button>
   </nav>
   <div class="kgRight">
@@ -658,6 +666,7 @@ body.kgOn .kgHome{display:none}
   <div class="kgPick hidden" id="kgPick" role="dialog" aria-label="Choose a battle"><div class="kgPickCard">
     <b class="kgPickT">Choose a battle</b>
     <button type="button" class="kgPickBtn" data-pick="hero"><span>Hero Battle</span><small>Fight with your hero</small></button>
+    <button type="button" class="kgPickBtn fl" data-pick="fighting"><span>SAVO Fighting Legends</span><small>New · martial-arts team fights · free to play, no rewards</small></button>
     <button type="button" class="kgPickBtn sd" data-pick="swamp"><span>Swamp Defense</span><small>New · defend the cabin from the crocodiles (practice prototype)</small></button>
     <button type="button" class="kgPickX" data-pick="close" aria-label="Close">Close</button>
   </div></div>
@@ -3841,6 +3850,7 @@ signInBtn.addEventListener("click", async () => {
     achievements: () => openTab("miners", "miningJournal"),
     chat: () => openTab("campfire"),
     swamp: () => swampDefense(),
+    fighting: () => { location.href = "fighting.html"; },   // SAVO Fighting Legends: separate page, free, no rewards
     crystals: () => { if (window.SavoCrystals) window.SavoCrystals.open(); else toast("SAVO Crystals is not available right now."); }   // practice prototype, inlined at the end of this page
   };
   // Battles: the hero battle, or the Swamp Defense practice prototype (loaded only when opened;
@@ -3856,6 +3866,7 @@ signInBtn.addEventListener("click", async () => {
     $("kgPick").classList.add("hidden");
     const k = b ? b.dataset.pick : "close";
     if (k === "hero") heroBattle(); else if (k === "swamp") swampDefense();
+    else if (k === "fighting") location.href = "fighting.html";   // separate page: free, no rewards, no wallet
   });
   K.addEventListener("click", (e) => {
     if (e.target.closest("#kgPick")) return;
