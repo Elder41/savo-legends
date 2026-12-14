@@ -1692,13 +1692,16 @@ async function handleShopProducts(request, env) {
     open = cfg.openFor(session && session.walletAddress);
   }
   // Prices are only shown to someone who can buy.
+  const session = open && env.PLAYER_SESSION_SECRET ? await verifyPlayerSession(request, env) : null;
+  const vip = session ? await genesisVip(env, env.DB, session.walletAddress, false) : null;
   const products = Object.entries(SHOP_PRODUCTS).map(([id, p]) => ({
     id, name: p.name, pickaxes: p.pickaxes,
-    price_klv: open && cfg.units[id] ? formatKlv(cfg.units[id]) : null,
+    price_klv: open && cfg.units[id] ? formatKlv(genesisPrice(cfg.units[id], vip)) : null,
+    list_price_klv: open && cfg.units[id] && vip && vip.active ? formatKlv(cfg.units[id]) : undefined,
     available: open && !!cfg.units[id]
   }));
   const bonus = miningBonusConfig(env);
-  return json(request, { ok: true, enabled: open, testMode: open && !cfg.enabled, products, mining: { bonusMax: bonus.max, dailyCap: bonus.dailyCap, formula: "min(max, 1 + log10(1 + pickaxes))" } });
+  return json(request, { ok: true, enabled: open, testMode: open && !cfg.enabled, vip: vip ? genesisPublic(vip) : undefined, products, mining: { bonusMax: bonus.max, dailyCap: bonus.dailyCap, formula: "min(max, 1 + log10(1 + pickaxes))" } });
 }
 
 async function handleShopAction(request, env, action) {
@@ -1724,14 +1727,19 @@ async function handleShopAction(request, env, action) {
     if (wallet === cfg.receiver) return json(request, { ok: false, error: "The shop wallet cannot buy from the shop." }, 409);
     if (!(await readProgressRow(db, wallet))) return json(request, { ok: false, error: "Sync your progress first." }, 409);
     const id = randomId();
+    // Genesis VIP: ownership read from the blockchain now; the discounted price is fixed in the order.
+    const vip = await genesisVip(env, db, wallet, true);
+    if (vip.reason === "unverified") return json(request, { ok: false, error: "Could not check your Genesis card on the blockchain. Try again in a moment." }, 503);
+    const listUnits = cfg.units[product], priceUnits = genesisPrice(listUnits, vip);
     const results = await runGuardedBatch(db, [
       guardStatement(db, "(SELECT COUNT(*) FROM shop_orders WHERE wallet = ? AND status = 'pending' AND expires_at > ?) < ?", wallet, now, SHOP_MAX_PENDING_ORDERS),
+      ...genesisOrderStatements(db, vip, id, wallet, listUnits, priceUnits, "shop", now),
       db.prepare("INSERT INTO shop_orders (id, wallet, product, price_units, receiver, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-        .bind(id, wallet, product, cfg.units[product], cfg.receiver, now, now + SHOP_ORDER_SECONDS)
+        .bind(id, wallet, product, priceUnits, cfg.receiver, now, now + SHOP_ORDER_SECONDS)
     ]);
-    if (!results) return json(request, { ok: false, error: "Finish or wait for your other orders first." }, 409);
+    if (!results) return json(request, { ok: false, error: vip.active ? "Your Genesis card is in use by another wallet, or you have too many open orders. Try again." : "Finish or wait for your other orders first." }, 409);
     const order = await db.prepare("SELECT * FROM shop_orders WHERE id = ?").bind(id).first();
-    return json(request, { ok: true, result: { order: publicOrder(order, now) } });
+    return json(request, { ok: true, result: { order: { ...publicOrder(order, now), listKlv: priceUnits < listUnits ? formatKlv(listUnits) : undefined }, vip: genesisPublic(vip) } });
   }
 
   if (action === "confirm") {
@@ -1837,12 +1845,14 @@ async function handleSwampWeaponList(request, env) {
   const open = cfg.openFor(wallet);
   // Ownership is shown to every signed-in player, even while the shop is closed (bought weapons stay).
   const owned = wallet ? await swampOwned(env.DB, wallet) : [];
+  const vip = open && wallet ? await genesisVip(env, env.DB, wallet, false) : null;
   const weapons = Object.entries(SWAMP_WEAPONS).map(([id, w]) => ({
     id, name: w.name, style: w.style, owned: owned.includes(id),
-    price_klv: open && cfg.units[id] ? formatKlv(cfg.units[id]) : null,
+    price_klv: open && cfg.units[id] ? formatKlv(genesisPrice(cfg.units[id], vip)) : null,
+    list_price_klv: open && cfg.units[id] && vip && vip.active ? formatKlv(cfg.units[id]) : undefined,
     available: open && !!cfg.units[id] && !owned.includes(id)
   }));
-  return json(request, { ok: true, enabled: open, testMode: open && !cfg.enabled, signedIn: !!wallet, owned, weapons });
+  return json(request, { ok: true, enabled: open, testMode: open && !cfg.enabled, signedIn: !!wallet, vip: vip ? genesisPublic(vip) : undefined, owned, weapons });
 }
 
 async function handleSwampWeaponAction(request, env, action) {
@@ -1875,16 +1885,20 @@ async function handleSwampWeaponAction(request, env, action) {
       .bind(wallet, product, now).first();
     if (open) return json(request, { ok: true, result: { order: publicSwampOrder(open, now), reused: true } });
     const id = randomId();
+    const vip = await genesisVip(env, db, wallet, true);
+    if (vip.reason === "unverified") return json(request, { ok: false, error: "Could not check your Genesis card on the blockchain. Try again in a moment." }, 503);
+    const listUnits = cfg.units[weapon], priceUnits = genesisPrice(listUnits, vip);
     const results = await runGuardedBatch(db, [
       guardStatement(db, "(SELECT COUNT(*) FROM shop_orders WHERE wallet = ? AND status = 'pending' AND expires_at > ?) < ?", wallet, now, SHOP_MAX_PENDING_ORDERS),
       guardStatement(db, "NOT EXISTS (SELECT 1 FROM shop_orders WHERE wallet = ? AND product = ? AND status = 'pending' AND expires_at > ?)", wallet, product, now),
       guardStatement(db, "NOT EXISTS (SELECT 1 FROM shop_orders WHERE wallet = ? AND product = ? AND status = 'delivered')", wallet, product),
+      ...genesisOrderStatements(db, vip, id, wallet, listUnits, priceUnits, "swamp-weapon", now),
       db.prepare("INSERT INTO shop_orders (id, wallet, product, price_units, receiver, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-        .bind(id, wallet, product, cfg.units[weapon], cfg.receiver, now, now + SHOP_ORDER_SECONDS)
+        .bind(id, wallet, product, priceUnits, cfg.receiver, now, now + SHOP_ORDER_SECONDS)
     ]);
-    if (!results) return json(request, { ok: false, error: "Finish or wait for your other orders first." }, 409);
+    if (!results) return json(request, { ok: false, error: vip.active ? "Your Genesis card is in use by another wallet, or you have too many open orders. Try again." : "Finish or wait for your other orders first." }, 409);
     const order = await db.prepare("SELECT * FROM shop_orders WHERE id = ?").bind(id).first();
-    return json(request, { ok: true, result: { order: publicSwampOrder(order, now) } });
+    return json(request, { ok: true, result: { order: { ...publicSwampOrder(order, now), listKlv: priceUnits < listUnits ? formatKlv(listUnits) : undefined }, vip: genesisPublic(vip) } });
   }
 
   if (action === "confirm") {
@@ -1949,6 +1963,153 @@ async function handleSwampWeaponAction(request, env, action) {
     return json(request, { ok: false, error: "The shop is busy. Please try again." }, 409);
   }
   return json(request, { ok: false, error: "Unknown action." }, 404);
+}
+
+// ---- SAVO Genesis VIP (Phase 1): store discounts for holders of the 24 Genesis cards -------------------
+// The 24 cards of the Klever collection SAVOFL-2RGS (nonce n = fighter * 4 + rarity + 1) make their
+// holders VIP members: a discount on the game's KLV stores (Shop, Swamp Defense weapons). No combat
+// advantage, no payouts. Ownership is ALWAYS read from the blockchain (Klever API) by the server at the
+// moment of the order; nothing the browser says is trusted. The discount is fixed in the order's price,
+// and the payment check (checkShopPayment) requires exactly that price, so it cannot be changed later.
+//
+// OFF unless GENESIS_VIP_ENABLED is "true" (or GENESIS_VIP_TEST_WALLETS lists test wallets) AND the
+// table of migration 0008 exists. Settings:
+//   GENESIS_COLLECTION        collection id (default SAVOFL-2RGS)
+//   GENESIS_VIP_DISCOUNT_BPS  JSON array of 4 basis points for Common, Rare, Epic, Legendary
+//                             (default [500,600,800,1000] = 5%, 6%, 8%, 10%; each 1..2000)
+//   GENESIS_TREASURY_WALLETS  wallets that hold unsold cards (no discount; counted as "available")
+//   GENESIS_ADMIN_WALLETS     wallets that may read the admin panel (/api/admin/genesis)
+//   GENESIS_VIP_LOCK_SECONDS  how long a card used by one wallet cannot be used by another (default 24 h)
+// One card = one discount: a holder of several cards gets the best rarity, never a sum.
+const GENESIS_RARITY_NAMES = ["Common", "Rare", "Epic", "Legendary"];
+const GENESIS_FIGHTERS = ["Kenji", "Marcus", "Lucía", "Mina", "Bruno", "Rayan"];
+const GENESIS_DEFAULT_BPS = [500, 600, 800, 1000];
+const GENESIS_CACHE_SECONDS = 60;
+const genesisCache = new Map();   // per isolate: wallet -> { at, owned } (listings only; orders always read fresh)
+
+function genesisConfig(env) {
+  const pick = v => (typeof v === "string" ? v.trim() : "");
+  const wallets = v => pick(v).split(",").map(w => w.trim()).filter(w => decodeKleverAddress(w));
+  const collection = /^[A-Z0-9]{3,10}-[A-Z0-9]{4}$/.test(pick(env.GENESIS_COLLECTION)) ? pick(env.GENESIS_COLLECTION) : "SAVOFL-2RGS";
+  let bps = GENESIS_DEFAULT_BPS;
+  try {
+    const b = env.GENESIS_VIP_DISCOUNT_BPS ? JSON.parse(env.GENESIS_VIP_DISCOUNT_BPS) : null;
+    if (Array.isArray(b) && b.length === 4 && b.every(x => Number.isInteger(x) && x >= 1 && x <= 2000)) bps = b;
+  } catch {}
+  const lock = Number(env.GENESIS_VIP_LOCK_SECONDS);
+  const testWallets = wallets(env.GENESIS_VIP_TEST_WALLETS);
+  const enabled = env.GENESIS_VIP_ENABLED === "true";
+  return {
+    enabled, testMode: !enabled && testWallets.length > 0, collection, bps,
+    lockSeconds: Number.isInteger(lock) && lock >= 0 && lock <= 30 * 86400 ? lock : 86400,
+    treasury: wallets(env.GENESIS_TREASURY_WALLETS), admins: wallets(env.GENESIS_ADMIN_WALLETS),
+    openFor: w => !!w && (enabled || testWallets.includes(w)),
+    api: (env.KLEVER_API || "https://api.mainnet.klever.org").replace(/\/+$/, "")
+  };
+}
+async function genesisFetchJson(url) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const r = await fetch(url, { headers: { Accept: "application/json" }, signal: ctl.signal });
+    if (!r.ok) throw new Error("Klever API " + r.status);
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+// The Genesis cards a wallet holds on chain: { nonce: quantity }. Throws if the API cannot answer.
+async function genesisOwned(cfg, wallet) {
+  const owned = {};
+  for (let page = 1, pages = 1; page <= pages && page <= 3; page++) {
+    const j = await genesisFetchJson(cfg.api + "/v1.0/address/" + wallet + "/collection/" + cfg.collection + "?page=" + page + "&limit=100");
+    if (!j || (j.error && j.error !== "") || !j.data || !Array.isArray(j.data.collection)) throw new Error("Unexpected Klever answer");
+    for (const x of j.data.collection) {
+      if (!x || x.collection !== cfg.collection || (x.address !== undefined && x.address !== wallet)) continue;
+      const n = Number(x.nftNonce), q = Number(x.balance);
+      if (Number.isInteger(n) && n >= 1 && n <= 24 && Number.isFinite(q) && q > 0) owned[n] = (owned[n] || 0) + Math.floor(q);
+    }
+    pages = Math.min(3, Math.max(1, Number(j.pagination && j.pagination.totalPages) || 1));
+  }
+  return owned;
+}
+// Decide the VIP discount for a wallet. fresh = read the blockchain now (orders); otherwise a 60 s cache.
+async function genesisVip(env, db, wallet, fresh) {
+  const cfg = genesisConfig(env), now = nowSeconds();
+  if (!cfg.openFor(wallet)) return { active: false, reason: "off" };
+  if (cfg.treasury.includes(wallet)) return { active: false, reason: "treasury" };
+  if (!(await tableExists(db, "genesis_vip_uses"))) return { active: false, reason: "not_ready" };
+  let owned;
+  const hit = genesisCache.get(wallet);
+  if (!fresh && hit && now - hit.at < GENESIS_CACHE_SECONDS) owned = hit.owned;
+  else {
+    try { owned = await genesisOwned(cfg, wallet); genesisCache.set(wallet, { at: now, owned }); }
+    catch { return { active: false, reason: "unverified" }; }
+  }
+  const nonces = Object.keys(owned).map(Number).sort((a, b) => ((b - 1) % 4) - ((a - 1) % 4) || a - b);
+  if (!nonces.length) return { active: false, reason: "no_card" };
+  for (const nonce of nonces) {
+    // A card used by ANOTHER wallet within the lock time is skipped: one card, one member at a time.
+    const other = await db.prepare("SELECT 1 AS x FROM genesis_vip_uses WHERE nonce = ? AND wallet <> ? AND created_at > ? LIMIT 1")
+      .bind(nonce, wallet, now - cfg.lockSeconds).first();
+    if (other) continue;
+    const rarity = (nonce - 1) % 4;
+    return { active: true, nonce, rarity, rarityName: GENESIS_RARITY_NAMES[rarity], bps: cfg.bps[rarity], lockSeconds: cfg.lockSeconds };
+  }
+  return { active: false, reason: "card_in_use" };
+}
+function genesisPrice(listUnits, vip) {
+  if (!vip || !vip.active) return listUnits;
+  const price = listUnits - Math.floor(listUnits * vip.bps / 10000);
+  return price >= 1 && price < listUnits ? price : listUnits;
+}
+function genesisPublic(vip) {
+  return vip && vip.active ? { active: true, rarity: vip.rarityName, discountPercent: vip.bps / 100, card: vip.nonce } : { active: false, reason: vip ? vip.reason : "off" };
+}
+// The two statements every discounted order adds to its own atomic batch: re-check the card lock and
+// record the use. If another wallet took the card meanwhile, the whole order is rolled back.
+function genesisOrderStatements(db, vip, orderId, wallet, listUnits, priceUnits, source, now) {
+  if (!vip || !vip.active || priceUnits >= listUnits) return [];
+  return [
+    guardStatement(db, "NOT EXISTS (SELECT 1 FROM genesis_vip_uses WHERE nonce = ? AND wallet <> ? AND created_at > ?)", vip.nonce, wallet, now - vip.lockSeconds),
+    db.prepare("INSERT INTO genesis_vip_uses (order_id, wallet, nonce, rarity, bps, list_units, price_units, source, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(orderId, wallet, vip.nonce, vip.rarity, vip.bps, listUnits, priceUnits, source, now)
+  ];
+}
+
+// Admin panel (read only): who holds each card, sold / available, discount use. Admin wallets only.
+async function handleGenesisAdmin(request, env) {
+  const cfg = genesisConfig(env);
+  const session = env.PLAYER_SESSION_SECRET ? await verifyPlayerSession(request, env) : null;
+  if (!session) return json(request, { ok: false, error: "Sign in with Klever Wallet." }, 401);
+  if (!cfg.admins.includes(session.walletAddress)) return json(request, { ok: false, error: "Admins only." }, 403);
+  const db = env.DB, now = nowSeconds();
+  const cards = [];
+  for (let n = 1; n <= 24; n++) cards.push({ nonce: n, fighter: GENESIS_FIGHTERS[Math.floor((n - 1) / 4)], rarity: GENESIS_RARITY_NAMES[(n - 1) % 4], discountPercent: cfg.bps[(n - 1) % 4] / 100, owners: [] });
+  let chainError = null;
+  try {
+    const holders = new Set();
+    for (let page = 1, pages = 1; page <= pages && page <= 5; page++) {
+      const j = await genesisFetchJson(cfg.api + "/v1.0/assets/holders/" + cfg.collection + "?page=" + page + "&limit=50");
+      for (const a of (j && j.data && Array.isArray(j.data.accounts) ? j.data.accounts : [])) if (a && decodeKleverAddress(a.address)) holders.add(a.address);
+      pages = Math.max(1, Number(j && j.pagination && j.pagination.totalPages) || 1);
+    }
+    for (const w of [...holders].slice(0, 30)) {
+      const owned = await genesisOwned(cfg, w);
+      for (const [n, q] of Object.entries(owned)) cards[Number(n) - 1].owners.push({ wallet: w, quantity: q, treasury: cfg.treasury.includes(w) });
+    }
+  } catch (e) { chainError = String(e && e.message || e); }
+  const sold = cards.filter(c => c.owners.some(o => !o.treasury)).length;
+  const ready = await tableExists(db, "genesis_vip_uses");
+  let uses = [], totals = { orders: 0, delivered: 0, discountKlv: "0" };
+  if (ready) {
+    const rows = await db.prepare("SELECT u.order_id, u.wallet, u.nonce, u.rarity, u.bps, u.list_units, u.price_units, u.source, u.created_at, o.status, o.tx_hash FROM genesis_vip_uses u LEFT JOIN shop_orders o ON o.id = u.order_id ORDER BY u.created_at DESC LIMIT 100").all();
+    uses = (rows.results || []).map(r => ({ orderId: r.order_id, wallet: r.wallet, card: r.nonce, rarity: GENESIS_RARITY_NAMES[r.rarity], discountPercent: r.bps / 100,
+      listKlv: formatKlv(r.list_units), paidKlv: formatKlv(r.price_units), source: r.source, at: r.created_at, status: r.status || "unknown", txHash: r.tx_hash || null }));
+    const t = await db.prepare("SELECT COUNT(*) AS n, SUM(CASE WHEN o.status = 'delivered' THEN 1 ELSE 0 END) AS d, SUM(CASE WHEN o.status = 'delivered' THEN u.list_units - u.price_units ELSE 0 END) AS saved FROM genesis_vip_uses u LEFT JOIN shop_orders o ON o.id = u.order_id").first();
+    totals = { orders: Number(t && t.n) || 0, delivered: Number(t && t.d) || 0, discountKlv: formatKlv(Number(t && t.saved) || 0) };
+  }
+  return json(request, { ok: true, now, collection: cfg.collection, supply: 24,
+    status: { enabled: cfg.enabled, testMode: cfg.testMode, tableReady: ready, lockHours: cfg.lockSeconds / 3600 },
+    discounts: GENESIS_RARITY_NAMES.map((r, i) => ({ rarity: r, percent: cfg.bps[i] / 100 })),
+    sold, available: 24 - sold, chainError, cards, uses, totals });
 }
 
 // ---- SAVO MINERS: automatic mining cycles (Stage 1) -------------------------------------------------
@@ -2902,6 +3063,9 @@ export default {
       }
       if (["/api/player/swamp-weapons/order", "/api/player/swamp-weapons/confirm"].includes(url.pathname) && request.method === "POST") {
         return await handleSwampWeaponAction(request, env, url.pathname.slice("/api/player/swamp-weapons/".length));
+      }
+      if (url.pathname === "/api/admin/genesis" && request.method === "GET") {
+        return await handleGenesisAdmin(request, env);
       }
       if (url.pathname === "/api/market/klv-offers" && request.method === "GET") {
         return await handleKlvMarketList(request, env);
