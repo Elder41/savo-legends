@@ -1,8 +1,9 @@
 {
   "name": "Lucía · Legendaria #12",
   "description": "Lucía, luchadora de Jiu-Jitsu de SAVO Fighting Legends, en su versión legendaria de la Colección Génesis. Diseño original del juego con el logo oficial de SAVO. NFT cosmético: no da ninguna ventaja en los combates.",
-  "image": "lucia_legendaria.jpg",
+  "image": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/lucia_legendaria.jpg",
   "edition": 12,
+  "collection": "SAVOFL-2RGS",
   "attributes": [
     {
       "trait_type": "Colección",
@@ -59,32 +60,27 @@
       "value": "Ninguna"
     }
   ],
-  "klever": {
-    "collection": "SAVOFL",
-    "name": "Lucía · Legendaria #12",
-    "uri": "lucia_legendaria.jpg",
-    "hash": "6196557659dd37872aeb517f04256561ec5960b3d5bd5b0d65d9cdb333a6d11d",
-    "royalties": null,
-    "attributes": {
-      "Peleador": "Lucía",
-      "Estilo": "Jiu-Jitsu",
-      "Especial": "Triangle Lock",
-      "Rareza": "Legendaria",
-      "Estrellas": 4,
-      "Pose": "Golpe especial",
-      "Fondo": "Estallido dorado",
-      "Marco": "Oro radiante",
-      "Efectos": "Aura dorada, chispas y polvo de oro",
-      "Color de aura": "Azul",
-      "Uso": "Cosmético",
-      "Ventaja en combate": "Ninguna",
-      "Colección": "Génesis"
+  "files": [
+    {
+      "uri": "ipfs://bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/lucia_legendaria.jpg",
+      "type": "image/jpeg",
+      "sha256": "6196557659dd37872aeb517f04256561ec5960b3d5bd5b0d65d9cdb333a6d11d"
     }
+  ],
+  "klever": {
+    "collection_id": "SAVOFL-2RGS",
+    "nft_id": "SAVOFL-2RGS/12",
+    "nonce": 12,
+    "mime": "application/json",
+    "data_file": "assets/nft/klever/data/12.json",
+    "data_bytes": 1316,
+    "data_sha256": "cecbf1649a67e1c1f8334175118fdf10d3317d9a9877ee384f75117d39155e7d"
   },
   "properties": {
     "files": [
       {
-        "uri": "lucia_legendaria.jpg",
+        "uri": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/lucia_legendaria.jpg",
+        "ipfs": "ipfs://bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/lucia_legendaria.jpg",
         "type": "image/jpeg",
         "width": 1200,
         "height": 1600,

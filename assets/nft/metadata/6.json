@@ -1,8 +1,9 @@
 {
   "name": "Marcus · Rara #06",
   "description": "Marcus, luchador de Boxing de SAVO Fighting Legends, en su versión rara de la Colección Génesis. Diseño original del juego con el logo oficial de SAVO. NFT cosmético: no da ninguna ventaja en los combates.",
-  "image": "marcus_rara.jpg",
+  "image": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/marcus_rara.jpg",
   "edition": 6,
+  "collection": "SAVOFL-2RGS",
   "attributes": [
     {
       "trait_type": "Colección",
@@ -59,32 +60,27 @@
       "value": "Ninguna"
     }
   ],
-  "klever": {
-    "collection": "SAVOFL",
-    "name": "Marcus · Rara #06",
-    "uri": "marcus_rara.jpg",
-    "hash": "2616e9d3ccca5e4b193b4cec560049146b7440edd741fff12470a4028fd9f269",
-    "royalties": null,
-    "attributes": {
-      "Peleador": "Marcus",
-      "Estilo": "Boxing",
-      "Especial": "Thunder Rush",
-      "Rareza": "Rara",
-      "Estrellas": 2,
-      "Pose": "Guardia",
-      "Fondo": "Rayos azules",
-      "Marco": "Azul con gemas",
-      "Efectos": "Aura del peleador",
-      "Color de aura": "Amarillo",
-      "Uso": "Cosmético",
-      "Ventaja en combate": "Ninguna",
-      "Colección": "Génesis"
+  "files": [
+    {
+      "uri": "ipfs://bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/marcus_rara.jpg",
+      "type": "image/jpeg",
+      "sha256": "2616e9d3ccca5e4b193b4cec560049146b7440edd741fff12470a4028fd9f269"
     }
+  ],
+  "klever": {
+    "collection_id": "SAVOFL-2RGS",
+    "nft_id": "SAVOFL-2RGS/6",
+    "nonce": 6,
+    "mime": "application/json",
+    "data_file": "assets/nft/klever/data/6.json",
+    "data_bytes": 1256,
+    "data_sha256": "2064a5b73c1d4a732ca8f1047baf00cffdabfcf052d2bba9de2aa6cbc8fdded5"
   },
   "properties": {
     "files": [
       {
-        "uri": "marcus_rara.jpg",
+        "uri": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/marcus_rara.jpg",
+        "ipfs": "ipfs://bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/marcus_rara.jpg",
         "type": "image/jpeg",
         "width": 1200,
         "height": 1600,

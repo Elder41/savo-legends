@@ -1,8 +1,9 @@
 {
   "name": "Kenji · Legendaria #04",
   "description": "Kenji, luchador de Karate de SAVO Fighting Legends, en su versión legendaria de la Colección Génesis. Diseño original del juego con el logo oficial de SAVO. NFT cosmético: no da ninguna ventaja en los combates.",
-  "image": "kenji_legendaria.jpg",
+  "image": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/kenji_legendaria.jpg",
   "edition": 4,
+  "collection": "SAVOFL-2RGS",
   "attributes": [
     {
       "trait_type": "Colección",
@@ -59,32 +60,27 @@
       "value": "Ninguna"
     }
   ],
-  "klever": {
-    "collection": "SAVOFL",
-    "name": "Kenji · Legendaria #04",
-    "uri": "kenji_legendaria.jpg",
-    "hash": "9f7e1913938b2509a05e6537b9bdc52b79e40f43eebf745035792f6481e7bf2f",
-    "royalties": null,
-    "attributes": {
-      "Peleador": "Kenji",
-      "Estilo": "Karate",
-      "Especial": "Crystal Roundhouse",
-      "Rareza": "Legendaria",
-      "Estrellas": 4,
-      "Pose": "Golpe especial",
-      "Fondo": "Estallido dorado",
-      "Marco": "Oro radiante",
-      "Efectos": "Aura dorada, chispas y polvo de oro",
-      "Color de aura": "Morado",
-      "Uso": "Cosmético",
-      "Ventaja en combate": "Ninguna",
-      "Colección": "Génesis"
+  "files": [
+    {
+      "uri": "ipfs://bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/kenji_legendaria.jpg",
+      "type": "image/jpeg",
+      "sha256": "9f7e1913938b2509a05e6537b9bdc52b79e40f43eebf745035792f6481e7bf2f"
     }
+  ],
+  "klever": {
+    "collection_id": "SAVOFL-2RGS",
+    "nft_id": "SAVOFL-2RGS/4",
+    "nonce": 4,
+    "mime": "application/json",
+    "data_file": "assets/nft/klever/data/4.json",
+    "data_bytes": 1312,
+    "data_sha256": "51fb8e4439a1934b846abf3b7e359b60ec1c46a4c7099d8cc191489c8e2b688e"
   },
   "properties": {
     "files": [
       {
-        "uri": "kenji_legendaria.jpg",
+        "uri": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/kenji_legendaria.jpg",
+        "ipfs": "ipfs://bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/kenji_legendaria.jpg",
         "type": "image/jpeg",
         "width": 1200,
         "height": 1600,

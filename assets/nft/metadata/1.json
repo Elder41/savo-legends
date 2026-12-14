@@ -1,8 +1,9 @@
 {
   "name": "Kenji · Común #01",
   "description": "Kenji, luchador de Karate de SAVO Fighting Legends, en su versión común de la Colección Génesis. Diseño original del juego con el logo oficial de SAVO. NFT cosmético: no da ninguna ventaja en los combates.",
-  "image": "kenji_comun.jpg",
+  "image": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/kenji_comun.jpg",
   "edition": 1,
+  "collection": "SAVOFL-2RGS",
   "attributes": [
     {
       "trait_type": "Colección",
@@ -59,32 +60,27 @@
       "value": "Ninguna"
     }
   ],
-  "klever": {
-    "collection": "SAVOFL",
-    "name": "Kenji · Común #01",
-    "uri": "kenji_comun.jpg",
-    "hash": "a9bedc72421c7dd4d04b1a3e4270ec042d17c2bfab8bcdbf04bb77b74e3f9f79",
-    "royalties": null,
-    "attributes": {
-      "Peleador": "Kenji",
-      "Estilo": "Karate",
-      "Especial": "Crystal Roundhouse",
-      "Rareza": "Común",
-      "Estrellas": 1,
-      "Pose": "Guardia",
-      "Fondo": "Pizarra hexagonal",
-      "Marco": "Plata",
-      "Efectos": "Sin aura",
-      "Color de aura": "Morado",
-      "Uso": "Cosmético",
-      "Ventaja en combate": "Ninguna",
-      "Colección": "Génesis"
+  "files": [
+    {
+      "uri": "ipfs://bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/kenji_comun.jpg",
+      "type": "image/jpeg",
+      "sha256": "a9bedc72421c7dd4d04b1a3e4270ec042d17c2bfab8bcdbf04bb77b74e3f9f79"
     }
+  ],
+  "klever": {
+    "collection_id": "SAVOFL-2RGS",
+    "nft_id": "SAVOFL-2RGS/1",
+    "nonce": 1,
+    "mime": "application/json",
+    "data_file": "assets/nft/klever/data/1.json",
+    "data_bytes": 1250,
+    "data_sha256": "9d6a5f0852e4fd5e799ca227d2f6dc86285e7d4d6dc5e9f726a492a76e6bc74a"
   },
   "properties": {
     "files": [
       {
-        "uri": "kenji_comun.jpg",
+        "uri": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/kenji_comun.jpg",
+        "ipfs": "ipfs://bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/kenji_comun.jpg",
         "type": "image/jpeg",
         "width": 1200,
         "height": 1600,

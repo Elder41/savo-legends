@@ -1,8 +1,9 @@
 {
   "name": "Bruno · Rara #18",
   "description": "Bruno, luchador de Wrestling de SAVO Fighting Legends, en su versión rara de la Colección Génesis. Diseño original del juego con el logo oficial de SAVO. NFT cosmético: no da ninguna ventaja en los combates.",
-  "image": "bruno_rara.jpg",
+  "image": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/bruno_rara.jpg",
   "edition": 18,
+  "collection": "SAVOFL-2RGS",
   "attributes": [
     {
       "trait_type": "Colección",
@@ -59,32 +60,27 @@
       "value": "Ninguna"
     }
   ],
-  "klever": {
-    "collection": "SAVOFL",
-    "name": "Bruno · Rara #18",
-    "uri": "bruno_rara.jpg",
-    "hash": "2c57911bd847cd89833621d66ac122c01c2a7678d73d3cdaa54c9382e8e3e162",
-    "royalties": null,
-    "attributes": {
-      "Peleador": "Bruno",
-      "Estilo": "Wrestling",
-      "Especial": "Mountain Slam",
-      "Rareza": "Rara",
-      "Estrellas": 2,
-      "Pose": "Guardia",
-      "Fondo": "Rayos azules",
-      "Marco": "Azul con gemas",
-      "Efectos": "Aura del peleador",
-      "Color de aura": "Verde",
-      "Uso": "Cosmético",
-      "Ventaja en combate": "Ninguna",
-      "Colección": "Génesis"
+  "files": [
+    {
+      "uri": "ipfs://bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/bruno_rara.jpg",
+      "type": "image/jpeg",
+      "sha256": "2c57911bd847cd89833621d66ac122c01c2a7678d73d3cdaa54c9382e8e3e162"
     }
+  ],
+  "klever": {
+    "collection_id": "SAVOFL-2RGS",
+    "nft_id": "SAVOFL-2RGS/18",
+    "nonce": 18,
+    "mime": "application/json",
+    "data_file": "assets/nft/klever/data/18.json",
+    "data_bytes": 1256,
+    "data_sha256": "c50d3e5fe22b4ac5073c5bfc33d99bba3ceff311de110e4d559521797c65574e"
   },
   "properties": {
     "files": [
       {
-        "uri": "bruno_rara.jpg",
+        "uri": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/bruno_rara.jpg",
+        "ipfs": "ipfs://bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/bruno_rara.jpg",
         "type": "image/jpeg",
         "width": 1200,
         "height": 1600,

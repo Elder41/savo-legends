@@ -1,8 +1,9 @@
 {
   "name": "Rayan · Común #21",
   "description": "Rayan, luchador de Muay Thai de SAVO Fighting Legends, en su versión común de la Colección Génesis. Diseño original del juego con el logo oficial de SAVO. NFT cosmético: no da ninguna ventaja en los combates.",
-  "image": "rayan_comun.jpg",
+  "image": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/rayan_comun.jpg",
   "edition": 21,
+  "collection": "SAVOFL-2RGS",
   "attributes": [
     {
       "trait_type": "Colección",
@@ -59,32 +60,27 @@
       "value": "Ninguna"
     }
   ],
-  "klever": {
-    "collection": "SAVOFL",
-    "name": "Rayan · Común #21",
-    "uri": "rayan_comun.jpg",
-    "hash": "a9de78f6b82f55392cc023e174c7925262686bb7809d9269d53b4e7cc81cca1c",
-    "royalties": null,
-    "attributes": {
-      "Peleador": "Rayan",
-      "Estilo": "Muay Thai",
-      "Especial": "Elbow Storm",
-      "Rareza": "Común",
-      "Estrellas": 1,
-      "Pose": "Guardia",
-      "Fondo": "Pizarra hexagonal",
-      "Marco": "Plata",
-      "Efectos": "Sin aura",
-      "Color de aura": "Naranja",
-      "Uso": "Cosmético",
-      "Ventaja en combate": "Ninguna",
-      "Colección": "Génesis"
+  "files": [
+    {
+      "uri": "ipfs://bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/rayan_comun.jpg",
+      "type": "image/jpeg",
+      "sha256": "a9de78f6b82f55392cc023e174c7925262686bb7809d9269d53b4e7cc81cca1c"
     }
+  ],
+  "klever": {
+    "collection_id": "SAVOFL-2RGS",
+    "nft_id": "SAVOFL-2RGS/21",
+    "nonce": 21,
+    "mime": "application/json",
+    "data_file": "assets/nft/klever/data/21.json",
+    "data_bytes": 1251,
+    "data_sha256": "bdb7e4e102090b32f8d682c082040781c296a6113478568034f4722b8aeb67d1"
   },
   "properties": {
     "files": [
       {
-        "uri": "rayan_comun.jpg",
+        "uri": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/rayan_comun.jpg",
+        "ipfs": "ipfs://bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/rayan_comun.jpg",
         "type": "image/jpeg",
         "width": 1200,
         "height": 1600,

@@ -1,24 +1,34 @@
-"""SAVO Fighting Legends - NFT metadata for the Genesis collection (cosmetic only), prepared for Klever.
+"""SAVO Fighting Legends - NFT metadata for the Genesis collection (cosmetic only) on Klever.
 
-  python3 -I tools/nft/make_metadata.py                      # image = file name (set the real address later)
-  python3 -I tools/nft/make_metadata.py --base-uri URI       # image = URI/kenji_comun.jpg (e.g. the IPFS folder)
+  python3 -I tools/nft/make_metadata.py
 
-Owner, 2026-12-14. Writes assets/nft/metadata/{1..24}.json, one per card, and collection.json.
-Each token file uses the common NFT metadata layout (name, description, image, attributes with
-trait_type/value), plus the image's SHA-256 so anyone can check the picture was not changed.
-Nothing here mints, prices or sells anything: no supply, price or royalty is set. The cards give
-no combat advantage, and that is written into every token's attributes.
+Owner, 2026-12-14. The collection exists on Klever mainnet as SAVOFL-2RGS (created and signed by the owner).
+How Klever NFTs work (checked in klever-go, the chain's own code):
+  1. AssetTrigger "Mint" (assetId SAVOFL-2RGS, toAddress, amount) creates the cards with fixed numbers
+     SAVOFL-2RGS/1 ... /24. It carries no data. The chain refuses anything past the max supply of 24.
+  2. AssetTrigger "UpdateMetadata" (assetId SAVOFL-2RGS/<n>, toAddress = the wallet holding it, mime) stores the
+     transaction's Data field as that card's metadata. Only while the card is in that wallet; changeable until
+     "StopNFTMetadataChange" is triggered (one-way lock).
+Writes:
+  assets/nft/metadata/{1..24}.json    full readable metadata of card n (= SAVOFL-2RGS/n)
+  assets/nft/metadata/collection.json the collection as it is on Klever
+  assets/nft/klever/data/{1..24}.json one-line JSON to paste in the Data field of UpdateMetadata for card n
+  assets/nft/klever/LISTA.md          checklist: card, NFT id, mime, data file, size, sha256
+Nothing here mints, prices or sells anything. The cards give no combat advantage, and that is written into each card.
 """
 import os, sys, json, hashlib, argparse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from make_nft import FIGHTERS, RARITIES
 
-TICKER = "SAVOFL"   # owner 2026-12-14: collection ticker on Klever (Klever adds its own -XXXX suffix when the collection is created)
-OWNER = "klv1ltm53p8dx0v0wa9akl6xtfzl2l65j50lzx4aram4yvcnsc7nz4ks5etfxr"   # owner 2026-12-14: the SAVO project's official wallet (public address only) owns the collection
-# Klever-style blocks (owner 2026-12-14, from Klever's docs as the owner described them; exact field names still to be confirmed
-# in Klever's own tool before minting): collection = NFT asset with ticker, owner and logo URI; each NFT = name, royalties,
-# hash, attributes and image URI. Royalties stay empty until the owner decides them.
+TICKER = "SAVOFL"
+COLLECTION_ID = "SAVOFL-2RGS"   # owner 2026-12-14: id Klever gave the collection on mainnet
+CHAIN_NAME = "SAVOFightingLegends"   # Klever names allow only letters and digits (no spaces); owner approved this
+DISPLAY_NAME = "SAVO Fighting Legends"
+OWNER = "klv1ltm53p8dx0v0wa9akl6xtfzl2l65j50lzx4aram4yvcnsc7nz4ks5etfxr"   # SAVO project wallet (public address)
+CID = "bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly"   # IPFS folder: savo-logo.jpg + the 24 cards (pinned on Pinata)
+GATEWAY = f"https://gateway.pinata.cloud/ipfs/{CID}/"   # https address KleverScan accepted (CORS ok); ipfs:// kept as well
+MIME = "application/json"
 POSE = {"guard": "Guardia", "special": "Golpe especial"}
 LOOK = {  # background, frame and effects of each rarity, as drawn by make_nft.py
     "comun": ("Pizarra hexagonal", "Plata", "Sin aura"),
@@ -28,78 +38,91 @@ LOOK = {  # background, frame and effects of each rarity, as drawn by make_nft.p
 }
 COLOUR = {"#c07aff": "Morado", "#ffd84a": "Amarillo", "#4ab8ff": "Azul", "#7fe3ff": "Celeste", "#7dff9a": "Verde", "#ff6a3d": "Naranja"}
 
-def sha256(path):
-    with open(path, "rb") as f: return hashlib.sha256(f.read()).hexdigest()
+def sha256(b): return hashlib.sha256(b).hexdigest()
+def dump(path, obj, compact=False):
+    with open(path, "w", encoding="utf-8") as f:
+        if compact: f.write(json.dumps(obj, ensure_ascii=False, separators=(",", ":")))
+        else: json.dump(obj, f, ensure_ascii=False, indent=2); f.write("\n")
 
-def build(repo, base_uri=""):
-    out = os.path.join(repo, "assets/nft/metadata"); os.makedirs(out, exist_ok=True)
-    tokens, n = [], 0
+def build(repo):
+    out = os.path.join(repo, "assets/nft/metadata"); kdir = os.path.join(repo, "assets/nft/klever/data")
+    os.makedirs(out, exist_ok=True); os.makedirs(kdir, exist_ok=True)
+    tokens, rows, n = [], [], 0
     for key, name, style, special, col, _, _ in FIGHTERS:
         for rk, (label, stars, _, _, pose) in RARITIES.items():
-            n += 1; img = f"{key}_{rk}.jpg"; path = os.path.join(repo, "assets/nft", img)
-            bg, frame, fx = LOOK[rk]
-            meta = {
-                "name": f"{name} · {label.capitalize()} #{n:02d}",
-                "description": f"{name}, {'luchadora' if name in ('Lucía', 'Mina') else 'luchador'} de {style} de SAVO Fighting Legends, en su versión {label.lower()} de la Colección Génesis. "
-                               f"Diseño original del juego con el logo oficial de SAVO. NFT cosmético: no da ninguna ventaja en los combates.",
-                "image": (base_uri.rstrip("/") + "/" + img) if base_uri else img,
-                "edition": n,
-                "attributes": [
-                    {"trait_type": "Colección", "value": "Génesis"},
-                    {"trait_type": "Peleador", "value": name},
-                    {"trait_type": "Estilo", "value": style},
-                    {"trait_type": "Especial", "value": special},
-                    {"trait_type": "Rareza", "value": label.capitalize()},
-                    {"trait_type": "Estrellas", "value": stars, "display_type": "number", "max_value": 4},
-                    {"trait_type": "Pose", "value": POSE[pose]},
-                    {"trait_type": "Fondo", "value": bg},
-                    {"trait_type": "Marco", "value": frame},
-                    {"trait_type": "Efectos", "value": fx},
-                    {"trait_type": "Color de aura", "value": COLOUR[col]},
-                    {"trait_type": "Uso", "value": "Cosmético"},
-                    {"trait_type": "Ventaja en combate", "value": "Ninguna"},
-                ],
-                "klever": {
-                    "collection": TICKER,
-                    "name": f"{name} · {label.capitalize()} #{n:02d}",
-                    "uri": (base_uri.rstrip("/") + "/" + img) if base_uri else img,
-                    "hash": sha256(path),
-                    "royalties": None,
-                    "attributes": {"Peleador": name, "Estilo": style, "Especial": special, "Rareza": label.capitalize(), "Estrellas": stars,
-                                   "Pose": POSE[pose], "Fondo": bg, "Marco": frame, "Efectos": fx, "Color de aura": COLOUR[col],
-                                   "Uso": "Cosmético", "Ventaja en combate": "Ninguna", "Colección": "Génesis"},
-                },
-                "properties": {
-                    "files": [{"uri": (base_uri.rstrip("/") + "/" + img) if base_uri else img, "type": "image/jpeg", "width": 1200, "height": 1600, "sha256": sha256(path)}],
-                    "category": "image",
-                    "game": "SAVO Fighting Legends",
-                    "collection_ticker": TICKER,
-                    "cosmetic_only": True,
-                    "combat_bonus": None,
-                },
-            }
-            with open(os.path.join(out, f"{n}.json"), "w", encoding="utf-8") as f: json.dump(meta, f, ensure_ascii=False, indent=2); f.write("\n")
-            tokens.append({"edition": n, "file": f"{n}.json", "image": img, "fighter": name, "rarity": label.capitalize()})
+            n += 1; img = f"{key}_{rk}.jpg"; nft_id = f"{COLLECTION_ID}/{n}"
+            img_hash = sha256(open(os.path.join(repo, "assets/nft", img), "rb").read())
+            bg, frame, fx = LOOK[rk]; title = f"{name} · {label.capitalize()} #{n:02d}"
+            desc = (f"{name}, {'luchadora' if name in ('Lucía', 'Mina') else 'luchador'} de {style} de SAVO Fighting Legends, "
+                    f"en su versión {label.lower()} de la Colección Génesis. Diseño original del juego con el logo oficial de SAVO. "
+                    f"NFT cosmético: no da ninguna ventaja en los combates.")
+            attrs = [
+                {"trait_type": "Colección", "value": "Génesis"},
+                {"trait_type": "Peleador", "value": name},
+                {"trait_type": "Estilo", "value": style},
+                {"trait_type": "Especial", "value": special},
+                {"trait_type": "Rareza", "value": label.capitalize()},
+                {"trait_type": "Estrellas", "value": stars, "display_type": "number", "max_value": 4},
+                {"trait_type": "Pose", "value": POSE[pose]},
+                {"trait_type": "Fondo", "value": bg},
+                {"trait_type": "Marco", "value": frame},
+                {"trait_type": "Efectos", "value": fx},
+                {"trait_type": "Color de aura", "value": COLOUR[col]},
+                {"trait_type": "Uso", "value": "Cosmético"},
+                {"trait_type": "Ventaja en combate", "value": "Ninguna"},
+            ]
+            # what goes on chain (Data field of UpdateMetadata): the common NFT layout, one line
+            data = {"name": title, "description": desc, "image": GATEWAY + img, "edition": n,
+                    "collection": COLLECTION_ID, "attributes": attrs,
+                    "files": [{"uri": f"ipfs://{CID}/{img}", "type": "image/jpeg", "sha256": img_hash}]}
+            dump(os.path.join(kdir, f"{n}.json"), data, compact=True)
+            raw = open(os.path.join(kdir, f"{n}.json"), "rb").read()
+            meta = dict(data, klever={
+                "collection_id": COLLECTION_ID, "nft_id": nft_id, "nonce": n, "mime": MIME,
+                "data_file": f"assets/nft/klever/data/{n}.json", "data_bytes": len(raw), "data_sha256": sha256(raw),
+            }, properties={
+                "files": [{"uri": GATEWAY + img, "ipfs": f"ipfs://{CID}/{img}", "type": "image/jpeg", "width": 1200, "height": 1600, "sha256": img_hash}],
+                "category": "image", "game": DISPLAY_NAME, "collection_ticker": TICKER, "cosmetic_only": True, "combat_bonus": None,
+            })
+            dump(os.path.join(out, f"{n}.json"), meta)
+            tokens.append({"nonce": n, "nft_id": nft_id, "file": f"{n}.json", "image": img, "fighter": name, "rarity": label.capitalize()})
+            rows.append(f"| {n} | `{nft_id}` | {name} | {label.capitalize()} | `{MIME}` | `data/{n}.json` | {len(raw)} | `{sha256(raw)[:16]}…` | ☐ |")
     coll = {
-        "name": "SAVO Fighting Legends · Colección Génesis",
+        "name": f"{DISPLAY_NAME} · Colección Génesis",
         "description": "Versiones especiales de los seis luchadores originales de SAVO Fighting Legends (Kenji, Marcus, Lucía, Mina, Bruno y Rayan) "
                        "en cuatro rarezas: Común, Rara, Épica y Legendaria. Con el logo oficial de SAVO. Colección cosmética: no da ventajas en los combates.",
-        "image": (base_uri.rstrip("/") + "/kenji_legendaria.jpg") if base_uri else "kenji_legendaria.jpg",
+        "image": GATEWAY + "savo-logo.jpg",
         "ticker": TICKER,
         "owner": OWNER,
-        "klever": {"type": "NFT", "ticker": TICKER, "name": "SAVO Fighting Legends", "owner": OWNER,
-                   "logo_uri": (base_uri.rstrip("/") + "/kenji_legendaria.jpg") if base_uri else "kenji_legendaria.jpg", "royalties": None},
-        "blockchain": "Klever (KDA NFT) - pendiente de acuñar",
+        "klever": {
+            "network": "mainnet", "collection_id": COLLECTION_ID, "type": "NonFungible", "name": CHAIN_NAME, "ticker": TICKER,
+            "owner": OWNER, "max_supply": 24, "logo": GATEWAY + "savo-logo.jpg", "uris": {},
+            "royalties": {"address": OWNER, "market_percentage": 3, "market_fixed": 0, "transfer_fixed": 0, "ito_percentage": 0, "ito_fixed": 0},
+            "properties": {"canFreeze": False, "canWipe": False, "canPause": False, "canMint": True, "canBurn": True, "canChangeOwner": True, "canAddRoles": True},
+            "minted": 0,
+        },
+        "ipfs": {"cid": CID, "gateway": GATEWAY, "files": 25},
         "rarities": {RARITIES[k][0].capitalize(): RARITIES[k][1] for k in RARITIES},
         "fighters": [f[1] for f in FIGHTERS],
         "count": n,
         "cosmetic_only": True,
-        "not_set_yet": ["supply per card", "permanent image hosting (IPFS pinned or other)", "Klever field names confirmed in Klever's tool", "price", "royalties"],
+        "not_set_yet": ["price", "minting (needs the owner's express authorization)", "StopNFTMetadataChange (lock, after the 24 are checked)"],
         "tokens": tokens,
     }
-    with open(os.path.join(out, "collection.json"), "w", encoding="utf-8") as f: json.dump(coll, f, ensure_ascii=False, indent=2); f.write("\n")
+    dump(os.path.join(out, "collection.json"), coll)
+    lista = [
+        "# SAVO Fighting Legends · Génesis — datos para Klever (SAVOFL-2RGS)", "",
+        "Generado por `tools/nft/make_metadata.py`. Nada de esto se ha acuñado. Acuñar requiere la autorización expresa del dueño.", "",
+        "1. **Mint**: AssetTrigger · Mint · Asset `SAVOFL-2RGS` · To = wallet del proyecto · Amount = cartas a crear (el número /n sigue el orden).",
+        "2. **Update Metadata** (una por carta, mientras está en la wallet del proyecto): Asset `SAVOFL-2RGS/n` · To = wallet del proyecto · "
+        f"MIME `{MIME}` · Data = contenido exacto de `data/n.json`.",
+        "3. Comprobar las 24 en KleverScan. Solo después, si el dueño lo decide: **Stop NFT Metadata Change** (bloqueo permanente).", "",
+        "| n | NFT | Peleador | Rareza | MIME | Data | Bytes | SHA-256 de Data | Hecho |",
+        "|---|---|---|---|---|---|---|---|---|", *rows, "",
+    ]
+    with open(os.path.join(repo, "assets/nft/klever/LISTA.md"), "w", encoding="utf-8") as f: f.write("\n".join(lista))
     return n
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(); ap.add_argument("--repo", default="."); ap.add_argument("--base-uri", default="")
-    a = ap.parse_args(); print(build(a.repo, a.base_uri), "token files + collection.json in assets/nft/metadata")
+    ap = argparse.ArgumentParser(); ap.add_argument("--repo", default=".")
+    a = ap.parse_args(); print(build(a.repo), "cards: metadata/{n}.json, klever/data/{n}.json, collection.json, klever/LISTA.md")

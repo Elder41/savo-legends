@@ -1,8 +1,9 @@
 {
   "name": "Rayan · Legendaria #24",
   "description": "Rayan, luchador de Muay Thai de SAVO Fighting Legends, en su versión legendaria de la Colección Génesis. Diseño original del juego con el logo oficial de SAVO. NFT cosmético: no da ninguna ventaja en los combates.",
-  "image": "rayan_legendaria.jpg",
+  "image": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/rayan_legendaria.jpg",
   "edition": 24,
+  "collection": "SAVOFL-2RGS",
   "attributes": [
     {
       "trait_type": "Colección",
@@ -59,32 +60,27 @@
       "value": "Ninguna"
     }
   ],
-  "klever": {
-    "collection": "SAVOFL",
-    "name": "Rayan · Legendaria #24",
-    "uri": "rayan_legendaria.jpg",
-    "hash": "4b5bc74a298a934b897b789baf48e779b581dec76cddf313ac20fff0b8f27ec7",
-    "royalties": null,
-    "attributes": {
-      "Peleador": "Rayan",
-      "Estilo": "Muay Thai",
-      "Especial": "Elbow Storm",
-      "Rareza": "Legendaria",
-      "Estrellas": 4,
-      "Pose": "Golpe especial",
-      "Fondo": "Estallido dorado",
-      "Marco": "Oro radiante",
-      "Efectos": "Aura dorada, chispas y polvo de oro",
-      "Color de aura": "Naranja",
-      "Uso": "Cosmético",
-      "Ventaja en combate": "Ninguna",
-      "Colección": "Génesis"
+  "files": [
+    {
+      "uri": "ipfs://bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/rayan_legendaria.jpg",
+      "type": "image/jpeg",
+      "sha256": "4b5bc74a298a934b897b789baf48e779b581dec76cddf313ac20fff0b8f27ec7"
     }
+  ],
+  "klever": {
+    "collection_id": "SAVOFL-2RGS",
+    "nft_id": "SAVOFL-2RGS/24",
+    "nonce": 24,
+    "mime": "application/json",
+    "data_file": "assets/nft/klever/data/24.json",
+    "data_bytes": 1313,
+    "data_sha256": "49b48a751c0901cab2045e7aee1e3037f51ce9b492c02c7dc324885212a3fec4"
   },
   "properties": {
     "files": [
       {
-        "uri": "rayan_legendaria.jpg",
+        "uri": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/rayan_legendaria.jpg",
+        "ipfs": "ipfs://bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/rayan_legendaria.jpg",
         "type": "image/jpeg",
         "width": 1200,
         "height": 1600,

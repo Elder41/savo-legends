@@ -1,8 +1,9 @@
 {
   "name": "Rayan · Épica #23",
   "description": "Rayan, luchador de Muay Thai de SAVO Fighting Legends, en su versión épica de la Colección Génesis. Diseño original del juego con el logo oficial de SAVO. NFT cosmético: no da ninguna ventaja en los combates.",
-  "image": "rayan_epica.jpg",
+  "image": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/rayan_epica.jpg",
   "edition": 23,
+  "collection": "SAVOFL-2RGS",
   "attributes": [
     {
       "trait_type": "Colección",
@@ -59,32 +60,27 @@
       "value": "Ninguna"
     }
   ],
-  "klever": {
-    "collection": "SAVOFL",
-    "name": "Rayan · Épica #23",
-    "uri": "rayan_epica.jpg",
-    "hash": "fe40d7e5e537469bd7ecc3e5ec76881735b631a3fe30dcb4fc52377ed6e27541",
-    "royalties": null,
-    "attributes": {
-      "Peleador": "Rayan",
-      "Estilo": "Muay Thai",
-      "Especial": "Elbow Storm",
-      "Rareza": "Épica",
-      "Estrellas": 3,
-      "Pose": "Golpe especial",
-      "Fondo": "Nebulosa de cristales",
-      "Marco": "Morado con gemas",
-      "Efectos": "Aura intensa y destellos",
-      "Color de aura": "Naranja",
-      "Uso": "Cosmético",
-      "Ventaja en combate": "Ninguna",
-      "Colección": "Génesis"
+  "files": [
+    {
+      "uri": "ipfs://bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/rayan_epica.jpg",
+      "type": "image/jpeg",
+      "sha256": "fe40d7e5e537469bd7ecc3e5ec76881735b631a3fe30dcb4fc52377ed6e27541"
     }
+  ],
+  "klever": {
+    "collection_id": "SAVOFL-2RGS",
+    "nft_id": "SAVOFL-2RGS/23",
+    "nonce": 23,
+    "mime": "application/json",
+    "data_file": "assets/nft/klever/data/23.json",
+    "data_bytes": 1289,
+    "data_sha256": "456255f58d17d2f51f130ae1c864456139c7bea51dfc473f93e6d50022e9699f"
   },
   "properties": {
     "files": [
       {
-        "uri": "rayan_epica.jpg",
+        "uri": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/rayan_epica.jpg",
+        "ipfs": "ipfs://bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/rayan_epica.jpg",
         "type": "image/jpeg",
         "width": 1200,
         "height": 1600,

@@ -1,8 +1,9 @@
 {
   "name": "Kenji · Épica #03",
   "description": "Kenji, luchador de Karate de SAVO Fighting Legends, en su versión épica de la Colección Génesis. Diseño original del juego con el logo oficial de SAVO. NFT cosmético: no da ninguna ventaja en los combates.",
-  "image": "kenji_epica.jpg",
+  "image": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/kenji_epica.jpg",
   "edition": 3,
+  "collection": "SAVOFL-2RGS",
   "attributes": [
     {
       "trait_type": "Colección",
@@ -59,32 +60,27 @@
       "value": "Ninguna"
     }
   ],
-  "klever": {
-    "collection": "SAVOFL",
-    "name": "Kenji · Épica #03",
-    "uri": "kenji_epica.jpg",
-    "hash": "d3bc92dc2452d3c342b79f0d3d6330e4db1a9a9cbc622dddd51b39ac83829313",
-    "royalties": null,
-    "attributes": {
-      "Peleador": "Kenji",
-      "Estilo": "Karate",
-      "Especial": "Crystal Roundhouse",
-      "Rareza": "Épica",
-      "Estrellas": 3,
-      "Pose": "Golpe especial",
-      "Fondo": "Nebulosa de cristales",
-      "Marco": "Morado con gemas",
-      "Efectos": "Aura intensa y destellos",
-      "Color de aura": "Morado",
-      "Uso": "Cosmético",
-      "Ventaja en combate": "Ninguna",
-      "Colección": "Génesis"
+  "files": [
+    {
+      "uri": "ipfs://bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/kenji_epica.jpg",
+      "type": "image/jpeg",
+      "sha256": "d3bc92dc2452d3c342b79f0d3d6330e4db1a9a9cbc622dddd51b39ac83829313"
     }
+  ],
+  "klever": {
+    "collection_id": "SAVOFL-2RGS",
+    "nft_id": "SAVOFL-2RGS/3",
+    "nonce": 3,
+    "mime": "application/json",
+    "data_file": "assets/nft/klever/data/3.json",
+    "data_bytes": 1288,
+    "data_sha256": "502fce271ed7f45d4bfec3beb7f3ba4ad427642ed630b8de70f8b5b758a46514"
   },
   "properties": {
     "files": [
       {
-        "uri": "kenji_epica.jpg",
+        "uri": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/kenji_epica.jpg",
+        "ipfs": "ipfs://bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/kenji_epica.jpg",
         "type": "image/jpeg",
         "width": 1200,
         "height": 1600,

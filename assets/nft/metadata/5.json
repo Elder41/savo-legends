@@ -1,8 +1,9 @@
 {
   "name": "Marcus · Común #05",
   "description": "Marcus, luchador de Boxing de SAVO Fighting Legends, en su versión común de la Colección Génesis. Diseño original del juego con el logo oficial de SAVO. NFT cosmético: no da ninguna ventaja en los combates.",
-  "image": "marcus_comun.jpg",
+  "image": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/marcus_comun.jpg",
   "edition": 5,
+  "collection": "SAVOFL-2RGS",
   "attributes": [
     {
       "trait_type": "Colección",
@@ -59,32 +60,27 @@
       "value": "Ninguna"
     }
   ],
-  "klever": {
-    "collection": "SAVOFL",
-    "name": "Marcus · Común #05",
-    "uri": "marcus_comun.jpg",
-    "hash": "8542112c67322da1e1fab7f6b7abd3ead8cfc0979d4b8cd5dedf2f5bf3596917",
-    "royalties": null,
-    "attributes": {
-      "Peleador": "Marcus",
-      "Estilo": "Boxing",
-      "Especial": "Thunder Rush",
-      "Rareza": "Común",
-      "Estrellas": 1,
-      "Pose": "Guardia",
-      "Fondo": "Pizarra hexagonal",
-      "Marco": "Plata",
-      "Efectos": "Sin aura",
-      "Color de aura": "Amarillo",
-      "Uso": "Cosmético",
-      "Ventaja en combate": "Ninguna",
-      "Colección": "Génesis"
+  "files": [
+    {
+      "uri": "ipfs://bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/marcus_comun.jpg",
+      "type": "image/jpeg",
+      "sha256": "8542112c67322da1e1fab7f6b7abd3ead8cfc0979d4b8cd5dedf2f5bf3596917"
     }
+  ],
+  "klever": {
+    "collection_id": "SAVOFL-2RGS",
+    "nft_id": "SAVOFL-2RGS/5",
+    "nonce": 5,
+    "mime": "application/json",
+    "data_file": "assets/nft/klever/data/5.json",
+    "data_bytes": 1251,
+    "data_sha256": "a52de3ac009e9844cbe017689684a2d2aa92f78ea872f444b44d453ed19f0aef"
   },
   "properties": {
     "files": [
       {
-        "uri": "marcus_comun.jpg",
+        "uri": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/marcus_comun.jpg",
+        "ipfs": "ipfs://bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/marcus_comun.jpg",
         "type": "image/jpeg",
         "width": 1200,
         "height": 1600,

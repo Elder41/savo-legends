@@ -1,18 +1,43 @@
 {
   "name": "SAVO Fighting Legends · Colección Génesis",
   "description": "Versiones especiales de los seis luchadores originales de SAVO Fighting Legends (Kenji, Marcus, Lucía, Mina, Bruno y Rayan) en cuatro rarezas: Común, Rara, Épica y Legendaria. Con el logo oficial de SAVO. Colección cosmética: no da ventajas en los combates.",
-  "image": "kenji_legendaria.jpg",
+  "image": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/savo-logo.jpg",
   "ticker": "SAVOFL",
   "owner": "klv1ltm53p8dx0v0wa9akl6xtfzl2l65j50lzx4aram4yvcnsc7nz4ks5etfxr",
   "klever": {
-    "type": "NFT",
+    "network": "mainnet",
+    "collection_id": "SAVOFL-2RGS",
+    "type": "NonFungible",
+    "name": "SAVOFightingLegends",
     "ticker": "SAVOFL",
-    "name": "SAVO Fighting Legends",
     "owner": "klv1ltm53p8dx0v0wa9akl6xtfzl2l65j50lzx4aram4yvcnsc7nz4ks5etfxr",
-    "logo_uri": "kenji_legendaria.jpg",
-    "royalties": null
+    "max_supply": 24,
+    "logo": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/savo-logo.jpg",
+    "uris": {},
+    "royalties": {
+      "address": "klv1ltm53p8dx0v0wa9akl6xtfzl2l65j50lzx4aram4yvcnsc7nz4ks5etfxr",
+      "market_percentage": 3,
+      "market_fixed": 0,
+      "transfer_fixed": 0,
+      "ito_percentage": 0,
+      "ito_fixed": 0
+    },
+    "properties": {
+      "canFreeze": false,
+      "canWipe": false,
+      "canPause": false,
+      "canMint": true,
+      "canBurn": true,
+      "canChangeOwner": true,
+      "canAddRoles": true
+    },
+    "minted": 0
   },
-  "blockchain": "Klever (KDA NFT) - pendiente de acuñar",
+  "ipfs": {
+    "cid": "bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly",
+    "gateway": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/",
+    "files": 25
+  },
   "rarities": {
     "Común": 1,
     "Rara": 2,
@@ -30,176 +55,198 @@
   "count": 24,
   "cosmetic_only": true,
   "not_set_yet": [
-    "supply per card",
-    "permanent image hosting (IPFS pinned or other)",
-    "Klever field names confirmed in Klever's tool",
     "price",
-    "royalties"
+    "minting (needs the owner's express authorization)",
+    "StopNFTMetadataChange (lock, after the 24 are checked)"
   ],
   "tokens": [
     {
-      "edition": 1,
+      "nonce": 1,
+      "nft_id": "SAVOFL-2RGS/1",
       "file": "1.json",
       "image": "kenji_comun.jpg",
       "fighter": "Kenji",
       "rarity": "Común"
     },
     {
-      "edition": 2,
+      "nonce": 2,
+      "nft_id": "SAVOFL-2RGS/2",
       "file": "2.json",
       "image": "kenji_rara.jpg",
       "fighter": "Kenji",
       "rarity": "Rara"
     },
     {
-      "edition": 3,
+      "nonce": 3,
+      "nft_id": "SAVOFL-2RGS/3",
       "file": "3.json",
       "image": "kenji_epica.jpg",
       "fighter": "Kenji",
       "rarity": "Épica"
     },
     {
-      "edition": 4,
+      "nonce": 4,
+      "nft_id": "SAVOFL-2RGS/4",
       "file": "4.json",
       "image": "kenji_legendaria.jpg",
       "fighter": "Kenji",
       "rarity": "Legendaria"
     },
     {
-      "edition": 5,
+      "nonce": 5,
+      "nft_id": "SAVOFL-2RGS/5",
       "file": "5.json",
       "image": "marcus_comun.jpg",
       "fighter": "Marcus",
       "rarity": "Común"
     },
     {
-      "edition": 6,
+      "nonce": 6,
+      "nft_id": "SAVOFL-2RGS/6",
       "file": "6.json",
       "image": "marcus_rara.jpg",
       "fighter": "Marcus",
       "rarity": "Rara"
     },
     {
-      "edition": 7,
+      "nonce": 7,
+      "nft_id": "SAVOFL-2RGS/7",
       "file": "7.json",
       "image": "marcus_epica.jpg",
       "fighter": "Marcus",
       "rarity": "Épica"
     },
     {
-      "edition": 8,
+      "nonce": 8,
+      "nft_id": "SAVOFL-2RGS/8",
       "file": "8.json",
       "image": "marcus_legendaria.jpg",
       "fighter": "Marcus",
       "rarity": "Legendaria"
     },
     {
-      "edition": 9,
+      "nonce": 9,
+      "nft_id": "SAVOFL-2RGS/9",
       "file": "9.json",
       "image": "lucia_comun.jpg",
       "fighter": "Lucía",
       "rarity": "Común"
     },
     {
-      "edition": 10,
+      "nonce": 10,
+      "nft_id": "SAVOFL-2RGS/10",
       "file": "10.json",
       "image": "lucia_rara.jpg",
       "fighter": "Lucía",
       "rarity": "Rara"
     },
     {
-      "edition": 11,
+      "nonce": 11,
+      "nft_id": "SAVOFL-2RGS/11",
       "file": "11.json",
       "image": "lucia_epica.jpg",
       "fighter": "Lucía",
       "rarity": "Épica"
     },
     {
-      "edition": 12,
+      "nonce": 12,
+      "nft_id": "SAVOFL-2RGS/12",
       "file": "12.json",
       "image": "lucia_legendaria.jpg",
       "fighter": "Lucía",
       "rarity": "Legendaria"
     },
     {
-      "edition": 13,
+      "nonce": 13,
+      "nft_id": "SAVOFL-2RGS/13",
       "file": "13.json",
       "image": "mina_comun.jpg",
       "fighter": "Mina",
       "rarity": "Común"
     },
     {
-      "edition": 14,
+      "nonce": 14,
+      "nft_id": "SAVOFL-2RGS/14",
       "file": "14.json",
       "image": "mina_rara.jpg",
       "fighter": "Mina",
       "rarity": "Rara"
     },
     {
-      "edition": 15,
+      "nonce": 15,
+      "nft_id": "SAVOFL-2RGS/15",
       "file": "15.json",
       "image": "mina_epica.jpg",
       "fighter": "Mina",
       "rarity": "Épica"
     },
     {
-      "edition": 16,
+      "nonce": 16,
+      "nft_id": "SAVOFL-2RGS/16",
       "file": "16.json",
       "image": "mina_legendaria.jpg",
       "fighter": "Mina",
       "rarity": "Legendaria"
     },
     {
-      "edition": 17,
+      "nonce": 17,
+      "nft_id": "SAVOFL-2RGS/17",
       "file": "17.json",
       "image": "bruno_comun.jpg",
       "fighter": "Bruno",
       "rarity": "Común"
     },
     {
-      "edition": 18,
+      "nonce": 18,
+      "nft_id": "SAVOFL-2RGS/18",
       "file": "18.json",
       "image": "bruno_rara.jpg",
       "fighter": "Bruno",
       "rarity": "Rara"
     },
     {
-      "edition": 19,
+      "nonce": 19,
+      "nft_id": "SAVOFL-2RGS/19",
       "file": "19.json",
       "image": "bruno_epica.jpg",
       "fighter": "Bruno",
       "rarity": "Épica"
     },
     {
-      "edition": 20,
+      "nonce": 20,
+      "nft_id": "SAVOFL-2RGS/20",
       "file": "20.json",
       "image": "bruno_legendaria.jpg",
       "fighter": "Bruno",
       "rarity": "Legendaria"
     },
     {
-      "edition": 21,
+      "nonce": 21,
+      "nft_id": "SAVOFL-2RGS/21",
       "file": "21.json",
       "image": "rayan_comun.jpg",
       "fighter": "Rayan",
       "rarity": "Común"
     },
     {
-      "edition": 22,
+      "nonce": 22,
+      "nft_id": "SAVOFL-2RGS/22",
       "file": "22.json",
       "image": "rayan_rara.jpg",
       "fighter": "Rayan",
       "rarity": "Rara"
     },
     {
-      "edition": 23,
+      "nonce": 23,
+      "nft_id": "SAVOFL-2RGS/23",
       "file": "23.json",
       "image": "rayan_epica.jpg",
       "fighter": "Rayan",
       "rarity": "Épica"
     },
     {
-      "edition": 24,
+      "nonce": 24,
+      "nft_id": "SAVOFL-2RGS/24",
       "file": "24.json",
       "image": "rayan_legendaria.jpg",
       "fighter": "Rayan",

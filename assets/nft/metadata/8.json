@@ -1,8 +1,9 @@
 {
   "name": "Marcus · Legendaria #08",
   "description": "Marcus, luchador de Boxing de SAVO Fighting Legends, en su versión legendaria de la Colección Génesis. Diseño original del juego con el logo oficial de SAVO. NFT cosmético: no da ninguna ventaja en los combates.",
-  "image": "marcus_legendaria.jpg",
+  "image": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/marcus_legendaria.jpg",
   "edition": 8,
+  "collection": "SAVOFL-2RGS",
   "attributes": [
     {
       "trait_type": "Colección",
@@ -59,32 +60,27 @@
       "value": "Ninguna"
     }
   ],
-  "klever": {
-    "collection": "SAVOFL",
-    "name": "Marcus · Legendaria #08",
-    "uri": "marcus_legendaria.jpg",
-    "hash": "67d6f2dd91074eaf7b6b783039319275bdd9f83b1dfefb8353b80373d616366b",
-    "royalties": null,
-    "attributes": {
-      "Peleador": "Marcus",
-      "Estilo": "Boxing",
-      "Especial": "Thunder Rush",
-      "Rareza": "Legendaria",
-      "Estrellas": 4,
-      "Pose": "Golpe especial",
-      "Fondo": "Estallido dorado",
-      "Marco": "Oro radiante",
-      "Efectos": "Aura dorada, chispas y polvo de oro",
-      "Color de aura": "Amarillo",
-      "Uso": "Cosmético",
-      "Ventaja en combate": "Ninguna",
-      "Colección": "Génesis"
+  "files": [
+    {
+      "uri": "ipfs://bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/marcus_legendaria.jpg",
+      "type": "image/jpeg",
+      "sha256": "67d6f2dd91074eaf7b6b783039319275bdd9f83b1dfefb8353b80373d616366b"
     }
+  ],
+  "klever": {
+    "collection_id": "SAVOFL-2RGS",
+    "nft_id": "SAVOFL-2RGS/8",
+    "nonce": 8,
+    "mime": "application/json",
+    "data_file": "assets/nft/klever/data/8.json",
+    "data_bytes": 1313,
+    "data_sha256": "38b70eb1b8d27f62875dc1c13182e2438229a3c70748db29eef44480163e20c9"
   },
   "properties": {
     "files": [
       {
-        "uri": "marcus_legendaria.jpg",
+        "uri": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/marcus_legendaria.jpg",
+        "ipfs": "ipfs://bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/marcus_legendaria.jpg",
         "type": "image/jpeg",
         "width": 1200,
         "height": 1600,

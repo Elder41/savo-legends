@@ -1,8 +1,9 @@
 {
   "name": "Lucía · Común #09",
   "description": "Lucía, luchadora de Jiu-Jitsu de SAVO Fighting Legends, en su versión común de la Colección Génesis. Diseño original del juego con el logo oficial de SAVO. NFT cosmético: no da ninguna ventaja en los combates.",
-  "image": "lucia_comun.jpg",
+  "image": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/lucia_comun.jpg",
   "edition": 9,
+  "collection": "SAVOFL-2RGS",
   "attributes": [
     {
       "trait_type": "Colección",
@@ -59,32 +60,27 @@
       "value": "Ninguna"
     }
   ],
-  "klever": {
-    "collection": "SAVOFL",
-    "name": "Lucía · Común #09",
-    "uri": "lucia_comun.jpg",
-    "hash": "00721dcaf0e037aada62efd7c0ab19e0bce40cc742783efa4a7ced1b9091a86d",
-    "royalties": null,
-    "attributes": {
-      "Peleador": "Lucía",
-      "Estilo": "Jiu-Jitsu",
-      "Especial": "Triangle Lock",
-      "Rareza": "Común",
-      "Estrellas": 1,
-      "Pose": "Guardia",
-      "Fondo": "Pizarra hexagonal",
-      "Marco": "Plata",
-      "Efectos": "Sin aura",
-      "Color de aura": "Azul",
-      "Uso": "Cosmético",
-      "Ventaja en combate": "Ninguna",
-      "Colección": "Génesis"
+  "files": [
+    {
+      "uri": "ipfs://bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/lucia_comun.jpg",
+      "type": "image/jpeg",
+      "sha256": "00721dcaf0e037aada62efd7c0ab19e0bce40cc742783efa4a7ced1b9091a86d"
     }
+  ],
+  "klever": {
+    "collection_id": "SAVOFL-2RGS",
+    "nft_id": "SAVOFL-2RGS/9",
+    "nonce": 9,
+    "mime": "application/json",
+    "data_file": "assets/nft/klever/data/9.json",
+    "data_bytes": 1253,
+    "data_sha256": "924cfb365fbb53f1a2770988454c5355a81499ccc6a319a6a79059099f3c37bf"
   },
   "properties": {
     "files": [
       {
-        "uri": "lucia_comun.jpg",
+        "uri": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/lucia_comun.jpg",
+        "ipfs": "ipfs://bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/lucia_comun.jpg",
         "type": "image/jpeg",
         "width": 1200,
         "height": 1600,

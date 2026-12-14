@@ -1,8 +1,9 @@
 {
   "name": "Bruno · Legendaria #20",
   "description": "Bruno, luchador de Wrestling de SAVO Fighting Legends, en su versión legendaria de la Colección Génesis. Diseño original del juego con el logo oficial de SAVO. NFT cosmético: no da ninguna ventaja en los combates.",
-  "image": "bruno_legendaria.jpg",
+  "image": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/bruno_legendaria.jpg",
   "edition": 20,
+  "collection": "SAVOFL-2RGS",
   "attributes": [
     {
       "trait_type": "Colección",
@@ -59,32 +60,27 @@
       "value": "Ninguna"
     }
   ],
-  "klever": {
-    "collection": "SAVOFL",
-    "name": "Bruno · Legendaria #20",
-    "uri": "bruno_legendaria.jpg",
-    "hash": "6067a5a4e1d3845410ea3b301af181514d61b87babe890f27fa04e49a5554d6f",
-    "royalties": null,
-    "attributes": {
-      "Peleador": "Bruno",
-      "Estilo": "Wrestling",
-      "Especial": "Mountain Slam",
-      "Rareza": "Legendaria",
-      "Estrellas": 4,
-      "Pose": "Golpe especial",
-      "Fondo": "Estallido dorado",
-      "Marco": "Oro radiante",
-      "Efectos": "Aura dorada, chispas y polvo de oro",
-      "Color de aura": "Verde",
-      "Uso": "Cosmético",
-      "Ventaja en combate": "Ninguna",
-      "Colección": "Génesis"
+  "files": [
+    {
+      "uri": "ipfs://bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/bruno_legendaria.jpg",
+      "type": "image/jpeg",
+      "sha256": "6067a5a4e1d3845410ea3b301af181514d61b87babe890f27fa04e49a5554d6f"
     }
+  ],
+  "klever": {
+    "collection_id": "SAVOFL-2RGS",
+    "nft_id": "SAVOFL-2RGS/20",
+    "nonce": 20,
+    "mime": "application/json",
+    "data_file": "assets/nft/klever/data/20.json",
+    "data_bytes": 1313,
+    "data_sha256": "2657e4f833fa8fdd886a532cf550a74f4303b3e66f9aeb873bc0cef9c60a4e4f"
   },
   "properties": {
     "files": [
       {
-        "uri": "bruno_legendaria.jpg",
+        "uri": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/bruno_legendaria.jpg",
+        "ipfs": "ipfs://bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/bruno_legendaria.jpg",
         "type": "image/jpeg",
         "width": 1200,
         "height": 1600,

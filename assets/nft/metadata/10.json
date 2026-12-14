@@ -1,8 +1,9 @@
 {
   "name": "Lucía · Rara #10",
   "description": "Lucía, luchadora de Jiu-Jitsu de SAVO Fighting Legends, en su versión rara de la Colección Génesis. Diseño original del juego con el logo oficial de SAVO. NFT cosmético: no da ninguna ventaja en los combates.",
-  "image": "lucia_rara.jpg",
+  "image": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/lucia_rara.jpg",
   "edition": 10,
+  "collection": "SAVOFL-2RGS",
   "attributes": [
     {
       "trait_type": "Colección",
@@ -59,32 +60,27 @@
       "value": "Ninguna"
     }
   ],
-  "klever": {
-    "collection": "SAVOFL",
-    "name": "Lucía · Rara #10",
-    "uri": "lucia_rara.jpg",
-    "hash": "4293482e49d560400ee1213b1bcbff5ae569bae1f575faa2caa90cb075d64805",
-    "royalties": null,
-    "attributes": {
-      "Peleador": "Lucía",
-      "Estilo": "Jiu-Jitsu",
-      "Especial": "Triangle Lock",
-      "Rareza": "Rara",
-      "Estrellas": 2,
-      "Pose": "Guardia",
-      "Fondo": "Rayos azules",
-      "Marco": "Azul con gemas",
-      "Efectos": "Aura del peleador",
-      "Color de aura": "Azul",
-      "Uso": "Cosmético",
-      "Ventaja en combate": "Ninguna",
-      "Colección": "Génesis"
+  "files": [
+    {
+      "uri": "ipfs://bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/lucia_rara.jpg",
+      "type": "image/jpeg",
+      "sha256": "4293482e49d560400ee1213b1bcbff5ae569bae1f575faa2caa90cb075d64805"
     }
+  ],
+  "klever": {
+    "collection_id": "SAVOFL-2RGS",
+    "nft_id": "SAVOFL-2RGS/10",
+    "nonce": 10,
+    "mime": "application/json",
+    "data_file": "assets/nft/klever/data/10.json",
+    "data_bytes": 1259,
+    "data_sha256": "452b0f478bb5c5d6ca9f6d89e6a24919b9db49684833dc2a32541dbed5a04350"
   },
   "properties": {
     "files": [
       {
-        "uri": "lucia_rara.jpg",
+        "uri": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/lucia_rara.jpg",
+        "ipfs": "ipfs://bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/lucia_rara.jpg",
         "type": "image/jpeg",
         "width": 1200,
         "height": 1600,

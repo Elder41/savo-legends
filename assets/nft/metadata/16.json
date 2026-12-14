@@ -1,8 +1,9 @@
 {
   "name": "Mina · Legendaria #16",
   "description": "Mina, luchadora de Taekwondo de SAVO Fighting Legends, en su versión legendaria de la Colección Génesis. Diseño original del juego con el logo oficial de SAVO. NFT cosmético: no da ninguna ventaja en los combates.",
-  "image": "mina_legendaria.jpg",
+  "image": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/mina_legendaria.jpg",
   "edition": 16,
+  "collection": "SAVOFL-2RGS",
   "attributes": [
     {
       "trait_type": "Colección",
@@ -59,32 +60,27 @@
       "value": "Ninguna"
     }
   ],
-  "klever": {
-    "collection": "SAVOFL",
-    "name": "Mina · Legendaria #16",
-    "uri": "mina_legendaria.jpg",
-    "hash": "523d64e28c0f22ee6f509d9c1588b8febfffeeb4db532455966c26b9f65b39af",
-    "royalties": null,
-    "attributes": {
-      "Peleador": "Mina",
-      "Estilo": "Taekwondo",
-      "Especial": "Tornado Kick",
-      "Rareza": "Legendaria",
-      "Estrellas": 4,
-      "Pose": "Golpe especial",
-      "Fondo": "Estallido dorado",
-      "Marco": "Oro radiante",
-      "Efectos": "Aura dorada, chispas y polvo de oro",
-      "Color de aura": "Celeste",
-      "Uso": "Cosmético",
-      "Ventaja en combate": "Ninguna",
-      "Colección": "Génesis"
+  "files": [
+    {
+      "uri": "ipfs://bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/mina_legendaria.jpg",
+      "type": "image/jpeg",
+      "sha256": "523d64e28c0f22ee6f509d9c1588b8febfffeeb4db532455966c26b9f65b39af"
     }
+  ],
+  "klever": {
+    "collection_id": "SAVOFL-2RGS",
+    "nft_id": "SAVOFL-2RGS/16",
+    "nonce": 16,
+    "mime": "application/json",
+    "data_file": "assets/nft/klever/data/16.json",
+    "data_bytes": 1310,
+    "data_sha256": "7b528006cb39b94cc25b03f89709d7c9cda89cff6cc44e6f2b7a5aee8e76def2"
   },
   "properties": {
     "files": [
       {
-        "uri": "mina_legendaria.jpg",
+        "uri": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/mina_legendaria.jpg",
+        "ipfs": "ipfs://bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/mina_legendaria.jpg",
         "type": "image/jpeg",
         "width": 1200,
         "height": 1600,

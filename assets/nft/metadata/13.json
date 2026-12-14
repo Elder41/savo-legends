@@ -1,8 +1,9 @@
 {
   "name": "Mina · Común #13",
   "description": "Mina, luchadora de Taekwondo de SAVO Fighting Legends, en su versión común de la Colección Génesis. Diseño original del juego con el logo oficial de SAVO. NFT cosmético: no da ninguna ventaja en los combates.",
-  "image": "mina_comun.jpg",
+  "image": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/mina_comun.jpg",
   "edition": 13,
+  "collection": "SAVOFL-2RGS",
   "attributes": [
     {
       "trait_type": "Colección",
@@ -59,32 +60,27 @@
       "value": "Ninguna"
     }
   ],
-  "klever": {
-    "collection": "SAVOFL",
-    "name": "Mina · Común #13",
-    "uri": "mina_comun.jpg",
-    "hash": "e74b9b6c092f6424d3c9f4c2cebadab12386733ad01c93557b89efacfbcf407a",
-    "royalties": null,
-    "attributes": {
-      "Peleador": "Mina",
-      "Estilo": "Taekwondo",
-      "Especial": "Tornado Kick",
-      "Rareza": "Común",
-      "Estrellas": 1,
-      "Pose": "Guardia",
-      "Fondo": "Pizarra hexagonal",
-      "Marco": "Plata",
-      "Efectos": "Sin aura",
-      "Color de aura": "Celeste",
-      "Uso": "Cosmético",
-      "Ventaja en combate": "Ninguna",
-      "Colección": "Génesis"
+  "files": [
+    {
+      "uri": "ipfs://bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/mina_comun.jpg",
+      "type": "image/jpeg",
+      "sha256": "e74b9b6c092f6424d3c9f4c2cebadab12386733ad01c93557b89efacfbcf407a"
     }
+  ],
+  "klever": {
+    "collection_id": "SAVOFL-2RGS",
+    "nft_id": "SAVOFL-2RGS/13",
+    "nonce": 13,
+    "mime": "application/json",
+    "data_file": "assets/nft/klever/data/13.json",
+    "data_bytes": 1248,
+    "data_sha256": "2d92cdb55c42f0c998d7a704ed2ff4b9242878c0d67c9897c2a097b27fc5eb0f"
   },
   "properties": {
     "files": [
       {
-        "uri": "mina_comun.jpg",
+        "uri": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/mina_comun.jpg",
+        "ipfs": "ipfs://bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/mina_comun.jpg",
         "type": "image/jpeg",
         "width": 1200,
         "height": 1600,

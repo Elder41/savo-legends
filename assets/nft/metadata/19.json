@@ -1,8 +1,9 @@
 {
   "name": "Bruno · Épica #19",
   "description": "Bruno, luchador de Wrestling de SAVO Fighting Legends, en su versión épica de la Colección Génesis. Diseño original del juego con el logo oficial de SAVO. NFT cosmético: no da ninguna ventaja en los combates.",
-  "image": "bruno_epica.jpg",
+  "image": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/bruno_epica.jpg",
   "edition": 19,
+  "collection": "SAVOFL-2RGS",
   "attributes": [
     {
       "trait_type": "Colección",
@@ -59,32 +60,27 @@
       "value": "Ninguna"
     }
   ],
-  "klever": {
-    "collection": "SAVOFL",
-    "name": "Bruno · Épica #19",
-    "uri": "bruno_epica.jpg",
-    "hash": "a27980ea5aa1600e7751e98609d651e754bab50e98ddff86e9ee0c05e7e87115",
-    "royalties": null,
-    "attributes": {
-      "Peleador": "Bruno",
-      "Estilo": "Wrestling",
-      "Especial": "Mountain Slam",
-      "Rareza": "Épica",
-      "Estrellas": 3,
-      "Pose": "Golpe especial",
-      "Fondo": "Nebulosa de cristales",
-      "Marco": "Morado con gemas",
-      "Efectos": "Aura intensa y destellos",
-      "Color de aura": "Verde",
-      "Uso": "Cosmético",
-      "Ventaja en combate": "Ninguna",
-      "Colección": "Génesis"
+  "files": [
+    {
+      "uri": "ipfs://bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/bruno_epica.jpg",
+      "type": "image/jpeg",
+      "sha256": "a27980ea5aa1600e7751e98609d651e754bab50e98ddff86e9ee0c05e7e87115"
     }
+  ],
+  "klever": {
+    "collection_id": "SAVOFL-2RGS",
+    "nft_id": "SAVOFL-2RGS/19",
+    "nonce": 19,
+    "mime": "application/json",
+    "data_file": "assets/nft/klever/data/19.json",
+    "data_bytes": 1289,
+    "data_sha256": "fc44221444991b0e186776fd2de497855d8d4a55723d8c957cda66da18faa868"
   },
   "properties": {
     "files": [
       {
-        "uri": "bruno_epica.jpg",
+        "uri": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/bruno_epica.jpg",
+        "ipfs": "ipfs://bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/bruno_epica.jpg",
         "type": "image/jpeg",
         "width": 1200,
         "height": 1600,
