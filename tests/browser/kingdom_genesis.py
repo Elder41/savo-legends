@@ -1,0 +1,73 @@
+"""SAVO LEGENDS home: Genesis chip in the top bar (owner approval 2026-12-14, test branch only).
+Guest sees "Connect"; it uses the game's own Connect Klever Wallet button (address only: no signature, no payment).
+Then the chip shows "Founder" with any SAVOFL-2RGS card (cosmetic only) and the NFTs chip shows how many cards.
+   python3 tests/browser/kingdom_genesis.py <repo folder>"""
+import json, sys, os
+from playwright.sync_api import sync_playwright
+REPO = os.path.abspath(sys.argv[1])
+A = "klv1ltm53p8dx0v0wa9akl6xtfzl2l65j50lzx4aram4yvcnsc7nz4ks5etfxr"
+SDK = "export const web = { initialize: async () => {}, setProvider: () => {}, getWalletAddress: () => '%s', signMessage: async () => { window.__signed = true; }, buildTransaction: async () => { window.__tx = true; }, signTransaction: async () => { window.__tx = true; }, broadcastTransactions: async () => { window.__tx = true; } };"
+res = []
+def ok(n, c, extra=""): res.append(bool(c)); print(("PASS " if c else "FAIL ") + n + (f"  [{extra}]" if extra != "" else ""))
+def page(b, cards, status=200, size=(390, 844)):
+    calls = []
+    def h(route, req):
+        u = req.url
+        if u.startswith("https://sdk.kleverscan.org/"): return route.fulfill(status=200, content_type="application/javascript", body=SDK % A)
+        if "api.mainnet.klever.org" in u and "/collection/SAVOFL-2RGS" in u:
+            calls.append(u)
+            if status != 200: return route.fulfill(status=status, body="{}")
+            col = [{"collection": "SAVOFL-2RGS", "assetId": "SAVOFL-2RGS/%d" % n, "nftNonce": n, "balance": 1} for n in cards]
+            col.append({"collection": "OTHER-1234", "nftNonce": 3, "balance": 5})
+            return route.fulfill(status=200, content_type="application/json", body=json.dumps({"data": {"collection": col}, "pagination": {"totalPages": 1}}))
+        if "api.mainnet.klever.org" in u: return route.fulfill(status=200, content_type="application/json", body='{"data":{"account":{"balance":0,"assets":{}}}}')
+        if "workers.dev" in u: return route.fulfill(status=200, content_type="application/json", body='{"ok":true,"messages":[],"missions":[]}')
+        return route.continue_() if u.startswith("file://") else route.abort()
+    pg = b.new_page(viewport={"width": size[0], "height": size[1]}); pg.route("**/*", h)
+    errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.add_init_script("localStorage.clear();")
+    pg.goto("file://" + REPO + "/index.html"); pg.wait_for_timeout(900)
+    return pg, calls, errs
+T = lambda pg, i: pg.evaluate(f"document.getElementById('{i}').textContent")
+FIT = """() => { const top = [...document.querySelectorAll('.kgTop > *:not(.kgSp):not(.kgBr)')].filter(e => e.offsetParent).map(e => [e.id || e.className, e.getBoundingClientRect()]);
+  const bad = []; for (let i = 0; i < top.length; i++) { const a = top[i][1]; if (a.left < 0 || a.right > innerWidth) bad.push('out ' + top[i][0]);
+    for (let j = i + 1; j < top.length; j++) { const c = top[j][1]; if (a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1) bad.push(top[i][0] + ' x ' + top[j][0]); } }
+  const g = document.getElementById('kgGen'); if (g.offsetParent && g.scrollWidth > g.clientWidth + 1) bad.push('kgGen text cut');
+  const logo = document.querySelector('.kgLogo').getBoundingClientRect(); for (const [id, r] of top) if (r.bottom > logo.top + 1 && r.top < logo.bottom && r.left < logo.right && r.right > logo.left) bad.push(id + ' x logo');
+  return bad; }"""
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    pg, calls, errs = page(b, list(range(1, 25)))
+    ok("guest: chip says Connect, NFTs says View, nothing read yet", T(pg, "kgGenVal") == "Connect" and T(pg, "kgGenLbl") == "WALLET" and T(pg, "kgNftVal") == "View" and not calls)
+    pg.click("#kgGen"); pg.wait_for_timeout(1500)
+    ok("Connect uses the game's own Connect Klever Wallet (wallet status updated)", ("Wallet connected: " + A) in T(pg, "walletStatus"), T(pg, "walletStatus"))
+    ok("24 Genesis cards: chip shows Genesis Founder", T(pg, "kgGenLbl") == "GENESIS" and T(pg, "kgGenVal") == "Founder" and pg.evaluate("document.getElementById('kgGen').classList.contains('founder')"))
+    ok("NFTs chip counts only SAVOFL-2RGS cards", T(pg, "kgNftVal") == "24")
+    ok("no signature and no transaction", not pg.evaluate("!!(window.__signed || window.__tx)"))
+    ok("reads only the SAVOFL-2RGS collection of that wallet", calls and all(("/address/" + A + "/collection/SAVOFL-2RGS") in u for u in calls))
+    ok("Fighting Legends gets the same public address", pg.evaluate("localStorage.getItem('sflGenesisWallet')") == A)
+    ok("still the kingdom screen after connecting", pg.evaluate("!document.getElementById('kg').classList.contains('hidden')"))
+    pg.click("#kgGen"); pg.wait_for_timeout(300)
+    ok("Founder chip opens the NFT section", pg.evaluate("!!document.getElementById('nfts') && !document.getElementById('nfts').classList.contains('hidden')"))
+    pg.go_back(); pg.wait_for_timeout(300)
+    for (w, h) in [(320, 568), (360, 640), (375, 667), (390, 844), (430, 932), (768, 1024), (1280, 720), (1366, 768), (1440, 900), (1920, 1080)]:
+        pg.set_viewport_size({"width": w, "height": h}); pg.wait_for_timeout(200)
+        bad = pg.evaluate(FIT); ok(f"{w}x{h}: top bar fits with Founder (no overlap, nothing cut)", not bad, bad)
+    ok("no page errors", not errs, errs)
+    pg.close()
+    pg, calls, errs = page(b, [])
+    pg.evaluate(f"savoSyncProgress('TOKEN-A','{A}')"); pg.wait_for_timeout(900)
+    ok("wallet without cards (signed in): chip says Linked, NFTs says View, game unchanged", T(pg, "kgGenVal") == "Linked" and T(pg, "kgNftVal") == "View" and not pg.evaluate("document.getElementById('kgGen').classList.contains('founder')"))
+    ok("no page errors (no cards)", not errs, errs); pg.close()
+    pg, calls, errs = page(b, [1], status=503)
+    pg.click("#kgGen"); pg.wait_for_timeout(1500)
+    ok("Klever API down: no Founder, nothing invented", T(pg, "kgGenVal") == "Linked" and T(pg, "kgNftVal") == "View" and not errs, T(pg, "kgGenVal"))
+    pg.close()
+    pg, calls, errs = page(b, [5], size=(844, 390))
+    pg.set_viewport_size({"width": 1024, "height": 768}); pg.wait_for_timeout(200)
+    ok("tablets and small laptops in landscape: chip hidden (no room beside the logo)", pg.evaluate("document.getElementById('kgGen').offsetParent === null"))
+    pg.set_viewport_size({"width": 844, "height": 390}); pg.wait_for_timeout(200)
+    ok("short landscape: chip hidden like NFTs (room for the menu)", pg.evaluate("document.getElementById('kgGen').offsetParent === null") and not errs)
+    pg.close()
+    b.close()
+print(f"{sum(res)}/{len(res)} passed"); sys.exit(0 if all(res) else 1)

@@ -298,6 +298,9 @@ body.kgOn{overflow:hidden}
 .kgCoin{flex:0 0 auto;display:flex;align-items:center;gap:4px;height:40px;padding:0 8px 0 4px;border-radius:12px;text-align:left}
 .kgCoin i{flex:0 0 auto;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:900;font-size:14px}
 .kgCoin .s{background:radial-gradient(circle at 35% 30%,#fff1c2,#f3c96b 45%,#b8801c);color:#5b3405;box-shadow:0 0 8px rgba(243,201,107,.7)}
+.kgCoin i.g{width:30px;height:30px;font-size:19px;line-height:1;background:radial-gradient(circle at 35% 30%,#4a2c7a,#1a0d30 70%);border:1px solid rgba(243,201,107,.6)}
+#kgGen.founder i.g{background:radial-gradient(circle at 35% 30%,#fff1c2,#f3c96b 45%,#b8801c);box-shadow:0 0 10px rgba(243,201,107,.8)}
+#kgGen.founder b{color:#ffe08a}
 .kgCoin .k{background:radial-gradient(circle at 35% 30%,#bfe3ff,#3f7dff 50%,#5b33a8);color:#fff;box-shadow:0 0 8px rgba(63,125,255,.7)}
 .kgCoin small{display:block;font-size:8px;line-height:9px;color:#f3c96b;font-weight:800;letter-spacing:.5px}.kgCoin b{display:block;font-size:12px;line-height:14px;white-space:nowrap}
 .kgIco{position:relative;flex:0 0 auto;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:18px;padding:0}
@@ -447,7 +450,7 @@ body.kgOn .kgHome{display:none}
   .kgPlayer{order:1;max-width:none;flex:1 1 auto}.kgSp{display:none}
   #kgMail{order:3}#kgGear{order:4}
   .kgBr{display:block;order:5;flex:0 0 100%;height:0}
-  #kgSavo{order:6;margin-left:auto}#kgKlv{order:7}#kgNft{order:8;margin-right:auto}
+  #kgSavo{order:6;margin-left:auto}#kgKlv{order:7}#kgNft{order:8}#kgGen{order:9;margin-right:auto}
   .kgWho b{font-size:15px}
   .kgLogo{top:calc(114px + env(safe-area-inset-top))}
   .kg{--kgTop:250px}
@@ -456,7 +459,7 @@ body.kgOn .kgHome{display:none}
 @media (max-aspect-ratio:1/1) and (max-height:600px){.kg{--kgTop:184px}.kgLogoImg{width:120px}}
 .kgNav .kgBadge{position:absolute!important;left:22px;right:auto;top:1px;margin:0!important;min-width:17px;height:17px;font-size:10px}
 @media (min-width:760px) and (min-aspect-ratio:5/4){.kgNav .kgBadge{left:30px}}
-@media (max-width:350px){.kgCoin{padding:0 6px 0 3px!important;gap:3px}.kgCoin i.s,.kgCoin i.k,.kgCoin i.n{width:22px!important;height:22px!important}.kgTop{gap:3px}.kgPlayer{max-width:30%;padding-right:4px}}
+@media (max-width:350px){.kgCoin{padding:0 6px 0 3px!important;gap:3px}.kgCoin i.s,.kgCoin i.k,.kgCoin i.n,.kgCoin i.g{width:22px!important;height:22px!important}.kgCoin i.g{font-size:14px}.kgTop{gap:3px}.kgPlayer{max-width:30%;padding-right:4px}}
 @media (min-width:760px) and (min-aspect-ratio:5/4){
   .kg{--kgTop:132px;--kgRW:330px}
   .kgLogo{top:calc(2px + env(safe-area-inset-top))}.kgLogoImg{width:330px}
@@ -613,7 +616,10 @@ body.kgOn .kgHome{display:none}
   .kgLeft{gap:1px!important;padding:3px!important}
 }
 /* Short landscape screens: no room beside the logo, so the NFT button shows in portrait and on larger screens only. */
-@media (max-height:500px) and (min-aspect-ratio:5/4){#kgNft{display:none!important}}
+@media (max-height:500px) and (min-aspect-ratio:5/4){#kgNft,#kgGen{display:none!important}}
+/* Laptops in landscape: beside the centred logo there is room for the Genesis chip's icon only (its name is in the tooltip). */
+@media (min-aspect-ratio:1/1) and (max-width:1799px){#kgGen{padding:0 5px!important}#kgGen>span{display:none}}
+@media (min-aspect-ratio:1/1) and (max-width:1359px){#kgGen{display:none!important}}   /* tablets and small laptops in landscape: no room beside the logo (wallet stays under the gear) */
 /* Short landscape screens: the 10 buttons, up to 34px each, without gaps; on a 390px-tall phone they
    are about 32px so the last one (Shop) stays on screen. */
 @media (orientation:landscape) and (max-height:500px){
@@ -631,7 +637,8 @@ body.kgOn .kgHome{display:none}
     <span class="kgSp"></span>
     <span class="kgBr" aria-hidden="true"></span><button type="button" class="kgCoin kgFrame" id="kgSavo" aria-label="SAVO balance"><i class="s" aria-hidden="true"></i><span><small>SAVO</small><b id="kgSavoVal">—</b></span></button>
     <button type="button" class="kgCoin kgFrame" id="kgKlv" aria-label="KLV balance"><i class="k" aria-hidden="true"></i><span><small>KLV</small><b id="kgKlvVal">—</b></span></button>
-    <button type="button" class="kgCoin kgFrame" id="kgNft" aria-label="NFT Collection"><i class="n" aria-hidden="true"></i><span><small>NFTs</small><b>View</b></span></button>
+    <button type="button" class="kgCoin kgFrame" id="kgNft" aria-label="NFT Collection"><i class="n" aria-hidden="true"></i><span><small>NFTs</small><b id="kgNftVal">View</b></span></button>
+    <button type="button" class="kgCoin kgFrame" id="kgGen" aria-label="Connect Klever Wallet" title="Connect Klever Wallet"><i class="g" id="kgGenIc" aria-hidden="true">🔗</i><span><small id="kgGenLbl">WALLET</small><b id="kgGenVal">Connect</b></span></button>
     <button type="button" class="kgIco kgFrame" id="kgMail" aria-label="Notifications and rewards"><i class="kgIc kgI-i_mail" aria-hidden="true"></i><span class="kgBadge" id="kgMailBadge" hidden>0</span></button>
     <button type="button" class="kgIco kgFrame" id="kgGear" aria-label="Settings and wallet"><i class="kgIc kgI-i_gear" aria-hidden="true"></i></button>
   </div>
@@ -3879,6 +3886,46 @@ signInBtn.addEventListener("click", async () => {
   $("kgSavo").addEventListener("click", toWallet);
   $("kgKlv").addEventListener("click", toWallet);
   $("kgNft").addEventListener("click", () => openTab("nfts"));
+  // ---------- Genesis chip: Connect -> Founder (SAVOFL-2RGS cards, cosmetic only; read-only, never signs or pays) ----------
+  const GEN = { api: "https://api.mainnet.klever.org/v1.0", collection: "SAVOFL-2RGS", wallet: null, cards: null, busy: false };
+  function genShow() {
+    const c = $("kgGen"), founder = GEN.cards > 0;
+    c.classList.toggle("founder", founder);
+    $("kgGenIc").textContent = founder ? "🏅" : GEN.wallet ? "✅" : "🔗";
+    $("kgGenLbl").textContent = founder ? "GENESIS" : "WALLET";
+    $("kgGenVal").textContent = founder ? "Founder" : GEN.wallet ? "Linked" : "Connect";
+    c.title = founder ? "Genesis Founder" : GEN.wallet ? "Wallet linked" : "Connect Klever Wallet";
+    c.setAttribute("aria-label", founder ? "Genesis Founder: " + GEN.cards + " Genesis cards (cosmetic)" : GEN.wallet ? "Klever Wallet connected" : "Connect Klever Wallet");
+    $("kgNftVal").textContent = GEN.cards > 0 ? String(GEN.cards) : "View";
+  }
+  async function genLoad(address) {
+    if (!/^klv1[0-9a-z]{20,80}$/.test(address || "") || (GEN.wallet === address && GEN.cards !== null)) return;
+    GEN.wallet = address; GEN.cards = null; genShow();
+    try { localStorage.setItem("sflGenesisWallet", address); } catch (e) {}   // Fighting Legends reads the same public address
+    try {
+      let n = 0;
+      for (let page = 1, pages = 1; page <= pages && page <= 3; page++) {
+        const r = await fetch(GEN.api + "/address/" + address + "/collection/" + GEN.collection + "?page=" + page + "&limit=100");
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const j = await r.json(), list = (j && j.data && j.data.collection) || [];
+        for (const x of list) if (x && x.collection === GEN.collection) n += Math.max(0, Number(x.balance) || 0);
+        pages = Math.max(1, Number(j && j.pagination && j.pagination.totalPages) || 1);
+      }
+      if (GEN.wallet === address) GEN.cards = n;
+    } catch (e) { if (GEN.wallet === address) GEN.cards = null; }
+    genShow();
+  }
+  const walletStatus = $("walletStatus");
+  const genFromStatus = () => { const m = /Wallet connected: (klv1[0-9a-z]{20,80})/.exec(walletStatus ? walletStatus.textContent : ""); if (m) genLoad(m[1]); };
+  if (walletStatus && window.MutationObserver) new MutationObserver(genFromStatus).observe(walletStatus, { childList: true, characterData: true, subtree: true });
+  $("kgGen").addEventListener("click", () => {
+    if (GEN.cards > 0) return openTab("nfts");
+    if (GEN.wallet) return toWallet();
+    const cb = $("connectWalletBtn");   // the game's own Connect button: Klever Wallet only shares the address (no signature, no payment)
+    if (cb && !cb.disabled) { $("kgGenVal").textContent = "…"; cb.click(); setTimeout(() => { if (!GEN.wallet) genShow(); }, 20000); }
+    else toWallet();
+  });
+  window.savoGenesis = { load: genLoad, get state() { return { wallet: GEN.wallet, cards: GEN.cards }; } };
   $("kgMail").addEventListener("click", () => openTab("rewards", "dmPanel"));
   $("kgHome").addEventListener("click", goHome);
   $("kgTabHome").addEventListener("click", goHome);
@@ -3931,7 +3978,7 @@ signInBtn.addEventListener("click", async () => {
   const sync = window.savoSyncProgress;
   if (typeof sync === "function") {
     window.savoSyncProgress = async function (token, address) {
-      if (typeof address === "string" && /^klv1[0-9a-z]{20,}$/.test(address)) wallet = address;
+      if (typeof address === "string" && /^klv1[0-9a-z]{20,}$/.test(address)) { wallet = address; genLoad(address); }
       const out = await sync.apply(this, arguments);
       refresh(); refreshMissions();
       return out;
