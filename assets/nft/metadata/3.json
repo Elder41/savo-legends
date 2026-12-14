@@ -59,6 +59,28 @@
       "value": "Ninguna"
     }
   ],
+  "klever": {
+    "collection": "SAVOFL",
+    "name": "Kenji · Épica #03",
+    "uri": "kenji_epica.jpg",
+    "hash": "d3bc92dc2452d3c342b79f0d3d6330e4db1a9a9cbc622dddd51b39ac83829313",
+    "royalties": null,
+    "attributes": {
+      "Peleador": "Kenji",
+      "Estilo": "Karate",
+      "Especial": "Crystal Roundhouse",
+      "Rareza": "Épica",
+      "Estrellas": 3,
+      "Pose": "Golpe especial",
+      "Fondo": "Nebulosa de cristales",
+      "Marco": "Morado con gemas",
+      "Efectos": "Aura intensa y destellos",
+      "Color de aura": "Morado",
+      "Uso": "Cosmético",
+      "Ventaja en combate": "Ninguna",
+      "Colección": "Génesis"
+    }
+  },
   "properties": {
     "files": [
       {

@@ -59,6 +59,28 @@
       "value": "Ninguna"
     }
   ],
+  "klever": {
+    "collection": "SAVOFL",
+    "name": "Rayan · Rara #22",
+    "uri": "rayan_rara.jpg",
+    "hash": "bacb7185d0204f005b910917cd5f9ef1923130e592786faac832b978984adb31",
+    "royalties": null,
+    "attributes": {
+      "Peleador": "Rayan",
+      "Estilo": "Muay Thai",
+      "Especial": "Elbow Storm",
+      "Rareza": "Rara",
+      "Estrellas": 2,
+      "Pose": "Guardia",
+      "Fondo": "Rayos azules",
+      "Marco": "Azul con gemas",
+      "Efectos": "Aura del peleador",
+      "Color de aura": "Naranja",
+      "Uso": "Cosmético",
+      "Ventaja en combate": "Ninguna",
+      "Colección": "Génesis"
+    }
+  },
   "properties": {
     "files": [
       {

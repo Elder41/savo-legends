@@ -59,6 +59,28 @@
       "value": "Ninguna"
     }
   ],
+  "klever": {
+    "collection": "SAVOFL",
+    "name": "Kenji · Rara #02",
+    "uri": "kenji_rara.jpg",
+    "hash": "2f279207c5aacc0a1331e8515bbf603ded99d11bf17d3137ffa1db344a66975d",
+    "royalties": null,
+    "attributes": {
+      "Peleador": "Kenji",
+      "Estilo": "Karate",
+      "Especial": "Crystal Roundhouse",
+      "Rareza": "Rara",
+      "Estrellas": 2,
+      "Pose": "Guardia",
+      "Fondo": "Rayos azules",
+      "Marco": "Azul con gemas",
+      "Efectos": "Aura del peleador",
+      "Color de aura": "Morado",
+      "Uso": "Cosmético",
+      "Ventaja en combate": "Ninguna",
+      "Colección": "Génesis"
+    }
+  },
   "properties": {
     "files": [
       {

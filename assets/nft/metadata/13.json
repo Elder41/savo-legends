@@ -59,6 +59,28 @@
       "value": "Ninguna"
     }
   ],
+  "klever": {
+    "collection": "SAVOFL",
+    "name": "Mina · Común #13",
+    "uri": "mina_comun.jpg",
+    "hash": "e74b9b6c092f6424d3c9f4c2cebadab12386733ad01c93557b89efacfbcf407a",
+    "royalties": null,
+    "attributes": {
+      "Peleador": "Mina",
+      "Estilo": "Taekwondo",
+      "Especial": "Tornado Kick",
+      "Rareza": "Común",
+      "Estrellas": 1,
+      "Pose": "Guardia",
+      "Fondo": "Pizarra hexagonal",
+      "Marco": "Plata",
+      "Efectos": "Sin aura",
+      "Color de aura": "Celeste",
+      "Uso": "Cosmético",
+      "Ventaja en combate": "Ninguna",
+      "Colección": "Génesis"
+    }
+  },
   "properties": {
     "files": [
       {

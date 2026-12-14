@@ -59,6 +59,28 @@
       "value": "Ninguna"
     }
   ],
+  "klever": {
+    "collection": "SAVOFL",
+    "name": "Kenji · Legendaria #04",
+    "uri": "kenji_legendaria.jpg",
+    "hash": "9f7e1913938b2509a05e6537b9bdc52b79e40f43eebf745035792f6481e7bf2f",
+    "royalties": null,
+    "attributes": {
+      "Peleador": "Kenji",
+      "Estilo": "Karate",
+      "Especial": "Crystal Roundhouse",
+      "Rareza": "Legendaria",
+      "Estrellas": 4,
+      "Pose": "Golpe especial",
+      "Fondo": "Estallido dorado",
+      "Marco": "Oro radiante",
+      "Efectos": "Aura dorada, chispas y polvo de oro",
+      "Color de aura": "Morado",
+      "Uso": "Cosmético",
+      "Ventaja en combate": "Ninguna",
+      "Colección": "Génesis"
+    }
+  },
   "properties": {
     "files": [
       {

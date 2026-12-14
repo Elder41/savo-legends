@@ -59,6 +59,28 @@
       "value": "Ninguna"
     }
   ],
+  "klever": {
+    "collection": "SAVOFL",
+    "name": "Mina · Legendaria #16",
+    "uri": "mina_legendaria.jpg",
+    "hash": "523d64e28c0f22ee6f509d9c1588b8febfffeeb4db532455966c26b9f65b39af",
+    "royalties": null,
+    "attributes": {
+      "Peleador": "Mina",
+      "Estilo": "Taekwondo",
+      "Especial": "Tornado Kick",
+      "Rareza": "Legendaria",
+      "Estrellas": 4,
+      "Pose": "Golpe especial",
+      "Fondo": "Estallido dorado",
+      "Marco": "Oro radiante",
+      "Efectos": "Aura dorada, chispas y polvo de oro",
+      "Color de aura": "Celeste",
+      "Uso": "Cosmético",
+      "Ventaja en combate": "Ninguna",
+      "Colección": "Génesis"
+    }
+  },
   "properties": {
     "files": [
       {

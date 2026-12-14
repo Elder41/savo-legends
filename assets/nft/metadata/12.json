@@ -59,6 +59,28 @@
       "value": "Ninguna"
     }
   ],
+  "klever": {
+    "collection": "SAVOFL",
+    "name": "Lucía · Legendaria #12",
+    "uri": "lucia_legendaria.jpg",
+    "hash": "6196557659dd37872aeb517f04256561ec5960b3d5bd5b0d65d9cdb333a6d11d",
+    "royalties": null,
+    "attributes": {
+      "Peleador": "Lucía",
+      "Estilo": "Jiu-Jitsu",
+      "Especial": "Triangle Lock",
+      "Rareza": "Legendaria",
+      "Estrellas": 4,
+      "Pose": "Golpe especial",
+      "Fondo": "Estallido dorado",
+      "Marco": "Oro radiante",
+      "Efectos": "Aura dorada, chispas y polvo de oro",
+      "Color de aura": "Azul",
+      "Uso": "Cosmético",
+      "Ventaja en combate": "Ninguna",
+      "Colección": "Génesis"
+    }
+  },
   "properties": {
     "files": [
       {

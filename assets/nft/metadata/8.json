@@ -59,6 +59,28 @@
       "value": "Ninguna"
     }
   ],
+  "klever": {
+    "collection": "SAVOFL",
+    "name": "Marcus · Legendaria #08",
+    "uri": "marcus_legendaria.jpg",
+    "hash": "67d6f2dd91074eaf7b6b783039319275bdd9f83b1dfefb8353b80373d616366b",
+    "royalties": null,
+    "attributes": {
+      "Peleador": "Marcus",
+      "Estilo": "Boxing",
+      "Especial": "Thunder Rush",
+      "Rareza": "Legendaria",
+      "Estrellas": 4,
+      "Pose": "Golpe especial",
+      "Fondo": "Estallido dorado",
+      "Marco": "Oro radiante",
+      "Efectos": "Aura dorada, chispas y polvo de oro",
+      "Color de aura": "Amarillo",
+      "Uso": "Cosmético",
+      "Ventaja en combate": "Ninguna",
+      "Colección": "Génesis"
+    }
+  },
   "properties": {
     "files": [
       {

@@ -59,6 +59,28 @@
       "value": "Ninguna"
     }
   ],
+  "klever": {
+    "collection": "SAVOFL",
+    "name": "Bruno · Rara #18",
+    "uri": "bruno_rara.jpg",
+    "hash": "2c57911bd847cd89833621d66ac122c01c2a7678d73d3cdaa54c9382e8e3e162",
+    "royalties": null,
+    "attributes": {
+      "Peleador": "Bruno",
+      "Estilo": "Wrestling",
+      "Especial": "Mountain Slam",
+      "Rareza": "Rara",
+      "Estrellas": 2,
+      "Pose": "Guardia",
+      "Fondo": "Rayos azules",
+      "Marco": "Azul con gemas",
+      "Efectos": "Aura del peleador",
+      "Color de aura": "Verde",
+      "Uso": "Cosmético",
+      "Ventaja en combate": "Ninguna",
+      "Colección": "Génesis"
+    }
+  },
   "properties": {
     "files": [
       {

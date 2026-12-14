@@ -59,6 +59,28 @@
       "value": "Ninguna"
     }
   ],
+  "klever": {
+    "collection": "SAVOFL",
+    "name": "Rayan · Legendaria #24",
+    "uri": "rayan_legendaria.jpg",
+    "hash": "4b5bc74a298a934b897b789baf48e779b581dec76cddf313ac20fff0b8f27ec7",
+    "royalties": null,
+    "attributes": {
+      "Peleador": "Rayan",
+      "Estilo": "Muay Thai",
+      "Especial": "Elbow Storm",
+      "Rareza": "Legendaria",
+      "Estrellas": 4,
+      "Pose": "Golpe especial",
+      "Fondo": "Estallido dorado",
+      "Marco": "Oro radiante",
+      "Efectos": "Aura dorada, chispas y polvo de oro",
+      "Color de aura": "Naranja",
+      "Uso": "Cosmético",
+      "Ventaja en combate": "Ninguna",
+      "Colección": "Génesis"
+    }
+  },
   "properties": {
     "files": [
       {

@@ -59,6 +59,28 @@
       "value": "Ninguna"
     }
   ],
+  "klever": {
+    "collection": "SAVOFL",
+    "name": "Marcus · Épica #07",
+    "uri": "marcus_epica.jpg",
+    "hash": "65b34d37789b4a6d8fe368b690ccd42db6f48f24ab767b545c4169a6e6683561",
+    "royalties": null,
+    "attributes": {
+      "Peleador": "Marcus",
+      "Estilo": "Boxing",
+      "Especial": "Thunder Rush",
+      "Rareza": "Épica",
+      "Estrellas": 3,
+      "Pose": "Golpe especial",
+      "Fondo": "Nebulosa de cristales",
+      "Marco": "Morado con gemas",
+      "Efectos": "Aura intensa y destellos",
+      "Color de aura": "Amarillo",
+      "Uso": "Cosmético",
+      "Ventaja en combate": "Ninguna",
+      "Colección": "Génesis"
+    }
+  },
   "properties": {
     "files": [
       {

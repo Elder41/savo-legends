@@ -3,6 +3,15 @@
   "description": "Versiones especiales de los seis luchadores originales de SAVO Fighting Legends (Kenji, Marcus, Lucía, Mina, Bruno y Rayan) en cuatro rarezas: Común, Rara, Épica y Legendaria. Con el logo oficial de SAVO. Colección cosmética: no da ventajas en los combates.",
   "image": "kenji_legendaria.jpg",
   "ticker": "SAVOFL",
+  "owner": "klv1ltm53p8dx0v0wa9akl6xtfzl2l65j50lzx4aram4yvcnsc7nz4ks5etfxr",
+  "klever": {
+    "type": "NFT",
+    "ticker": "SAVOFL",
+    "name": "SAVO Fighting Legends",
+    "owner": "klv1ltm53p8dx0v0wa9akl6xtfzl2l65j50lzx4aram4yvcnsc7nz4ks5etfxr",
+    "logo_uri": "kenji_legendaria.jpg",
+    "royalties": null
+  },
   "blockchain": "Klever (KDA NFT) - pendiente de acuñar",
   "rarities": {
     "Común": 1,
@@ -22,9 +31,10 @@
   "cosmetic_only": true,
   "not_set_yet": [
     "supply per card",
+    "permanent image hosting (IPFS pinned or other)",
+    "Klever field names confirmed in Klever's tool",
     "price",
-    "royalties",
-    "image hosting (IPFS or other)"
+    "royalties"
   ],
   "tokens": [
     {

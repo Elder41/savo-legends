@@ -59,6 +59,28 @@
       "value": "Ninguna"
     }
   ],
+  "klever": {
+    "collection": "SAVOFL",
+    "name": "Bruno · Legendaria #20",
+    "uri": "bruno_legendaria.jpg",
+    "hash": "6067a5a4e1d3845410ea3b301af181514d61b87babe890f27fa04e49a5554d6f",
+    "royalties": null,
+    "attributes": {
+      "Peleador": "Bruno",
+      "Estilo": "Wrestling",
+      "Especial": "Mountain Slam",
+      "Rareza": "Legendaria",
+      "Estrellas": 4,
+      "Pose": "Golpe especial",
+      "Fondo": "Estallido dorado",
+      "Marco": "Oro radiante",
+      "Efectos": "Aura dorada, chispas y polvo de oro",
+      "Color de aura": "Verde",
+      "Uso": "Cosmético",
+      "Ventaja en combate": "Ninguna",
+      "Colección": "Génesis"
+    }
+  },
   "properties": {
     "files": [
       {

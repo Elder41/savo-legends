@@ -59,6 +59,28 @@
       "value": "Ninguna"
     }
   ],
+  "klever": {
+    "collection": "SAVOFL",
+    "name": "Lucía · Común #09",
+    "uri": "lucia_comun.jpg",
+    "hash": "00721dcaf0e037aada62efd7c0ab19e0bce40cc742783efa4a7ced1b9091a86d",
+    "royalties": null,
+    "attributes": {
+      "Peleador": "Lucía",
+      "Estilo": "Jiu-Jitsu",
+      "Especial": "Triangle Lock",
+      "Rareza": "Común",
+      "Estrellas": 1,
+      "Pose": "Guardia",
+      "Fondo": "Pizarra hexagonal",
+      "Marco": "Plata",
+      "Efectos": "Sin aura",
+      "Color de aura": "Azul",
+      "Uso": "Cosmético",
+      "Ventaja en combate": "Ninguna",
+      "Colección": "Génesis"
+    }
+  },
   "properties": {
     "files": [
       {

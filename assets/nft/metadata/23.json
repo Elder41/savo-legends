@@ -59,6 +59,28 @@
       "value": "Ninguna"
     }
   ],
+  "klever": {
+    "collection": "SAVOFL",
+    "name": "Rayan · Épica #23",
+    "uri": "rayan_epica.jpg",
+    "hash": "fe40d7e5e537469bd7ecc3e5ec76881735b631a3fe30dcb4fc52377ed6e27541",
+    "royalties": null,
+    "attributes": {
+      "Peleador": "Rayan",
+      "Estilo": "Muay Thai",
+      "Especial": "Elbow Storm",
+      "Rareza": "Épica",
+      "Estrellas": 3,
+      "Pose": "Golpe especial",
+      "Fondo": "Nebulosa de cristales",
+      "Marco": "Morado con gemas",
+      "Efectos": "Aura intensa y destellos",
+      "Color de aura": "Naranja",
+      "Uso": "Cosmético",
+      "Ventaja en combate": "Ninguna",
+      "Colección": "Génesis"
+    }
+  },
   "properties": {
     "files": [
       {

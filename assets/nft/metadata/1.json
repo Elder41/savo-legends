@@ -59,6 +59,28 @@
       "value": "Ninguna"
     }
   ],
+  "klever": {
+    "collection": "SAVOFL",
+    "name": "Kenji · Común #01",
+    "uri": "kenji_comun.jpg",
+    "hash": "a9bedc72421c7dd4d04b1a3e4270ec042d17c2bfab8bcdbf04bb77b74e3f9f79",
+    "royalties": null,
+    "attributes": {
+      "Peleador": "Kenji",
+      "Estilo": "Karate",
+      "Especial": "Crystal Roundhouse",
+      "Rareza": "Común",
+      "Estrellas": 1,
+      "Pose": "Guardia",
+      "Fondo": "Pizarra hexagonal",
+      "Marco": "Plata",
+      "Efectos": "Sin aura",
+      "Color de aura": "Morado",
+      "Uso": "Cosmético",
+      "Ventaja en combate": "Ninguna",
+      "Colección": "Génesis"
+    }
+  },
   "properties": {
     "files": [
       {

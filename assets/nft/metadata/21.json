@@ -59,6 +59,28 @@
       "value": "Ninguna"
     }
   ],
+  "klever": {
+    "collection": "SAVOFL",
+    "name": "Rayan · Común #21",
+    "uri": "rayan_comun.jpg",
+    "hash": "a9de78f6b82f55392cc023e174c7925262686bb7809d9269d53b4e7cc81cca1c",
+    "royalties": null,
+    "attributes": {
+      "Peleador": "Rayan",
+      "Estilo": "Muay Thai",
+      "Especial": "Elbow Storm",
+      "Rareza": "Común",
+      "Estrellas": 1,
+      "Pose": "Guardia",
+      "Fondo": "Pizarra hexagonal",
+      "Marco": "Plata",
+      "Efectos": "Sin aura",
+      "Color de aura": "Naranja",
+      "Uso": "Cosmético",
+      "Ventaja en combate": "Ninguna",
+      "Colección": "Génesis"
+    }
+  },
   "properties": {
     "files": [
       {

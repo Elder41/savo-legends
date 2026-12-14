@@ -59,6 +59,28 @@
       "value": "Ninguna"
     }
   ],
+  "klever": {
+    "collection": "SAVOFL",
+    "name": "Bruno · Épica #19",
+    "uri": "bruno_epica.jpg",
+    "hash": "a27980ea5aa1600e7751e98609d651e754bab50e98ddff86e9ee0c05e7e87115",
+    "royalties": null,
+    "attributes": {
+      "Peleador": "Bruno",
+      "Estilo": "Wrestling",
+      "Especial": "Mountain Slam",
+      "Rareza": "Épica",
+      "Estrellas": 3,
+      "Pose": "Golpe especial",
+      "Fondo": "Nebulosa de cristales",
+      "Marco": "Morado con gemas",
+      "Efectos": "Aura intensa y destellos",
+      "Color de aura": "Verde",
+      "Uso": "Cosmético",
+      "Ventaja en combate": "Ninguna",
+      "Colección": "Génesis"
+    }
+  },
   "properties": {
     "files": [
       {

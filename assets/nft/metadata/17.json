@@ -59,6 +59,28 @@
       "value": "Ninguna"
     }
   ],
+  "klever": {
+    "collection": "SAVOFL",
+    "name": "Bruno · Común #17",
+    "uri": "bruno_comun.jpg",
+    "hash": "d8c3db3546948f5cddbb6637bb7e2eaaef601593b519848003aa98d0808ed6bc",
+    "royalties": null,
+    "attributes": {
+      "Peleador": "Bruno",
+      "Estilo": "Wrestling",
+      "Especial": "Mountain Slam",
+      "Rareza": "Común",
+      "Estrellas": 1,
+      "Pose": "Guardia",
+      "Fondo": "Pizarra hexagonal",
+      "Marco": "Plata",
+      "Efectos": "Sin aura",
+      "Color de aura": "Verde",
+      "Uso": "Cosmético",
+      "Ventaja en combate": "Ninguna",
+      "Colección": "Génesis"
+    }
+  },
   "properties": {
     "files": [
       {

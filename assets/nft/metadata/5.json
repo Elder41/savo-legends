@@ -59,6 +59,28 @@
       "value": "Ninguna"
     }
   ],
+  "klever": {
+    "collection": "SAVOFL",
+    "name": "Marcus · Común #05",
+    "uri": "marcus_comun.jpg",
+    "hash": "8542112c67322da1e1fab7f6b7abd3ead8cfc0979d4b8cd5dedf2f5bf3596917",
+    "royalties": null,
+    "attributes": {
+      "Peleador": "Marcus",
+      "Estilo": "Boxing",
+      "Especial": "Thunder Rush",
+      "Rareza": "Común",
+      "Estrellas": 1,
+      "Pose": "Guardia",
+      "Fondo": "Pizarra hexagonal",
+      "Marco": "Plata",
+      "Efectos": "Sin aura",
+      "Color de aura": "Amarillo",
+      "Uso": "Cosmético",
+      "Ventaja en combate": "Ninguna",
+      "Colección": "Génesis"
+    }
+  },
   "properties": {
     "files": [
       {

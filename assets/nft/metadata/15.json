@@ -59,6 +59,28 @@
       "value": "Ninguna"
     }
   ],
+  "klever": {
+    "collection": "SAVOFL",
+    "name": "Mina · Épica #15",
+    "uri": "mina_epica.jpg",
+    "hash": "98845c1293a3b9b267a9b6060e641f5a73e76eb34e995035c9eb8bd87608fb1a",
+    "royalties": null,
+    "attributes": {
+      "Peleador": "Mina",
+      "Estilo": "Taekwondo",
+      "Especial": "Tornado Kick",
+      "Rareza": "Épica",
+      "Estrellas": 3,
+      "Pose": "Golpe especial",
+      "Fondo": "Nebulosa de cristales",
+      "Marco": "Morado con gemas",
+      "Efectos": "Aura intensa y destellos",
+      "Color de aura": "Celeste",
+      "Uso": "Cosmético",
+      "Ventaja en combate": "Ninguna",
+      "Colección": "Génesis"
+    }
+  },
   "properties": {
     "files": [
       {

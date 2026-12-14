@@ -59,6 +59,28 @@
       "value": "Ninguna"
     }
   ],
+  "klever": {
+    "collection": "SAVOFL",
+    "name": "Lucía · Rara #10",
+    "uri": "lucia_rara.jpg",
+    "hash": "4293482e49d560400ee1213b1bcbff5ae569bae1f575faa2caa90cb075d64805",
+    "royalties": null,
+    "attributes": {
+      "Peleador": "Lucía",
+      "Estilo": "Jiu-Jitsu",
+      "Especial": "Triangle Lock",
+      "Rareza": "Rara",
+      "Estrellas": 2,
+      "Pose": "Guardia",
+      "Fondo": "Rayos azules",
+      "Marco": "Azul con gemas",
+      "Efectos": "Aura del peleador",
+      "Color de aura": "Azul",
+      "Uso": "Cosmético",
+      "Ventaja en combate": "Ninguna",
+      "Colección": "Génesis"
+    }
+  },
   "properties": {
     "files": [
       {

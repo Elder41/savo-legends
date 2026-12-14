@@ -59,6 +59,28 @@
       "value": "Ninguna"
     }
   ],
+  "klever": {
+    "collection": "SAVOFL",
+    "name": "Marcus · Rara #06",
+    "uri": "marcus_rara.jpg",
+    "hash": "2616e9d3ccca5e4b193b4cec560049146b7440edd741fff12470a4028fd9f269",
+    "royalties": null,
+    "attributes": {
+      "Peleador": "Marcus",
+      "Estilo": "Boxing",
+      "Especial": "Thunder Rush",
+      "Rareza": "Rara",
+      "Estrellas": 2,
+      "Pose": "Guardia",
+      "Fondo": "Rayos azules",
+      "Marco": "Azul con gemas",
+      "Efectos": "Aura del peleador",
+      "Color de aura": "Amarillo",
+      "Uso": "Cosmético",
+      "Ventaja en combate": "Ninguna",
+      "Colección": "Génesis"
+    }
+  },
   "properties": {
     "files": [
       {

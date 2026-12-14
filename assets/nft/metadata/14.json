@@ -59,6 +59,28 @@
       "value": "Ninguna"
     }
   ],
+  "klever": {
+    "collection": "SAVOFL",
+    "name": "Mina · Rara #14",
+    "uri": "mina_rara.jpg",
+    "hash": "f75c7f392c3e761da14856a91130a5c18a97a0fbfde06a7a7ff75e9d18d5522e",
+    "royalties": null,
+    "attributes": {
+      "Peleador": "Mina",
+      "Estilo": "Taekwondo",
+      "Especial": "Tornado Kick",
+      "Rareza": "Rara",
+      "Estrellas": 2,
+      "Pose": "Guardia",
+      "Fondo": "Rayos azules",
+      "Marco": "Azul con gemas",
+      "Efectos": "Aura del peleador",
+      "Color de aura": "Celeste",
+      "Uso": "Cosmético",
+      "Ventaja en combate": "Ninguna",
+      "Colección": "Génesis"
+    }
+  },
   "properties": {
     "files": [
       {
