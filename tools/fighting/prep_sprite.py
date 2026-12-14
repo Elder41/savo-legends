@@ -37,6 +37,7 @@ Bruno's kick (real transparency, stands up): --scale 0.80 --anchor 181 137 --hei
 Bruno's hit: --checker --holes --scale 0.80 --height 1084 (head thrown back).
 Bruno's knockdown (real transparency): --scale 0.76 --width 1400 --center (head checked against his guard).
 Bruno's elbow (real transparency): --scale 0.80 --height 1084 (raised arm).
+Bruno's knee (real transparency, stands up): --scale 0.80 --anchor 302 137 --height 1084 (standing foot on his guard's back foot).
 
 --height H  a taller picture (W x H) for a pose that stands higher than 1024 allows at the
 fighter's scale; the floor stays 50 px above the bottom edge (the game reads it that way).
