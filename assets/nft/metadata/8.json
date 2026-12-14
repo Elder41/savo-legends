@@ -1,0 +1,77 @@
+{
+  "name": "Marcus · Legendaria #08",
+  "description": "Marcus, luchador de Boxing de SAVO Fighting Legends, en su versión legendaria de la Colección Génesis. Diseño original del juego con el logo oficial de SAVO. NFT cosmético: no da ninguna ventaja en los combates.",
+  "image": "marcus_legendaria.jpg",
+  "edition": 8,
+  "attributes": [
+    {
+      "trait_type": "Colección",
+      "value": "Génesis"
+    },
+    {
+      "trait_type": "Peleador",
+      "value": "Marcus"
+    },
+    {
+      "trait_type": "Estilo",
+      "value": "Boxing"
+    },
+    {
+      "trait_type": "Especial",
+      "value": "Thunder Rush"
+    },
+    {
+      "trait_type": "Rareza",
+      "value": "Legendaria"
+    },
+    {
+      "trait_type": "Estrellas",
+      "value": 4,
+      "display_type": "number",
+      "max_value": 4
+    },
+    {
+      "trait_type": "Pose",
+      "value": "Golpe especial"
+    },
+    {
+      "trait_type": "Fondo",
+      "value": "Estallido dorado"
+    },
+    {
+      "trait_type": "Marco",
+      "value": "Oro radiante"
+    },
+    {
+      "trait_type": "Efectos",
+      "value": "Aura dorada, chispas y polvo de oro"
+    },
+    {
+      "trait_type": "Color de aura",
+      "value": "Amarillo"
+    },
+    {
+      "trait_type": "Uso",
+      "value": "Cosmético"
+    },
+    {
+      "trait_type": "Ventaja en combate",
+      "value": "Ninguna"
+    }
+  ],
+  "properties": {
+    "files": [
+      {
+        "uri": "marcus_legendaria.jpg",
+        "type": "image/jpeg",
+        "width": 1200,
+        "height": 1600,
+        "sha256": "67d6f2dd91074eaf7b6b783039319275bdd9f83b1dfefb8353b80373d616366b"
+      }
+    ],
+    "category": "image",
+    "game": "SAVO Fighting Legends",
+    "cosmetic_only": true,
+    "combat_bonus": null
+  }
+}

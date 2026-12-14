@@ -1,0 +1,77 @@
+{
+  "name": "Mina · Épica #15",
+  "description": "Mina, luchadora de Taekwondo de SAVO Fighting Legends, en su versión épica de la Colección Génesis. Diseño original del juego con el logo oficial de SAVO. NFT cosmético: no da ninguna ventaja en los combates.",
+  "image": "mina_epica.jpg",
+  "edition": 15,
+  "attributes": [
+    {
+      "trait_type": "Colección",
+      "value": "Génesis"
+    },
+    {
+      "trait_type": "Peleador",
+      "value": "Mina"
+    },
+    {
+      "trait_type": "Estilo",
+      "value": "Taekwondo"
+    },
+    {
+      "trait_type": "Especial",
+      "value": "Tornado Kick"
+    },
+    {
+      "trait_type": "Rareza",
+      "value": "Épica"
+    },
+    {
+      "trait_type": "Estrellas",
+      "value": 3,
+      "display_type": "number",
+      "max_value": 4
+    },
+    {
+      "trait_type": "Pose",
+      "value": "Golpe especial"
+    },
+    {
+      "trait_type": "Fondo",
+      "value": "Nebulosa de cristales"
+    },
+    {
+      "trait_type": "Marco",
+      "value": "Morado con gemas"
+    },
+    {
+      "trait_type": "Efectos",
+      "value": "Aura intensa y destellos"
+    },
+    {
+      "trait_type": "Color de aura",
+      "value": "Celeste"
+    },
+    {
+      "trait_type": "Uso",
+      "value": "Cosmético"
+    },
+    {
+      "trait_type": "Ventaja en combate",
+      "value": "Ninguna"
+    }
+  ],
+  "properties": {
+    "files": [
+      {
+        "uri": "mina_epica.jpg",
+        "type": "image/jpeg",
+        "width": 1200,
+        "height": 1600,
+        "sha256": "98845c1293a3b9b267a9b6060e641f5a73e76eb34e995035c9eb8bd87608fb1a"
+      }
+    ],
+    "category": "image",
+    "game": "SAVO Fighting Legends",
+    "cosmetic_only": true,
+    "combat_bonus": null
+  }
+}

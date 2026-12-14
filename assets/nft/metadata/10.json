@@ -1,0 +1,77 @@
+{
+  "name": "Lucía · Rara #10",
+  "description": "Lucía, luchadora de Jiu-Jitsu de SAVO Fighting Legends, en su versión rara de la Colección Génesis. Diseño original del juego con el logo oficial de SAVO. NFT cosmético: no da ninguna ventaja en los combates.",
+  "image": "lucia_rara.jpg",
+  "edition": 10,
+  "attributes": [
+    {
+      "trait_type": "Colección",
+      "value": "Génesis"
+    },
+    {
+      "trait_type": "Peleador",
+      "value": "Lucía"
+    },
+    {
+      "trait_type": "Estilo",
+      "value": "Jiu-Jitsu"
+    },
+    {
+      "trait_type": "Especial",
+      "value": "Triangle Lock"
+    },
+    {
+      "trait_type": "Rareza",
+      "value": "Rara"
+    },
+    {
+      "trait_type": "Estrellas",
+      "value": 2,
+      "display_type": "number",
+      "max_value": 4
+    },
+    {
+      "trait_type": "Pose",
+      "value": "Guardia"
+    },
+    {
+      "trait_type": "Fondo",
+      "value": "Rayos azules"
+    },
+    {
+      "trait_type": "Marco",
+      "value": "Azul con gemas"
+    },
+    {
+      "trait_type": "Efectos",
+      "value": "Aura del peleador"
+    },
+    {
+      "trait_type": "Color de aura",
+      "value": "Azul"
+    },
+    {
+      "trait_type": "Uso",
+      "value": "Cosmético"
+    },
+    {
+      "trait_type": "Ventaja en combate",
+      "value": "Ninguna"
+    }
+  ],
+  "properties": {
+    "files": [
+      {
+        "uri": "lucia_rara.jpg",
+        "type": "image/jpeg",
+        "width": 1200,
+        "height": 1600,
+        "sha256": "4293482e49d560400ee1213b1bcbff5ae569bae1f575faa2caa90cb075d64805"
+      }
+    ],
+    "category": "image",
+    "game": "SAVO Fighting Legends",
+    "cosmetic_only": true,
+    "combat_bonus": null
+  }
+}

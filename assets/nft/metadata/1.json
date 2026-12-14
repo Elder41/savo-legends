@@ -1,0 +1,77 @@
+{
+  "name": "Kenji · Común #01",
+  "description": "Kenji, luchador de Karate de SAVO Fighting Legends, en su versión común de la Colección Génesis. Diseño original del juego con el logo oficial de SAVO. NFT cosmético: no da ninguna ventaja en los combates.",
+  "image": "kenji_comun.jpg",
+  "edition": 1,
+  "attributes": [
+    {
+      "trait_type": "Colección",
+      "value": "Génesis"
+    },
+    {
+      "trait_type": "Peleador",
+      "value": "Kenji"
+    },
+    {
+      "trait_type": "Estilo",
+      "value": "Karate"
+    },
+    {
+      "trait_type": "Especial",
+      "value": "Crystal Roundhouse"
+    },
+    {
+      "trait_type": "Rareza",
+      "value": "Común"
+    },
+    {
+      "trait_type": "Estrellas",
+      "value": 1,
+      "display_type": "number",
+      "max_value": 4
+    },
+    {
+      "trait_type": "Pose",
+      "value": "Guardia"
+    },
+    {
+      "trait_type": "Fondo",
+      "value": "Pizarra hexagonal"
+    },
+    {
+      "trait_type": "Marco",
+      "value": "Plata"
+    },
+    {
+      "trait_type": "Efectos",
+      "value": "Sin aura"
+    },
+    {
+      "trait_type": "Color de aura",
+      "value": "Morado"
+    },
+    {
+      "trait_type": "Uso",
+      "value": "Cosmético"
+    },
+    {
+      "trait_type": "Ventaja en combate",
+      "value": "Ninguna"
+    }
+  ],
+  "properties": {
+    "files": [
+      {
+        "uri": "kenji_comun.jpg",
+        "type": "image/jpeg",
+        "width": 1200,
+        "height": 1600,
+        "sha256": "a9bedc72421c7dd4d04b1a3e4270ec042d17c2bfab8bcdbf04bb77b74e3f9f79"
+      }
+    ],
+    "category": "image",
+    "game": "SAVO Fighting Legends",
+    "cosmetic_only": true,
+    "combat_bonus": null
+  }
+}

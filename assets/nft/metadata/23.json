@@ -1,0 +1,77 @@
+{
+  "name": "Rayan · Épica #23",
+  "description": "Rayan, luchador de Muay Thai de SAVO Fighting Legends, en su versión épica de la Colección Génesis. Diseño original del juego con el logo oficial de SAVO. NFT cosmético: no da ninguna ventaja en los combates.",
+  "image": "rayan_epica.jpg",
+  "edition": 23,
+  "attributes": [
+    {
+      "trait_type": "Colección",
+      "value": "Génesis"
+    },
+    {
+      "trait_type": "Peleador",
+      "value": "Rayan"
+    },
+    {
+      "trait_type": "Estilo",
+      "value": "Muay Thai"
+    },
+    {
+      "trait_type": "Especial",
+      "value": "Elbow Storm"
+    },
+    {
+      "trait_type": "Rareza",
+      "value": "Épica"
+    },
+    {
+      "trait_type": "Estrellas",
+      "value": 3,
+      "display_type": "number",
+      "max_value": 4
+    },
+    {
+      "trait_type": "Pose",
+      "value": "Golpe especial"
+    },
+    {
+      "trait_type": "Fondo",
+      "value": "Nebulosa de cristales"
+    },
+    {
+      "trait_type": "Marco",
+      "value": "Morado con gemas"
+    },
+    {
+      "trait_type": "Efectos",
+      "value": "Aura intensa y destellos"
+    },
+    {
+      "trait_type": "Color de aura",
+      "value": "Naranja"
+    },
+    {
+      "trait_type": "Uso",
+      "value": "Cosmético"
+    },
+    {
+      "trait_type": "Ventaja en combate",
+      "value": "Ninguna"
+    }
+  ],
+  "properties": {
+    "files": [
+      {
+        "uri": "rayan_epica.jpg",
+        "type": "image/jpeg",
+        "width": 1200,
+        "height": 1600,
+        "sha256": "fe40d7e5e537469bd7ecc3e5ec76881735b631a3fe30dcb4fc52377ed6e27541"
+      }
+    ],
+    "category": "image",
+    "game": "SAVO Fighting Legends",
+    "cosmetic_only": true,
+    "combat_bonus": null
+  }
+}

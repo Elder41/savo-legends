@@ -1,0 +1,77 @@
+{
+  "name": "Rayan · Común #21",
+  "description": "Rayan, luchador de Muay Thai de SAVO Fighting Legends, en su versión común de la Colección Génesis. Diseño original del juego con el logo oficial de SAVO. NFT cosmético: no da ninguna ventaja en los combates.",
+  "image": "rayan_comun.jpg",
+  "edition": 21,
+  "attributes": [
+    {
+      "trait_type": "Colección",
+      "value": "Génesis"
+    },
+    {
+      "trait_type": "Peleador",
+      "value": "Rayan"
+    },
+    {
+      "trait_type": "Estilo",
+      "value": "Muay Thai"
+    },
+    {
+      "trait_type": "Especial",
+      "value": "Elbow Storm"
+    },
+    {
+      "trait_type": "Rareza",
+      "value": "Común"
+    },
+    {
+      "trait_type": "Estrellas",
+      "value": 1,
+      "display_type": "number",
+      "max_value": 4
+    },
+    {
+      "trait_type": "Pose",
+      "value": "Guardia"
+    },
+    {
+      "trait_type": "Fondo",
+      "value": "Pizarra hexagonal"
+    },
+    {
+      "trait_type": "Marco",
+      "value": "Plata"
+    },
+    {
+      "trait_type": "Efectos",
+      "value": "Sin aura"
+    },
+    {
+      "trait_type": "Color de aura",
+      "value": "Naranja"
+    },
+    {
+      "trait_type": "Uso",
+      "value": "Cosmético"
+    },
+    {
+      "trait_type": "Ventaja en combate",
+      "value": "Ninguna"
+    }
+  ],
+  "properties": {
+    "files": [
+      {
+        "uri": "rayan_comun.jpg",
+        "type": "image/jpeg",
+        "width": 1200,
+        "height": 1600,
+        "sha256": "a9de78f6b82f55392cc023e174c7925262686bb7809d9269d53b4e7cc81cca1c"
+      }
+    ],
+    "category": "image",
+    "game": "SAVO Fighting Legends",
+    "cosmetic_only": true,
+    "combat_bonus": null
+  }
+}

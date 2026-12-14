@@ -1,0 +1,77 @@
+{
+  "name": "Mina · Rara #14",
+  "description": "Mina, luchadora de Taekwondo de SAVO Fighting Legends, en su versión rara de la Colección Génesis. Diseño original del juego con el logo oficial de SAVO. NFT cosmético: no da ninguna ventaja en los combates.",
+  "image": "mina_rara.jpg",
+  "edition": 14,
+  "attributes": [
+    {
+      "trait_type": "Colección",
+      "value": "Génesis"
+    },
+    {
+      "trait_type": "Peleador",
+      "value": "Mina"
+    },
+    {
+      "trait_type": "Estilo",
+      "value": "Taekwondo"
+    },
+    {
+      "trait_type": "Especial",
+      "value": "Tornado Kick"
+    },
+    {
+      "trait_type": "Rareza",
+      "value": "Rara"
+    },
+    {
+      "trait_type": "Estrellas",
+      "value": 2,
+      "display_type": "number",
+      "max_value": 4
+    },
+    {
+      "trait_type": "Pose",
+      "value": "Guardia"
+    },
+    {
+      "trait_type": "Fondo",
+      "value": "Rayos azules"
+    },
+    {
+      "trait_type": "Marco",
+      "value": "Azul con gemas"
+    },
+    {
+      "trait_type": "Efectos",
+      "value": "Aura del peleador"
+    },
+    {
+      "trait_type": "Color de aura",
+      "value": "Celeste"
+    },
+    {
+      "trait_type": "Uso",
+      "value": "Cosmético"
+    },
+    {
+      "trait_type": "Ventaja en combate",
+      "value": "Ninguna"
+    }
+  ],
+  "properties": {
+    "files": [
+      {
+        "uri": "mina_rara.jpg",
+        "type": "image/jpeg",
+        "width": 1200,
+        "height": 1600,
+        "sha256": "f75c7f392c3e761da14856a91130a5c18a97a0fbfde06a7a7ff75e9d18d5522e"
+      }
+    ],
+    "category": "image",
+    "game": "SAVO Fighting Legends",
+    "cosmetic_only": true,
+    "combat_bonus": null
+  }
+}

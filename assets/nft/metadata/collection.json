@@ -1,0 +1,199 @@
+{
+  "name": "SAVO Fighting Legends · Colección Génesis",
+  "description": "Versiones especiales de los seis luchadores originales de SAVO Fighting Legends (Kenji, Marcus, Lucía, Mina, Bruno y Rayan) en cuatro rarezas: Común, Rara, Épica y Legendaria. Con el logo oficial de SAVO. Colección cosmética: no da ventajas en los combates.",
+  "image": "kenji_legendaria.jpg",
+  "blockchain": "Klever (KDA NFT) - pendiente de acuñar",
+  "rarities": {
+    "Común": 1,
+    "Rara": 2,
+    "Épica": 3,
+    "Legendaria": 4
+  },
+  "fighters": [
+    "Kenji",
+    "Marcus",
+    "Lucía",
+    "Mina",
+    "Bruno",
+    "Rayan"
+  ],
+  "count": 24,
+  "cosmetic_only": true,
+  "not_set_yet": [
+    "ticker",
+    "supply per card",
+    "price",
+    "royalties",
+    "image hosting (IPFS or other)"
+  ],
+  "tokens": [
+    {
+      "edition": 1,
+      "file": "1.json",
+      "image": "kenji_comun.jpg",
+      "fighter": "Kenji",
+      "rarity": "Común"
+    },
+    {
+      "edition": 2,
+      "file": "2.json",
+      "image": "kenji_rara.jpg",
+      "fighter": "Kenji",
+      "rarity": "Rara"
+    },
+    {
+      "edition": 3,
+      "file": "3.json",
+      "image": "kenji_epica.jpg",
+      "fighter": "Kenji",
+      "rarity": "Épica"
+    },
+    {
+      "edition": 4,
+      "file": "4.json",
+      "image": "kenji_legendaria.jpg",
+      "fighter": "Kenji",
+      "rarity": "Legendaria"
+    },
+    {
+      "edition": 5,
+      "file": "5.json",
+      "image": "marcus_comun.jpg",
+      "fighter": "Marcus",
+      "rarity": "Común"
+    },
+    {
+      "edition": 6,
+      "file": "6.json",
+      "image": "marcus_rara.jpg",
+      "fighter": "Marcus",
+      "rarity": "Rara"
+    },
+    {
+      "edition": 7,
+      "file": "7.json",
+      "image": "marcus_epica.jpg",
+      "fighter": "Marcus",
+      "rarity": "Épica"
+    },
+    {
+      "edition": 8,
+      "file": "8.json",
+      "image": "marcus_legendaria.jpg",
+      "fighter": "Marcus",
+      "rarity": "Legendaria"
+    },
+    {
+      "edition": 9,
+      "file": "9.json",
+      "image": "lucia_comun.jpg",
+      "fighter": "Lucía",
+      "rarity": "Común"
+    },
+    {
+      "edition": 10,
+      "file": "10.json",
+      "image": "lucia_rara.jpg",
+      "fighter": "Lucía",
+      "rarity": "Rara"
+    },
+    {
+      "edition": 11,
+      "file": "11.json",
+      "image": "lucia_epica.jpg",
+      "fighter": "Lucía",
+      "rarity": "Épica"
+    },
+    {
+      "edition": 12,
+      "file": "12.json",
+      "image": "lucia_legendaria.jpg",
+      "fighter": "Lucía",
+      "rarity": "Legendaria"
+    },
+    {
+      "edition": 13,
+      "file": "13.json",
+      "image": "mina_comun.jpg",
+      "fighter": "Mina",
+      "rarity": "Común"
+    },
+    {
+      "edition": 14,
+      "file": "14.json",
+      "image": "mina_rara.jpg",
+      "fighter": "Mina",
+      "rarity": "Rara"
+    },
+    {
+      "edition": 15,
+      "file": "15.json",
+      "image": "mina_epica.jpg",
+      "fighter": "Mina",
+      "rarity": "Épica"
+    },
+    {
+      "edition": 16,
+      "file": "16.json",
+      "image": "mina_legendaria.jpg",
+      "fighter": "Mina",
+      "rarity": "Legendaria"
+    },
+    {
+      "edition": 17,
+      "file": "17.json",
+      "image": "bruno_comun.jpg",
+      "fighter": "Bruno",
+      "rarity": "Común"
+    },
+    {
+      "edition": 18,
+      "file": "18.json",
+      "image": "bruno_rara.jpg",
+      "fighter": "Bruno",
+      "rarity": "Rara"
+    },
+    {
+      "edition": 19,
+      "file": "19.json",
+      "image": "bruno_epica.jpg",
+      "fighter": "Bruno",
+      "rarity": "Épica"
+    },
+    {
+      "edition": 20,
+      "file": "20.json",
+      "image": "bruno_legendaria.jpg",
+      "fighter": "Bruno",
+      "rarity": "Legendaria"
+    },
+    {
+      "edition": 21,
+      "file": "21.json",
+      "image": "rayan_comun.jpg",
+      "fighter": "Rayan",
+      "rarity": "Común"
+    },
+    {
+      "edition": 22,
+      "file": "22.json",
+      "image": "rayan_rara.jpg",
+      "fighter": "Rayan",
+      "rarity": "Rara"
+    },
+    {
+      "edition": 23,
+      "file": "23.json",
+      "image": "rayan_epica.jpg",
+      "fighter": "Rayan",
+      "rarity": "Épica"
+    },
+    {
+      "edition": 24,
+      "file": "24.json",
+      "image": "rayan_legendaria.jpg",
+      "fighter": "Rayan",
+      "rarity": "Legendaria"
+    }
+  ]
+}

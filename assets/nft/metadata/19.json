@@ -1,0 +1,77 @@
+{
+  "name": "Bruno · Épica #19",
+  "description": "Bruno, luchador de Wrestling de SAVO Fighting Legends, en su versión épica de la Colección Génesis. Diseño original del juego con el logo oficial de SAVO. NFT cosmético: no da ninguna ventaja en los combates.",
+  "image": "bruno_epica.jpg",
+  "edition": 19,
+  "attributes": [
+    {
+      "trait_type": "Colección",
+      "value": "Génesis"
+    },
+    {
+      "trait_type": "Peleador",
+      "value": "Bruno"
+    },
+    {
+      "trait_type": "Estilo",
+      "value": "Wrestling"
+    },
+    {
+      "trait_type": "Especial",
+      "value": "Mountain Slam"
+    },
+    {
+      "trait_type": "Rareza",
+      "value": "Épica"
+    },
+    {
+      "trait_type": "Estrellas",
+      "value": 3,
+      "display_type": "number",
+      "max_value": 4
+    },
+    {
+      "trait_type": "Pose",
+      "value": "Golpe especial"
+    },
+    {
+      "trait_type": "Fondo",
+      "value": "Nebulosa de cristales"
+    },
+    {
+      "trait_type": "Marco",
+      "value": "Morado con gemas"
+    },
+    {
+      "trait_type": "Efectos",
+      "value": "Aura intensa y destellos"
+    },
+    {
+      "trait_type": "Color de aura",
+      "value": "Verde"
+    },
+    {
+      "trait_type": "Uso",
+      "value": "Cosmético"
+    },
+    {
+      "trait_type": "Ventaja en combate",
+      "value": "Ninguna"
+    }
+  ],
+  "properties": {
+    "files": [
+      {
+        "uri": "bruno_epica.jpg",
+        "type": "image/jpeg",
+        "width": 1200,
+        "height": 1600,
+        "sha256": "a27980ea5aa1600e7751e98609d651e754bab50e98ddff86e9ee0c05e7e87115"
+      }
+    ],
+    "category": "image",
+    "game": "SAVO Fighting Legends",
+    "cosmetic_only": true,
+    "combat_bonus": null
+  }
+}

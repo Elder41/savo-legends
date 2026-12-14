@@ -1,0 +1,77 @@
+{
+  "name": "Bruno · Legendaria #20",
+  "description": "Bruno, luchador de Wrestling de SAVO Fighting Legends, en su versión legendaria de la Colección Génesis. Diseño original del juego con el logo oficial de SAVO. NFT cosmético: no da ninguna ventaja en los combates.",
+  "image": "bruno_legendaria.jpg",
+  "edition": 20,
+  "attributes": [
+    {
+      "trait_type": "Colección",
+      "value": "Génesis"
+    },
+    {
+      "trait_type": "Peleador",
+      "value": "Bruno"
+    },
+    {
+      "trait_type": "Estilo",
+      "value": "Wrestling"
+    },
+    {
+      "trait_type": "Especial",
+      "value": "Mountain Slam"
+    },
+    {
+      "trait_type": "Rareza",
+      "value": "Legendaria"
+    },
+    {
+      "trait_type": "Estrellas",
+      "value": 4,
+      "display_type": "number",
+      "max_value": 4
+    },
+    {
+      "trait_type": "Pose",
+      "value": "Golpe especial"
+    },
+    {
+      "trait_type": "Fondo",
+      "value": "Estallido dorado"
+    },
+    {
+      "trait_type": "Marco",
+      "value": "Oro radiante"
+    },
+    {
+      "trait_type": "Efectos",
+      "value": "Aura dorada, chispas y polvo de oro"
+    },
+    {
+      "trait_type": "Color de aura",
+      "value": "Verde"
+    },
+    {
+      "trait_type": "Uso",
+      "value": "Cosmético"
+    },
+    {
+      "trait_type": "Ventaja en combate",
+      "value": "Ninguna"
+    }
+  ],
+  "properties": {
+    "files": [
+      {
+        "uri": "bruno_legendaria.jpg",
+        "type": "image/jpeg",
+        "width": 1200,
+        "height": 1600,
+        "sha256": "6067a5a4e1d3845410ea3b301af181514d61b87babe890f27fa04e49a5554d6f"
+      }
+    ],
+    "category": "image",
+    "game": "SAVO Fighting Legends",
+    "cosmetic_only": true,
+    "combat_bonus": null
+  }
+}

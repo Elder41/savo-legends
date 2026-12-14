@@ -1,0 +1,77 @@
+{
+  "name": "Marcus · Común #05",
+  "description": "Marcus, luchador de Boxing de SAVO Fighting Legends, en su versión común de la Colección Génesis. Diseño original del juego con el logo oficial de SAVO. NFT cosmético: no da ninguna ventaja en los combates.",
+  "image": "marcus_comun.jpg",
+  "edition": 5,
+  "attributes": [
+    {
+      "trait_type": "Colección",
+      "value": "Génesis"
+    },
+    {
+      "trait_type": "Peleador",
+      "value": "Marcus"
+    },
+    {
+      "trait_type": "Estilo",
+      "value": "Boxing"
+    },
+    {
+      "trait_type": "Especial",
+      "value": "Thunder Rush"
+    },
+    {
+      "trait_type": "Rareza",
+      "value": "Común"
+    },
+    {
+      "trait_type": "Estrellas",
+      "value": 1,
+      "display_type": "number",
+      "max_value": 4
+    },
+    {
+      "trait_type": "Pose",
+      "value": "Guardia"
+    },
+    {
+      "trait_type": "Fondo",
+      "value": "Pizarra hexagonal"
+    },
+    {
+      "trait_type": "Marco",
+      "value": "Plata"
+    },
+    {
+      "trait_type": "Efectos",
+      "value": "Sin aura"
+    },
+    {
+      "trait_type": "Color de aura",
+      "value": "Amarillo"
+    },
+    {
+      "trait_type": "Uso",
+      "value": "Cosmético"
+    },
+    {
+      "trait_type": "Ventaja en combate",
+      "value": "Ninguna"
+    }
+  ],
+  "properties": {
+    "files": [
+      {
+        "uri": "marcus_comun.jpg",
+        "type": "image/jpeg",
+        "width": 1200,
+        "height": 1600,
+        "sha256": "8542112c67322da1e1fab7f6b7abd3ead8cfc0979d4b8cd5dedf2f5bf3596917"
+      }
+    ],
+    "category": "image",
+    "game": "SAVO Fighting Legends",
+    "cosmetic_only": true,
+    "combat_bonus": null
+  }
+}

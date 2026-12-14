@@ -1,0 +1,77 @@
+{
+  "name": "Kenji · Rara #02",
+  "description": "Kenji, luchador de Karate de SAVO Fighting Legends, en su versión rara de la Colección Génesis. Diseño original del juego con el logo oficial de SAVO. NFT cosmético: no da ninguna ventaja en los combates.",
+  "image": "kenji_rara.jpg",
+  "edition": 2,
+  "attributes": [
+    {
+      "trait_type": "Colección",
+      "value": "Génesis"
+    },
+    {
+      "trait_type": "Peleador",
+      "value": "Kenji"
+    },
+    {
+      "trait_type": "Estilo",
+      "value": "Karate"
+    },
+    {
+      "trait_type": "Especial",
+      "value": "Crystal Roundhouse"
+    },
+    {
+      "trait_type": "Rareza",
+      "value": "Rara"
+    },
+    {
+      "trait_type": "Estrellas",
+      "value": 2,
+      "display_type": "number",
+      "max_value": 4
+    },
+    {
+      "trait_type": "Pose",
+      "value": "Guardia"
+    },
+    {
+      "trait_type": "Fondo",
+      "value": "Rayos azules"
+    },
+    {
+      "trait_type": "Marco",
+      "value": "Azul con gemas"
+    },
+    {
+      "trait_type": "Efectos",
+      "value": "Aura del peleador"
+    },
+    {
+      "trait_type": "Color de aura",
+      "value": "Morado"
+    },
+    {
+      "trait_type": "Uso",
+      "value": "Cosmético"
+    },
+    {
+      "trait_type": "Ventaja en combate",
+      "value": "Ninguna"
+    }
+  ],
+  "properties": {
+    "files": [
+      {
+        "uri": "kenji_rara.jpg",
+        "type": "image/jpeg",
+        "width": 1200,
+        "height": 1600,
+        "sha256": "2f279207c5aacc0a1331e8515bbf603ded99d11bf17d3137ffa1db344a66975d"
+      }
+    ],
+    "category": "image",
+    "game": "SAVO Fighting Legends",
+    "cosmetic_only": true,
+    "combat_bonus": null
+  }
+}
