@@ -41,11 +41,13 @@ Bruno's knee (real transparency, stands up): --scale 0.80 --anchor 302 137 --hei
 Bruno's grab (real transparency, 1254 px picture drawn bigger): --scale 0.75 (head checked against his guard).
 Bruno's Mountain Slam (real transparency, 1254 px picture like the grab): --scale 0.75.
 Rayan's guard (1254 px picture): --checker --holes --scale 0.80 (as tall as Kenji).
+Rayan's punch (long arm): --checker --holes --scale 0.80 --width 1200 --height 1084 (feet stay in the middle).
 
 --height H  a taller picture (W x H) for a pose that stands higher than 1024 allows at the
 fighter's scale; the floor stays 50 px above the bottom edge (the game reads it that way).
 Marcus's kick: --checker --anchor 271.5 208 --height 1064.
 
+--width W  without --center or --anchor: a wider picture with the middle of the feet at W/2.
 --width W --center  for a lying pose that is longer than 1024: a W x 1024 picture with the
 middle of the body at the middle (Kenji's knockdown: --scale 0.604 --width 1152 --center;
 0.604 = guard scale x 0.76, checked by head, glove and foot size against the guard).
@@ -76,6 +78,7 @@ def remove_checker(img, holes=False):
     return out
 
 def prep(src, dst, scale, size=1024, anchor_x=512, feet_y=974, anchor=None, width=None, center=False, checker=False, height=None, holes=False):
+    if width and anchor_x == 512: anchor_x = width / 2   # a wider picture is still centred on the feet
     width = width or size
     if height: size, feet_y = height, height - 50
     im = Image.open(src)

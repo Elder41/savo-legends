@@ -382,6 +382,13 @@ with sync_playwright() as p:
     rposes = pr.evaluate("""async () => { const f = SFL.active(0), seen = new Set();
       for (let i = 0; i < 30; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
     ok(f"Rayan first in the team stands in his guard picture ({rposes})", "Rayan:guard" in rposes and not perrs)
+    ok("Rayan's punch picture loads (1200x1084, wider for the long arm)", pr.evaluate("[SFL.SPRITES.R.punch.naturalWidth, SFL.SPRITES.R.punch.naturalHeight]") == [1200, 1084])
+    rp = pose_feet(REPO + "/assets/fighting/rayan_02_punch.png")
+    ok(f"rayan_02_punch keeps the feet in the middle: {rp[0]:.0f}, floor {rp[1]} (600, 1034 in the wider picture)", abs(rp[0] - 600) <= 25 and abs(rp[1] - 1034) <= 2)
+    calm(pr); pr.evaluate("SFL.active(1).x = SFL.active(0).x + 150 * SFL.active(0).dir")
+    rposes = pr.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); SFL.press('punch');
+      for (let i = 0; i < 30; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
+    ok(f"Rayan punches with his punch picture ({rposes})", "Rayan:punch" in rposes and not perrs)
     pr.close()
     # controls: inside the screen and not on top of each other
     def boxes():
