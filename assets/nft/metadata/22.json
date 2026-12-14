@@ -71,6 +71,7 @@
     ],
     "category": "image",
     "game": "SAVO Fighting Legends",
+    "collection_ticker": "SAVOFL",
     "cosmetic_only": true,
     "combat_bonus": null
   }

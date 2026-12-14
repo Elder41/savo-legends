@@ -16,6 +16,7 @@ ok("every fighter in every rarity, once", sorted((A(t, "Peleador"), A(t, "Rareza
 ok("only the six original fighters", set(A(t, "Peleador") for t in toks) == set(FIGHTERS) and coll["fighters"] == FIGHTERS)
 ok("each token has name, description, image and attributes", all(t["name"] and t["description"] and t["image"] and len(t["attributes"]) >= 10 for t in toks))
 ok("every token is cosmetic with no combat advantage", all(A(t, "Uso") == "Cosmético" and A(t, "Ventaja en combate") == "Ninguna" and t["properties"]["cosmetic_only"] is True and t["properties"]["combat_bonus"] is None and "no da ninguna ventaja" in t["description"] for t in toks))
+ok("collection ticker is SAVOFL (3-10 capital letters or digits) on the collection and every token", coll["ticker"] == "SAVOFL" and all(t["properties"]["collection_ticker"] == "SAVOFL" for t in toks) and __import__("re").fullmatch(r"[A-Z0-9]{3,10}", coll["ticker"]) and "ticker" not in coll["not_set_yet"])
 ok("stars match the rarity (1-4)", all(A(t, "Estrellas") == RAR.index(A(t, "Rareza")) + 1 for t in toks))
 bad = []
 for t in toks:

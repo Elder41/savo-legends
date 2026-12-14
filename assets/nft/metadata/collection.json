@@ -2,6 +2,7 @@
   "name": "SAVO Fighting Legends · Colección Génesis",
   "description": "Versiones especiales de los seis luchadores originales de SAVO Fighting Legends (Kenji, Marcus, Lucía, Mina, Bruno y Rayan) en cuatro rarezas: Común, Rara, Épica y Legendaria. Con el logo oficial de SAVO. Colección cosmética: no da ventajas en los combates.",
   "image": "kenji_legendaria.jpg",
+  "ticker": "SAVOFL",
   "blockchain": "Klever (KDA NFT) - pendiente de acuñar",
   "rarities": {
     "Común": 1,
@@ -20,7 +21,6 @@
   "count": 24,
   "cosmetic_only": true,
   "not_set_yet": [
-    "ticker",
     "supply per card",
     "price",
     "royalties",

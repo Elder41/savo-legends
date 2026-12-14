@@ -14,6 +14,7 @@ import os, sys, json, hashlib, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from make_nft import FIGHTERS, RARITIES
 
+TICKER = "SAVOFL"   # owner 2026-12-14: collection ticker on Klever (Klever adds its own -XXXX suffix when the collection is created)
 POSE = {"guard": "Guardia", "special": "Golpe especial"}
 LOOK = {  # background, frame and effects of each rarity, as drawn by make_nft.py
     "comun": ("Pizarra hexagonal", "Plata", "Sin aura"),
@@ -58,6 +59,7 @@ def build(repo, base_uri=""):
                     "files": [{"uri": (base_uri.rstrip("/") + "/" + img) if base_uri else img, "type": "image/jpeg", "width": 1200, "height": 1600, "sha256": sha256(path)}],
                     "category": "image",
                     "game": "SAVO Fighting Legends",
+                    "collection_ticker": TICKER,
                     "cosmetic_only": True,
                     "combat_bonus": None,
                 },
@@ -69,12 +71,13 @@ def build(repo, base_uri=""):
         "description": "Versiones especiales de los seis luchadores originales de SAVO Fighting Legends (Kenji, Marcus, Lucía, Mina, Bruno y Rayan) "
                        "en cuatro rarezas: Común, Rara, Épica y Legendaria. Con el logo oficial de SAVO. Colección cosmética: no da ventajas en los combates.",
         "image": (base_uri.rstrip("/") + "/kenji_legendaria.jpg") if base_uri else "kenji_legendaria.jpg",
+        "ticker": TICKER,
         "blockchain": "Klever (KDA NFT) - pendiente de acuñar",
         "rarities": {RARITIES[k][0].capitalize(): RARITIES[k][1] for k in RARITIES},
         "fighters": [f[1] for f in FIGHTERS],
         "count": n,
         "cosmetic_only": True,
-        "not_set_yet": ["ticker", "supply per card", "price", "royalties", "image hosting (IPFS or other)"],
+        "not_set_yet": ["supply per card", "price", "royalties", "image hosting (IPFS or other)"],
         "tokens": tokens,
     }
     with open(os.path.join(out, "collection.json"), "w", encoding="utf-8") as f: json.dump(coll, f, ensure_ascii=False, indent=2); f.write("\n")
