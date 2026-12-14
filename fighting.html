@@ -193,6 +193,11 @@ a.btn{text-decoration:none;color:#fff}
 #rotate p{font-size:16px;font-weight:900}
 #rotate small{font-size:12px;color:#cdbbf0;font-weight:800}
 @media (orientation:portrait){#rotate{display:flex}}
+/* owner 2026-12-14: wallet browsers (Klever Wallet) stay upright: "Rotate screen" opens the same game turned 90deg in a frame,
+   so the game inside sees a landscape screen; on a phone that does turn, the frame simply fills the screen */
+#rotBtn{margin-top:6px}
+html.inrot #rotate,html.inrot #rotBtn{display:none!important}
+#rotFrame{position:fixed;top:0;left:0;border:0;z-index:50;background:#0b0618;transform-origin:0 0}
 /* owner 2026-12-14: easier reading on small phones (iPhone SE size): bigger card text, roomier buttons, controls stay readable over a fighter */
 @media (max-width:700px){
   .card p{padding:3px 3px 5px}
@@ -267,7 +272,7 @@ a.btn{text-decoration:none;color:#fff}
   <p class="how"><b>Joystick:</b> move · ↑ jump · ↓ crouch (dodges punches) &nbsp;·&nbsp; <b>Punch</b> fast · <b>Kick</b> long reach · up close they become <b>Elbow</b> and <b>Knee</b> · <b>Grab</b> beats Block · <b>Block</b> stops punches and kicks · <b>Special</b> when the bar is full · <b>Tag</b> swaps in your next fighter.<br>
   Styles: <b>Striking</b> (Karate, Boxing, Taekwondo) beats <b>Clinch</b> (Muay Thai) beats <b>Grappling</b> (Jiu-Jitsu, Wrestling) beats <b>Striking</b>: +20% damage.
   Keyboard: ← → move, ↑ jump, ↓ crouch, J punch, K kick, L grab, I special, Space block, T tag.</p>
-  <div class="row"><a class="btn" href="index.html">← SAVO Legends</a></div>
+  <div class="row"><a class="btn" href="index.html" target="_top">← SAVO Legends</a></div>
 </div>
 
 <div class="screen hidden" id="result">
@@ -280,7 +285,7 @@ a.btn{text-decoration:none;color:#fff}
   <div class="row">
     <button class="btn big" id="againBtn">FIGHT AGAIN</button>
     <button class="btn" id="teamBtn">Change team</button>
-    <a class="btn" href="index.html">← SAVO Legends</a>
+    <a class="btn" href="index.html" target="_top">← SAVO Legends</a>
   </div>
   <p class="how">Free to play: no payments and no rewards.</p>
 </div>
@@ -295,13 +300,15 @@ a.btn{text-decoration:none;color:#fff}
   </div>
 </div>
 
-<div id="rotate"><em>📱</em><p>Turn your phone sideways to fight</p><small>SAVO Fighting Legends is played in landscape</small></div>
+<div id="rotate"><em>📱</em><p>Turn your phone sideways to fight</p><small>SAVO Fighting Legends is played in landscape</small><button class="btn big" id="rotBtn">⟳ Rotate screen</button><small>Phone stays upright? Tap Rotate screen, then hold the phone sideways.</small></div>
 
 <script>
 "use strict";
 (() => {
 const $ = id => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
+const INROT = Q.get("rot") === "1" && window.top !== window;   // this copy runs inside the turned frame of "Rotate screen"
+if (INROT) document.documentElement.classList.add("inrot");
 const AUTO = Q.get("auto") === "1";                       // tests: the computer plays both teams
 const SPEED = Math.max(0.25, Math.min(8, Number(Q.get("speed")) || 1));
 function mulberry(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -1305,7 +1312,7 @@ function render(now) {
   }
   if (G.flashT > 0) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = G.flashT * 2; ctx.fillStyle = G.flashC; ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalAlpha = 1; }
 }
-let last = performance.now(), acc = 0, hudT = 0;
+let last = performance.now(), acc = 0, hudT = 0, HALT = false;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000) * SPEED; last = now; acc += dt;
   let n = 0;
@@ -1314,7 +1321,7 @@ function frame(now) {
   if (n >= 40) acc = 0;
   hudT -= dt; if (G.mode === "fight" && hudT <= 0) { hud(false); hudT = 1 / 30; }
   render(now / 1000);
-  requestAnimationFrame(frame);
+  if (!HALT) requestAnimationFrame(frame);
 }
 
 // ---------------- NFT Genesis cosmetics (owner approval 2026-12-14) ----------------
@@ -1416,6 +1423,19 @@ resize(); buildSelect(); soundLabel();
   })();
 })();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { buildBg(); });
+// owner 2026-12-14: "Rotate screen" for browsers that keep the page upright (Klever Wallet). The same game opens turned 90deg in a frame,
+// so everything inside (layout, taps, joystick) works as on a phone held sideways; this copy stops drawing.
+function rotateScreen() {
+  const q = new URLSearchParams(location.search); q.set("rot", "1");
+  const f = document.createElement("iframe"); f.id = "rotFrame"; f.title = "SAVO Fighting Legends"; f.allow = "autoplay; fullscreen";
+  f.src = location.pathname.split("/").pop() + "?" + q;
+  const fit = () => { const W = innerWidth, H = innerHeight, up = H > W;
+    f.style.width = (up ? H : W) + "px"; f.style.height = (up ? W : H) + "px"; f.style.transform = up ? `translateX(${W}px) rotate(90deg)` : "none"; };
+  HALT = true; document.body.replaceChildren(f); fit();
+  addEventListener("resize", fit); addEventListener("orientationchange", () => setTimeout(fit, 200));
+  f.addEventListener("load", () => { try { f.contentWindow.focus(); } catch (x) {} });
+}
+$("rotBtn").addEventListener("click", rotateScreen);
 if (AUTO) { const t = (Q.get("team") || "KBJTL").split("").filter(id => BYID[id]); G.diff = DIFF[Q.get("diff")] ? Q.get("diff") : "normal"; startFight(t.length === 5 ? t : ["K", "B", "J", "T", "L"]); }
 requestAnimationFrame(frame);
 window.SFL = { G, active, startFight, tryTag, press, input, keys, ROSTER, MOVES, toSelect, BG, SPRITES, PORTRAITS, spriteOf, fadeCtls, GENESIS, genesisAura };
