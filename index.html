@@ -11,6 +11,13 @@
 header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);font-size:clamp(27px,7vw,40px);letter-spacing:2px;text-shadow:0 3px 18px #8a58e8}header p{margin:5px;color:var(--muted);font-size:12px}
 .wrap{max-width:960px;margin:auto;padding:10px 13px 40px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.metric,.panel,.card{background:linear-gradient(160deg,#251d40,#171329);border:1px solid var(--line);border-radius:15px;padding:13px}.metric{text-align:center;color:var(--muted);font-size:11px}.metric strong{display:block;color:var(--gold);font-size:17px;margin-top:4px}.wallet{border-color:#8b6ad1}.row{display:flex;justify-content:space-between;align-items:center;gap:9px;flex-wrap:wrap}.title{color:var(--gold);font-size:18px;margin:0 0 9px}.muted,.notice{color:var(--muted);font-size:12px;line-height:1.5}.notice{font-size:11px;color:#a99dbd}.tabs{display:flex;gap:7px;overflow:auto;padding:10px 0}.tabs button,.btn{border:1px solid #594779;background:#292142;color:var(--text);border-radius:11px;padding:10px 12px;font-weight:700;white-space:nowrap}.tabs button.active,.btn.primary{background:linear-gradient(135deg,#9167e8,#573b9e);border-color:#b99aff}.btn:disabled{opacity:.45}.hidden{display:none!important}.hero{text-align:center;background:#2b2246;border:1px solid var(--line);border-radius:13px;padding:12px}.emoji{font-size:32px}.hero b,.item b{display:block;color:var(--gold);margin:4px}.tag{font-size:10px;border:1px solid #8b7448;border-radius:99px;padding:3px 7px;color:var(--gold)}.item{text-align:center;background:#30264a;border-radius:12px;padding:13px 5px}.log{background:#100d20;border-radius:10px;padding:10px;min-height:42px;margin-top:10px;font-size:12px;color:#e1d5f4}.rarity{font-size:11px;font-weight:800;padding:3px 7px;border-radius:99px;display:inline-block}.common{color:#d2cedb;border:1px solid #777181}.rare{color:#70c8ff;border:1px solid #397ca8}.epic{color:#c49aff;border:1px solid #8256b5}.legendary{color:#ffd36e;border:1px solid #b58a36}.toast{color:var(--green);font-size:12px;min-height:18px;margin-top:8px}.footer{text-align:center;color:#9388a7;font-size:10px;padding:18px}
 @media(min-width:650px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.wrap{padding:16px 20px 45px}}
+.genBar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:10px 0}.genBar .muted{flex:1 1 200px}.genMine{font-size:12px;color:var(--text);display:flex;align-items:center;gap:6px}
+.genGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}@media(min-width:520px){.genGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(min-width:760px){.genGrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.genCard{position:relative;margin:0;background:#2b2246;border:1px solid var(--line);border-radius:13px;padding:6px;text-align:center;transition:opacity .2s}
+.genCard img{display:block;width:100%;height:auto;aspect-ratio:3/4;object-fit:cover;border-radius:9px;background:#1a1430}
+.genCard figcaption{padding:6px 2px 2px;font-size:12px;line-height:1.35}.genCard b{display:block;color:var(--gold)}.genCard .rarity{margin-top:3px;font-size:10px}
+.genCard .own{position:absolute;top:10px;right:10px;background:linear-gradient(180deg,#ffe08a,#c98a1c);color:#3a1400;font-size:10px;font-weight:900;border-radius:99px;padding:2px 7px;box-shadow:0 0 8px rgba(243,201,107,.7)}
+.genCard.mine{border-color:#f3c96b;box-shadow:0 0 0 1px #f3c96b,0 0 14px rgba(243,201,107,.35)}.genGrid.known .genCard:not(.mine){opacity:.45}.genGrid.onlyMine .genCard:not(.mine){display:none}
 </style>
 <style id="savo-miners-world-css">
 /* ===== SAVO MINERS world (Phase 2: visual only; mining still goes through #mineButton) ===== */
@@ -873,14 +880,13 @@ body.kgOn .kgHome{display:none}
   </section>
 
   <section id="nfts" class="panel hidden">
-    <h2 class="title">NFT Collection Preview</h2><p class="muted">These are collection concepts only. No NFT is minted, owned, or verified on-chain by this page.</p>
-    <div class="grid">
-      <div class="hero"><div class="emoji">🦸</div><b>Hero NFTs</b><span class="rarity legendary">LEGENDARY</span><p class="muted">Unique character editions</p></div>
-      <div class="hero"><div class="emoji">⚔️</div><b>Weapon NFTs</b><span class="rarity epic">EPIC</span><p class="muted">Collectible equipment</p></div>
-      <div class="hero"><div class="emoji">🐉</div><b>Pet NFTs</b><span class="rarity rare">RARE</span><p class="muted">Companion collectibles</p></div>
-      <div class="hero"><div class="emoji">🛡️</div><b>Item NFTs</b><span class="rarity common">COMMON</span><p class="muted">Cosmetic and utility concepts</p></div>
-    </div>
-    <p class="notice">Planned rarities: Common, Rare, Epic and Legendary. Real ownership requires minting, metadata and on-chain verification.</p>
+    <h2 class="title">SAVO Fighting Legends · Genesis</h2>
+    <p class="muted">24 original fighter cards on Klever, collection <b>SAVOFL-2RGS</b>: 6 fighters × 4 rarities. <b>Cosmetic only</b>: they give no combat advantage. Every game is the same for everyone, with or without NFTs.</p>
+    <div class="genBar"><span id="genStatus" class="muted">Connect Klever Wallet to see which cards are yours.</span>
+      <button type="button" class="btn primary" id="genConnect">🔗 Connect Klever Wallet</button>
+      <label class="genMine hidden" id="genMineWrap"><input type="checkbox" id="genMine"> Only my cards</label></div>
+    <div class="genGrid" id="genGrid" aria-live="polite"></div>
+    <p class="notice">Viewing your cards only reads your public address: SAVO LEGENDS never asks you to sign or pay for this. Cards are traded on <a href="https://hub.xport.app/collections/SAVOFL-2RGS" target="_blank" rel="noopener noreferrer">XPort ↗</a>, outside the game.</p>
   </section>
 
   <section id="shop" class="panel hidden">
@@ -944,7 +950,7 @@ body.kgOn .kgHome{display:none}
     </div>
     <p class="notice">Materials and crystals are game items saved on the game server, not blockchain assets. Item-for-item trades never move SAVO or KLV; only "Sell materials for KLV" uses real KLV payments.</p>
   </section>
-  <div class="footer">SAVO LEGENDS V2 · Progress saved per wallet · Real KLV payments only in the Shop and Marketplace · NFTs coming soon</div>
+  <div class="footer">SAVO LEGENDS V2 · Progress saved per wallet · Real KLV payments only in the Shop and Marketplace · NFT Genesis collection SAVOFL-2RGS (cosmetic)</div>
 </div>
 <script>
 const heroes=[
@@ -3889,7 +3895,44 @@ signInBtn.addEventListener("click", async () => {
   $("kgKlv").addEventListener("click", toWallet);
   $("kgNft").addEventListener("click", () => openTab("nfts"));
   // ---------- Genesis chip: Connect -> Founder (SAVOFL-2RGS cards, cosmetic only; read-only, never signs or pays) ----------
-  const GEN = { api: "https://api.mainnet.klever.org/v1.0", collection: "SAVOFL-2RGS", wallet: null, cards: null, err: "", busy: false };
+  const GEN = { api: "https://api.mainnet.klever.org/v1.0", collection: "SAVOFL-2RGS", wallet: null, cards: null, owned: {}, err: "", busy: false };
+  // the 24 cards: nonce = fighter * 4 + rarity + 1 (same order as the minted collection)
+  const GEN_FIGHTERS = [["kenji", "Kenji", "Karate"], ["marcus", "Marcus", "Boxing"], ["lucia", "Lucía", "Jiu-Jitsu"], ["mina", "Mina", "Taekwondo"], ["bruno", "Bruno", "Wrestling"], ["rayan", "Rayan", "Muay Thai"]];
+  const GEN_RAR = [["comun", "Common", "common", "★"], ["rara", "Rare", "rare", "★★"], ["epica", "Epic", "epic", "★★★"], ["legendaria", "Legendary", "legendary", "★★★★"]];
+  function genGallery() {
+    const grid = $("genGrid"); if (!grid) return;
+    if (!grid.children.length) {
+      if ($("nfts").classList.contains("hidden")) return;   // pictures load only when the section is opened
+      GEN_FIGHTERS.forEach(([key, name, style], fi) => GEN_RAR.forEach(([rk, label, cls, stars], ri) => {
+        const n = fi * 4 + ri + 1, fig = document.createElement("figure"), img = document.createElement("img"), cap = document.createElement("figcaption");
+        fig.className = "genCard"; fig.dataset.nonce = n;
+        img.src = "assets/nft/thumbs/" + key + "_" + rk + ".webp"; img.alt = name + " · " + label + " #" + String(n).padStart(2, "0"); img.loading = "lazy"; img.width = 300; img.height = 400;
+        const b = document.createElement("b"); b.textContent = name + " #" + String(n).padStart(2, "0");
+        const st = document.createElement("span"); st.className = "muted"; st.textContent = style;
+        const r = document.createElement("span"); r.className = "rarity " + cls; r.textContent = label.toUpperCase() + " " + stars;
+        cap.append(b, st, document.createElement("br"), r); fig.append(img, cap); grid.appendChild(fig);
+      }));
+    }
+    const known = !!GEN.wallet && GEN.cards !== null;
+    grid.classList.toggle("known", known && GEN.cards > 0);
+    grid.classList.toggle("onlyMine", known && GEN.cards > 0 && $("genMine").checked);
+    for (const fig of grid.children) {
+      const q = known ? Number(GEN.owned[fig.dataset.nonce]) || 0 : 0;
+      fig.classList.toggle("mine", q > 0);
+      let tag = fig.querySelector(".own");
+      if (q > 0 && !tag) { tag = document.createElement("span"); tag.className = "own"; fig.appendChild(tag); }
+      if (tag) { if (q > 0) tag.textContent = q > 1 ? "Yours ×" + q : "Yours"; else tag.remove(); }
+    }
+    const kinds = Object.keys(GEN.owned).length;
+    $("genStatus").textContent = !GEN.wallet ? "Connect Klever Wallet to see which cards are yours."
+      : GEN.err ? "Could not read your cards right now (" + GEN.err + "). Try again in a moment."
+      : GEN.cards === null ? "Reading your cards…"
+      : GEN.cards > 0 ? "🏅 Genesis Founder · you own " + kinds + " of the 24 cards" + (GEN.cards > kinds ? " (" + GEN.cards + " in total)" : "") + "."
+      : "This wallet has no Genesis cards yet. You can still play everything.";
+    $("genConnect").classList.toggle("hidden", !!GEN.wallet && !GEN.err);
+    $("genConnect").textContent = GEN.err ? "⚠️ Try again" : "🔗 Connect Klever Wallet";
+    $("genMineWrap").classList.toggle("hidden", !(known && GEN.cards > 0));
+  }
   function genShow() {
     const c = $("kgGen"), founder = GEN.cards > 0, failed = GEN.wallet && GEN.err;
     c.classList.toggle("founder", founder);
@@ -3899,7 +3942,7 @@ signInBtn.addEventListener("click", async () => {
     c.title = founder ? "Genesis Founder" : failed ? "Could not read your Genesis cards (" + GEN.err + "). Tap to try again." : GEN.wallet ? "Wallet linked · no Genesis cards" : "Connect Klever Wallet";
     c.setAttribute("aria-label", founder ? "Genesis Founder: " + GEN.cards + " Genesis cards (cosmetic)" : failed ? "Could not read Genesis cards, tap to try again" : GEN.wallet ? "Klever Wallet connected" : "Connect Klever Wallet");
     $("kgNftVal").textContent = GEN.cards > 0 ? String(GEN.cards) : "View";
-    genFit();
+    genFit(); genGallery();
   }
   // The coin row must stay on one line under the player bar: if the real balances make it too wide,
   // the Genesis chip shows its icon only (and, if still too wide, the small labels go).
@@ -3918,32 +3961,38 @@ signInBtn.addEventListener("click", async () => {
   window.addEventListener("resize", genFit);
   async function genLoad(address) {
     if (!/^klv1[0-9a-z]{20,80}$/.test(address || "") || (GEN.wallet === address && GEN.cards !== null)) return;
-    GEN.wallet = address; GEN.cards = null; GEN.err = ""; genShow();
+    GEN.wallet = address; GEN.cards = null; GEN.owned = {}; GEN.err = ""; genShow();
     try { localStorage.setItem("sflGenesisWallet", address); } catch (e) {}   // Fighting Legends reads the same public address
     try {
-      let n = 0;
+      let n = 0; const owned = {};
       for (let page = 1, pages = 1; page <= pages && page <= 3; page++) {
         const r = await fetch(GEN.api + "/address/" + address + "/collection/" + GEN.collection + "?page=" + page + "&limit=100");
         if (!r.ok) throw new Error("HTTP " + r.status);
         const j = await r.json(), list = (j && j.data && j.data.collection) || [];
-        for (const x of list) if (x && x.collection === GEN.collection) n += Math.max(0, Number(x.balance) || 0);
+        for (const x of list) if (x && x.collection === GEN.collection) { const q = Math.max(0, Number(x.balance) || 0), k = Number(x.nftNonce);
+          n += q; if (q > 0 && k >= 1 && k <= 24) owned[k] = (owned[k] || 0) + q; }
         pages = Math.max(1, Number(j && j.pagination && j.pagination.totalPages) || 1);
       }
-      if (GEN.wallet === address) GEN.cards = n;
+      if (GEN.wallet === address) { GEN.cards = n; GEN.owned = owned; }
     } catch (e) { if (GEN.wallet === address) { GEN.cards = null; GEN.err = (e && e.message) || "network error"; console.warn("SAVO Genesis lookup:", e); } }
     genShow();
   }
   const walletStatus = $("walletStatus");
   const genFromStatus = () => { const m = /Wallet connected: (klv1[0-9a-z]{20,80})/.exec(walletStatus ? walletStatus.textContent : ""); if (m) genLoad(m[1]); };
   if (walletStatus && window.MutationObserver) new MutationObserver(genFromStatus).observe(walletStatus, { childList: true, characterData: true, subtree: true });
+  function genConnect() {   // the game's own Connect button: Klever Wallet only shares the address (no signature, no payment)
+    if (GEN.wallet && GEN.err) { const w = GEN.wallet; GEN.wallet = null; genLoad(w); return true; }
+    const cb = $("connectWalletBtn");
+    if (!GEN.wallet && cb && !cb.disabled) { $("kgGenVal").textContent = "…"; $("genStatus").textContent = "Waiting for Klever Wallet…"; cb.click(); setTimeout(() => { if (!GEN.wallet) genShow(); }, 20000); return true; }
+    return false;
+  }
   $("kgGen").addEventListener("click", () => {
     if (GEN.cards > 0) return openTab("nfts");
-    if (GEN.wallet && GEN.err) { const w = GEN.wallet; GEN.wallet = null; return genLoad(w); }
-    if (GEN.wallet) return toWallet();
-    const cb = $("connectWalletBtn");   // the game's own Connect button: Klever Wallet only shares the address (no signature, no payment)
-    if (cb && !cb.disabled) { $("kgGenVal").textContent = "…"; cb.click(); setTimeout(() => { if (!GEN.wallet) genShow(); }, 20000); }
-    else toWallet();
+    if (!genConnect()) toWallet();
   });
+  $("genConnect").addEventListener("click", genConnect);
+  $("genMine").addEventListener("change", genGallery);
+  if (window.MutationObserver) new MutationObserver(genGallery).observe($("nfts"), { attributes: true, attributeFilter: ["class"] });
   window.savoGenesis = { load: genLoad, fit: genFit, get state() { return { wallet: GEN.wallet, cards: GEN.cards, err: GEN.err }; } };
   $("kgMail").addEventListener("click", () => openTab("rewards", "dmPanel"));
   $("kgHome").addEventListener("click", goHome);

@@ -49,6 +49,19 @@ with sync_playwright() as p:
     ok("still the kingdom screen after connecting", pg.evaluate("!document.getElementById('kg').classList.contains('hidden')"))
     pg.click("#kgGen"); pg.wait_for_timeout(300)
     ok("Founder chip opens the NFT section", pg.evaluate("!!document.getElementById('nfts') && !document.getElementById('nfts').classList.contains('hidden')"))
+    pg.wait_for_timeout(300)
+    for i in (8, 16, 23): pg.evaluate(f"document.querySelectorAll('#genGrid .genCard')[{i}].scrollIntoView()"); pg.wait_for_timeout(300)
+    g = pg.evaluate("""(() => { const c = [...document.querySelectorAll('#genGrid .genCard')];
+      return { n: c.length, mine: c.filter(x => x.classList.contains('mine')).length, imgs: c.filter(x => x.querySelector('img').complete && x.querySelector('img').naturalWidth > 0).length,
+        first: c[0] && c[0].innerText.replace(/\\s+/g, ' '), last: c[23] && c[23].innerText.replace(/\\s+/g, ' '), status: document.getElementById('genStatus').textContent,
+        connectHidden: document.getElementById('genConnect').classList.contains('hidden'), old: /collection concepts only|Hero NFTs|Pet NFTs/.test(document.getElementById('nfts').innerText),
+        cosmetic: /Cosmetic only/.test(document.getElementById('nfts').innerText), xport: [...document.querySelectorAll('#nfts a')].map(a => [a.href, a.target, a.rel].join(' ')),
+        footer: document.querySelector('.footer').textContent }; })()""")
+    ok("NFT section: the 24 real Genesis cards with their pictures", g["n"] == 24 and g["imgs"] == 24, g)
+    ok("NFT section: card 1 is Kenji Common, card 24 is Rayan Legendary", g["first"].startswith("Kenji #01") and "COMMON" in g["first"] and g["last"].startswith("Rayan #24") and "LEGENDARY" in g["last"], (g["first"], g["last"]))
+    ok("NFT section: all 24 marked as yours, Founder status", g["mine"] == 24 and "you own 24 of the 24" in g["status"] and g["connectHidden"], g["status"])
+    ok("NFT section: old concept cards gone, cosmetic-only note, XPort link opens safely outside", not g["old"] and g["cosmetic"] and g["xport"] == ["https://hub.xport.app/collections/SAVOFL-2RGS _blank noopener noreferrer"], g["xport"])
+    ok("footer no longer says NFTs coming soon", "coming soon" not in g["footer"] and "SAVOFL-2RGS" in g["footer"])
     pg.go_back(); pg.wait_for_timeout(300)
     ROW = "(() => { const v = ['kgSavo','kgKlv','kgNft','kgGen'].map(i => document.getElementById(i)).filter(e => e.offsetParent); return v.every(e => Math.abs(e.offsetTop - v[0].offsetTop) <= 2); })()"
     for bal in [("626,640.12 SAVO", "9,714.55 KLV"), ("3,069,081.119 SAVO", "13,340.158 KLV"), ("999,999.99 SAVO", "9,999.99 KLV")]:
@@ -65,6 +78,19 @@ with sync_playwright() as p:
     pg.evaluate(f"savoSyncProgress('TOKEN-A','{A}')"); pg.wait_for_timeout(900)
     ok("wallet without cards (signed in): chip says Linked, NFTs says View, game unchanged", T(pg, "kgGenVal") == "Linked" and T(pg, "kgNftVal") == "View" and not pg.evaluate("document.getElementById('kgGen').classList.contains('founder')"))
     ok("no page errors (no cards)", not errs, errs); pg.close()
+    pg, calls, errs = page(b, [1, 4, 6])
+    asset_calls = []; pg.on("request", lambda r: asset_calls.append(r.url) if "/assets/nft/" in r.url else None)
+    pg.click("#kgNft"); pg.wait_for_timeout(600)
+    g = pg.evaluate("[document.querySelectorAll('#genGrid .genCard').length, document.querySelectorAll('#genGrid .genCard.mine').length, document.getElementById('genStatus').textContent, !document.getElementById('genConnect').classList.contains('hidden'), document.getElementById('genGrid').classList.contains('known')]")
+    ok("guest opens NFTs: 24 cards, none marked, Connect button, no dimming", g[0] == 24 and g[1] == 0 and "Connect Klever Wallet" in g[2] and g[3] and not g[4], g)
+    ok("card pictures load only when the section is opened (small thumbnails)", asset_calls and all("/assets/nft/thumbs/" in u and u.endswith(".webp") for u in asset_calls))
+    pg.click("#genConnect"); pg.wait_for_timeout(1500)
+    g = pg.evaluate("[[...document.querySelectorAll('#genGrid .genCard.mine')].map(c => +c.dataset.nonce), document.getElementById('genStatus').textContent, document.getElementById('genGrid').classList.contains('known'), !!(window.__signed || window.__tx)]")
+    ok("Connect in the section: cards 1, 4 and 6 marked as yours, the rest dimmed, no signature", g[0] == [1, 4, 6] and "you own 3 of the 24" in g[1] and g[2] and not g[3], g)
+    pg.check("#genMine"); pg.wait_for_timeout(150)
+    ok("'Only my cards' shows just those 3", pg.evaluate("[...document.querySelectorAll('#genGrid .genCard')].filter(c => getComputedStyle(c).display !== 'none').length") == 3)
+    ok("the home chip agrees (Founder, 3)", T(pg, "kgGenVal") == "Founder" and T(pg, "kgNftVal") == "3" and not errs, errs)
+    pg.close()
     pg, calls, errs = page(b, [1], status=503)
     pg.click("#kgGen"); pg.wait_for_timeout(1500)
     ok("Klever API down: chip says Retry (not Founder), nothing invented", T(pg, "kgGenVal") == "Retry" and T(pg, "kgNftVal") == "View" and not errs, T(pg, "kgGenVal"))
