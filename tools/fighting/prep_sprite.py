@@ -47,6 +47,7 @@ Rayan's hit (real transparency, drawn bigger than his guard): --scale 0.68 (head
 Rayan's knockdown (real transparency): --scale 0.66 --width 1400 --center (head and ankle wraps checked against his guard).
 Rayan's elbow (real transparency, drawn a little bigger): --scale 0.74 (head, belt and ankle wraps checked against his guard).
 Rayan's knee (real transparency, stands up): --scale 0.78 --anchor 369 286 --height 1084 (standing foot on his guard's back foot).
+Rayan's Elbow Storm finishing kick (real transparency): --scale 0.80 --anchor 410 474 --width 1400 --height 1084 (standing foot on his guard's back foot).
 
 --height H  a taller picture (W x H) for a pose that stands higher than 1024 allows at the
 fighter's scale; the floor stays 50 px above the bottom edge (the game reads it that way).
