@@ -301,6 +301,8 @@ body.kgOn{overflow:hidden}
 .kgCoin i.g{width:30px;height:30px;font-size:19px;line-height:1;background:radial-gradient(circle at 35% 30%,#4a2c7a,#1a0d30 70%);border:1px solid rgba(243,201,107,.6)}
 #kgGen.founder i.g{background:radial-gradient(circle at 35% 30%,#fff1c2,#f3c96b 45%,#b8801c);box-shadow:0 0 10px rgba(243,201,107,.8)}
 #kgGen.founder b{color:#ffe08a}
+.kgGenTight #kgGen{padding:0 5px!important}.kgGenTight #kgGen>span{display:none}
+.kgGenTighter .kgCoin small{display:none}.kgGenOff #kgGen{display:none!important}
 .kgCoin .k{background:radial-gradient(circle at 35% 30%,#bfe3ff,#3f7dff 50%,#5b33a8);color:#fff;box-shadow:0 0 8px rgba(63,125,255,.7)}
 .kgCoin small{display:block;font-size:8px;line-height:9px;color:#f3c96b;font-weight:800;letter-spacing:.5px}.kgCoin b{display:block;font-size:12px;line-height:14px;white-space:nowrap}
 .kgIco{position:relative;flex:0 0 auto;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:18px;padding:0}
@@ -3887,20 +3889,36 @@ signInBtn.addEventListener("click", async () => {
   $("kgKlv").addEventListener("click", toWallet);
   $("kgNft").addEventListener("click", () => openTab("nfts"));
   // ---------- Genesis chip: Connect -> Founder (SAVOFL-2RGS cards, cosmetic only; read-only, never signs or pays) ----------
-  const GEN = { api: "https://api.mainnet.klever.org/v1.0", collection: "SAVOFL-2RGS", wallet: null, cards: null, busy: false };
+  const GEN = { api: "https://api.mainnet.klever.org/v1.0", collection: "SAVOFL-2RGS", wallet: null, cards: null, err: "", busy: false };
   function genShow() {
-    const c = $("kgGen"), founder = GEN.cards > 0;
+    const c = $("kgGen"), founder = GEN.cards > 0, failed = GEN.wallet && GEN.err;
     c.classList.toggle("founder", founder);
-    $("kgGenIc").textContent = founder ? "🏅" : GEN.wallet ? "✅" : "🔗";
-    $("kgGenLbl").textContent = founder ? "GENESIS" : "WALLET";
-    $("kgGenVal").textContent = founder ? "Founder" : GEN.wallet ? "Linked" : "Connect";
-    c.title = founder ? "Genesis Founder" : GEN.wallet ? "Wallet linked" : "Connect Klever Wallet";
-    c.setAttribute("aria-label", founder ? "Genesis Founder: " + GEN.cards + " Genesis cards (cosmetic)" : GEN.wallet ? "Klever Wallet connected" : "Connect Klever Wallet");
+    $("kgGenIc").textContent = founder ? "🏅" : failed ? "⚠️" : GEN.wallet ? "✅" : "🔗";
+    $("kgGenLbl").textContent = founder || failed ? "GENESIS" : "WALLET";
+    $("kgGenVal").textContent = founder ? "Founder" : failed ? "Retry" : GEN.wallet ? (GEN.cards === 0 ? "Linked" : "…") : "Connect";
+    c.title = founder ? "Genesis Founder" : failed ? "Could not read your Genesis cards (" + GEN.err + "). Tap to try again." : GEN.wallet ? "Wallet linked · no Genesis cards" : "Connect Klever Wallet";
+    c.setAttribute("aria-label", founder ? "Genesis Founder: " + GEN.cards + " Genesis cards (cosmetic)" : failed ? "Could not read Genesis cards, tap to try again" : GEN.wallet ? "Klever Wallet connected" : "Connect Klever Wallet");
     $("kgNftVal").textContent = GEN.cards > 0 ? String(GEN.cards) : "View";
+    genFit();
   }
+  // The coin row must stay on one line under the player bar: if the real balances make it too wide,
+  // the Genesis chip shows its icon only (and, if still too wide, the small labels go).
+  function genFit() {
+    const c = $("kgGen"), row = [$("kgSavo"), $("kgKlv"), $("kgNft"), c];
+    K.classList.remove("kgGenTight", "kgGenTighter", "kgGenOff");
+    if (!c.offsetParent || K.classList.contains("hidden")) return;
+    const logo = document.querySelector("#kg .kgLogo");
+    const bad = () => { const v = row.filter((e) => e.offsetParent); if (v.some((e) => Math.abs(e.offsetTop - v[0].offsetTop) > 2)) return true;
+      const a = $("kgSavo").getBoundingClientRect(), l = logo ? logo.getBoundingClientRect() : null;   // landscape: the coins sit beside the centred logo
+      return !!l && a.left < l.right - 1 && l.left < a.right - 1 && a.top < l.bottom - 1 && l.top < a.bottom - 1; };
+    if (bad()) K.classList.add("kgGenTight");
+    if (bad()) K.classList.add("kgGenTighter");
+    if (bad()) K.classList.add("kgGenOff");
+  }
+  window.addEventListener("resize", genFit);
   async function genLoad(address) {
     if (!/^klv1[0-9a-z]{20,80}$/.test(address || "") || (GEN.wallet === address && GEN.cards !== null)) return;
-    GEN.wallet = address; GEN.cards = null; genShow();
+    GEN.wallet = address; GEN.cards = null; GEN.err = ""; genShow();
     try { localStorage.setItem("sflGenesisWallet", address); } catch (e) {}   // Fighting Legends reads the same public address
     try {
       let n = 0;
@@ -3912,7 +3930,7 @@ signInBtn.addEventListener("click", async () => {
         pages = Math.max(1, Number(j && j.pagination && j.pagination.totalPages) || 1);
       }
       if (GEN.wallet === address) GEN.cards = n;
-    } catch (e) { if (GEN.wallet === address) GEN.cards = null; }
+    } catch (e) { if (GEN.wallet === address) { GEN.cards = null; GEN.err = (e && e.message) || "network error"; console.warn("SAVO Genesis lookup:", e); } }
     genShow();
   }
   const walletStatus = $("walletStatus");
@@ -3920,12 +3938,13 @@ signInBtn.addEventListener("click", async () => {
   if (walletStatus && window.MutationObserver) new MutationObserver(genFromStatus).observe(walletStatus, { childList: true, characterData: true, subtree: true });
   $("kgGen").addEventListener("click", () => {
     if (GEN.cards > 0) return openTab("nfts");
+    if (GEN.wallet && GEN.err) { const w = GEN.wallet; GEN.wallet = null; return genLoad(w); }
     if (GEN.wallet) return toWallet();
     const cb = $("connectWalletBtn");   // the game's own Connect button: Klever Wallet only shares the address (no signature, no payment)
     if (cb && !cb.disabled) { $("kgGenVal").textContent = "…"; cb.click(); setTimeout(() => { if (!GEN.wallet) genShow(); }, 20000); }
     else toWallet();
   });
-  window.savoGenesis = { load: genLoad, get state() { return { wallet: GEN.wallet, cards: GEN.cards }; } };
+  window.savoGenesis = { load: genLoad, fit: genFit, get state() { return { wallet: GEN.wallet, cards: GEN.cards, err: GEN.err }; } };
   $("kgMail").addEventListener("click", () => openTab("rewards", "dmPanel"));
   $("kgHome").addEventListener("click", goHome);
   $("kgTabHome").addEventListener("click", goHome);
@@ -3960,6 +3979,7 @@ signInBtn.addEventListener("click", async () => {
     if (chestCard) chestCard.dataset.badge = chests > 0 ? String(Math.min(chests, 99)) : "";
     const wheelCard = document.querySelector('#kg .kgCard[data-kg="wheel"]');
     if (wheelCard) wheelCard.dataset.badge = entry && !entry.classList.contains("hidden") ? "!" : "";
+    genFit();
   }
   async function refreshMissions() {
     const srv = window.savoServer;

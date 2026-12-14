@@ -50,6 +50,12 @@ with sync_playwright() as p:
     pg.click("#kgGen"); pg.wait_for_timeout(300)
     ok("Founder chip opens the NFT section", pg.evaluate("!!document.getElementById('nfts') && !document.getElementById('nfts').classList.contains('hidden')"))
     pg.go_back(); pg.wait_for_timeout(300)
+    ROW = "(() => { const v = ['kgSavo','kgKlv','kgNft','kgGen'].map(i => document.getElementById(i)).filter(e => e.offsetParent); return v.every(e => Math.abs(e.offsetTop - v[0].offsetTop) <= 2); })()"
+    for bal in [("626,640.12 SAVO", "9,714.55 KLV"), ("3,069,081.119 SAVO", "13,340.158 KLV"), ("999,999.99 SAVO", "9,999.99 KLV")]:
+        pg.evaluate(f"document.getElementById('savoBalance').textContent='{bal[0]}'; document.getElementById('klvBalance').textContent='{bal[1]}'"); pg.wait_for_timeout(150)
+        for (w, h) in [(320, 568), (360, 640), (375, 667), (390, 844), (430, 932)]:
+            pg.set_viewport_size({"width": w, "height": h}); pg.wait_for_timeout(150)
+            ok(f"{bal[1]} at {w}px: SAVO, KLV, NFTs and Genesis stay on one line", pg.evaluate(ROW) and not pg.evaluate(FIT), pg.evaluate(FIT))
     for (w, h) in [(320, 568), (360, 640), (375, 667), (390, 844), (430, 932), (768, 1024), (1280, 720), (1366, 768), (1440, 900), (1920, 1080)]:
         pg.set_viewport_size({"width": w, "height": h}); pg.wait_for_timeout(200)
         bad = pg.evaluate(FIT); ok(f"{w}x{h}: top bar fits with Founder (no overlap, nothing cut)", not bad, bad)
@@ -61,7 +67,9 @@ with sync_playwright() as p:
     ok("no page errors (no cards)", not errs, errs); pg.close()
     pg, calls, errs = page(b, [1], status=503)
     pg.click("#kgGen"); pg.wait_for_timeout(1500)
-    ok("Klever API down: no Founder, nothing invented", T(pg, "kgGenVal") == "Linked" and T(pg, "kgNftVal") == "View" and not errs, T(pg, "kgGenVal"))
+    ok("Klever API down: chip says Retry (not Founder), nothing invented", T(pg, "kgGenVal") == "Retry" and T(pg, "kgNftVal") == "View" and not errs, T(pg, "kgGenVal"))
+    n0 = len(calls); pg.click("#kgGen"); pg.wait_for_timeout(800)
+    ok("tapping Retry reads the cards again", len(calls) > n0 and T(pg, "kgGenVal") == "Retry")
     pg.close()
     pg, calls, errs = page(b, [5], size=(844, 390))
     pg.set_viewport_size({"width": 1024, "height": 768}); pg.wait_for_timeout(200)
