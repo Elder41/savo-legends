@@ -339,6 +339,11 @@ with sync_playwright() as p:
     bposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); f.state = 'hit'; f.stun = 0.3;
       for (let i = 0; i < 40; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
     ok(f"Bruno shows his hit picture when he is hit ({bposes})", "Bruno:hit" in bposes)
+    ok("Bruno's knockdown picture loads (1400x1024, wide because he lies down)", pg.evaluate("[SFL.SPRITES.L.down.naturalWidth, SFL.SPRITES.L.down.naturalHeight]") == [1400, 1024])
+    pg.wait_for_timeout(300); calm(pg)
+    bposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); f.state = 'down'; f.downT = 0.5;
+      for (let i = 0; i < 90; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose + ':' + f.state); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
+    ok(f"Bruno lies on the floor in his knockdown picture, then gets up ({bposes})", "Bruno:down:down" in bposes and any(p.startswith("Bruno:guard:") for p in bposes))
     # controls: inside the screen and not on top of each other
     def boxes():
         return pg.evaluate("[...document.querySelectorAll('#controls .ctl')].map(e=>{const r=e.getBoundingClientRect();return [e.id,r.left,r.top,r.right,r.bottom]})")
