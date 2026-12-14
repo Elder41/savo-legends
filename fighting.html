@@ -163,6 +163,15 @@ a.btn{text-decoration:none;color:#fff}
 .how{font-size:11px;color:#bba7e6;font-weight:800;text-align:center;margin-top:8px;line-height:15px;max-width:760px}
 .how b{color:#fff}
 #result .logo b{font-size:56px}
+/* owner 2026-12-14: the official SAVO coin logo, shown exactly as it is (no crop, no colour change), with FIGHTING LEGENDS under it */
+.brand{display:block;margin:0 auto 4px;height:clamp(48px,13vh,96px);width:auto;aspect-ratio:707/709;box-shadow:0 4px 14px rgba(0,0,0,.6)}
+#loading{position:absolute;inset:0;z-index:15;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 40%,#2a1650,#0b0618 75%);transition:opacity .45s}
+#loading.done{opacity:0}
+#loading .brand{height:min(52vh,260px);margin:0}
+#loading span{font-family:"Lilita One",sans-serif;font-size:clamp(20px,6vh,34px);color:#fff;letter-spacing:1px;text-shadow:0 2px 0 #6a1010,0 0 10px rgba(255,80,80,.6)}
+#loading i{display:block;width:min(46vw,260px);height:6px;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden}
+#loading i b{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
 .stats{display:flex;gap:12px;margin:12px 0;flex-wrap:wrap;justify-content:center}
 .stats div{min-width:110px;text-align:center;padding:8px 12px;border-radius:12px;background:rgba(20,10,40,.9);border:2px solid rgba(243,201,107,.6)}
 .stats b{display:block;font-family:"Lilita One",sans-serif;font-weight:400;font-size:26px;color:#ffe39a}
@@ -175,7 +184,7 @@ a.btn{text-decoration:none;color:#fff}
 #rotate small{font-size:12px;color:#cdbbf0;font-weight:800}
 @media (orientation:portrait){#rotate{display:flex}}
 @media (max-height:340px){.ctl{scale:.86;transform-origin:bottom}#joy{transform-origin:bottom left}.top{scale:.9;transform-origin:top center}.team{display:none}}
-@media (min-height:500px) and (min-width:900px){.logo b{font-size:52px}.logo span{font-size:26px}}
+@media (min-height:500px) and (min-width:900px){.logo b{font-size:52px}.logo .brand{height:120px}.logo span{font-size:26px}}
 </style>
 </head>
 <body>
@@ -222,8 +231,9 @@ a.btn{text-decoration:none;color:#fff}
   <div class="ctl" id="bTag" data-a="tag"><em>🔄</em><b>TAG</b><i id="tagCd" class="hidden"></i></div>
 </div>
 
+<div id="loading"><img class="brand" src="assets/branding/savo-logo-oficial.jpg" alt="SAVO"><span>FIGHTING LEGENDS</span><i><b id="loadBar"></b></i></div>
 <div class="screen" id="select">
-  <div class="logo f"><b class="goldtxt">SAVO</b><span>FIGHTING LEGENDS</span><small>PRACTICE PROTOTYPE · FREE · NO REWARDS</small></div>
+  <div class="logo f"><img class="brand" id="brandSel" src="assets/branding/savo-logo-oficial.jpg" alt="SAVO"><span>FIGHTING LEGENDS</span><small>PRACTICE PROTOTYPE · FREE · NO REWARDS</small></div>
   <p class="hint">Tap <b>5 fighters</b> in fighting order. One style stays out: pick your team for the rival!</p>
   <div id="cards"></div>
   <div class="row">
@@ -1283,6 +1293,16 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 resize(); buildSelect(); soundLabel();
+// loading screen: the SAVO logo while the first screen's pictures arrive (logo, arena, the fighters' portraits and guards); never blocks taps, gone after 8 s at most
+(function loading() {
+  const el = $("loading"), list = [$("brandSel"), Q.get("bg") !== "draw" && BG.img, ...Object.values(PORTRAITS), ...Object.values(SPRITES).map(s => s.guard)].filter(Boolean), t0 = performance.now();
+  list.forEach(i => i.addEventListener("error", () => { i.dataset.bad = 1; }));   // a missing picture does not hold the screen (the game draws a stand-in)
+  (function tick() {
+    const n = list.filter(i => (i.complete && i.naturalWidth > 0) || i.dataset.bad).length; $("loadBar").style.width = (100 * n / Math.max(1, list.length)).toFixed(0) + "%";
+    if (n >= list.length || performance.now() - t0 > 8000) { el.classList.add("done"); G.loaded = true; setTimeout(() => el.remove(), 500); return; }
+    setTimeout(tick, 80);
+  })();
+})();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { buildBg(); });
 if (AUTO) { const t = (Q.get("team") || "KBJTL").split("").filter(id => BYID[id]); G.diff = DIFF[Q.get("diff")] ? Q.get("diff") : "normal"; startFight(t.length === 5 ? t : ["K", "B", "J", "T", "L"]); }
 requestAnimationFrame(frame);

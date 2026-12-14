@@ -47,6 +47,16 @@ with sync_playwright() as p:
     pg.goto(URL + "?seed=9&rival=RKBJT"); pg.wait_for_timeout(500)
     ok("official temple arena picture is used (1920x1080)", pg.evaluate("[SFL.BG.ready, SFL.BG.img.naturalWidth, SFL.BG.img.naturalHeight]") == [True, 1920, 1080])
     ok("select: 6 original fighters, FIGHT locked until 5 are picked", pg.locator(".card").count() == 6 and pg.is_disabled("#fightBtn"))
+    # owner 2026-12-14: the official SAVO coin logo on the loading and main screens, exactly as it is, FIGHTING LEGENDS under it
+    import hashlib
+    sha = lambda f: hashlib.sha256(open(REPO + "/assets/branding/" + f, "rb").read()).hexdigest()
+    ok("the first logo upload is still there, untouched (savo-fighting-legends-logo 2.jpg)", sha("savo-fighting-legends-logo 2.jpg") == "81d892dc5192236f600833810873d9f4b969682167f000c5f6450b665dd6a15e")
+    ok("the logo in the game is the owner's picture byte for byte (savo-logo-oficial.jpg)", sha("savo-logo-oficial.jpg") == "fbe7e161b488ef89446fc96d42ea63d2d62e535804092e0da15cd90c5f099096")
+    pg.wait_for_function("SFL.G.loaded === true", timeout=10000); pg.wait_for_timeout(600)
+    lg = pg.evaluate("""(() => { const i = document.getElementById('brandSel'), r = i.getBoundingClientRect(), t = i.nextElementSibling;
+      return { src: i.getAttribute('src'), nat: [i.naturalWidth, i.naturalHeight], ratio: r.width / r.height, under: t.textContent, below: t.getBoundingClientRect().top >= r.bottom - 1, filter: getComputedStyle(i).filter, gone: !document.getElementById('loading') }; })()""")
+    ok(f"main screen shows the official SAVO logo with FIGHTING LEGENDS under it {lg}", lg["src"] == "assets/branding/savo-logo-oficial.jpg" and lg["nat"] == [707, 709] and abs(lg["ratio"] - 707 / 709) < 0.02 and lg["under"] == "FIGHTING LEGENDS" and lg["below"] and lg["filter"] == "none")
+    ok("the loading screen closes once the pictures are in", lg["gone"])
     pg.wait_for_function("Object.values(SFL.PORTRAITS).every(i => i.complete && i.naturalWidth > 0)", timeout=8000)
     ok("12 portrait pictures load (320x320), one per fighter and one per rival", pg.evaluate("Object.keys(SFL.PORTRAITS).sort().join() + ' ' + Object.values(SFL.PORTRAITS).map(i => i.naturalWidth + 'x' + i.naturalHeight).join()") == "B,B2,J,J2,K,K2,L,L2,R,R2,T,T2 " + ",".join(["320x320"] * 12))
     cd = pg.evaluate("[...document.querySelectorAll('.card')].map(card => [card.dataset.id, card.querySelector('canvas').dataset.pic])")
