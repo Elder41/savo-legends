@@ -405,6 +405,11 @@ with sync_playwright() as p:
     rposes = pr.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); f.state = 'hit'; f.stun = 0.3;
       for (let i = 0; i < 40; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
     ok(f"Rayan shows his hit picture when he is hit ({rposes})", "Rayan:hit" in rposes and not perrs)
+    ok("Rayan's knockdown picture loads (1400x1024, wide because he lies down)", pr.evaluate("[SFL.SPRITES.R.down.naturalWidth, SFL.SPRITES.R.down.naturalHeight]") == [1400, 1024])
+    pr.wait_for_timeout(300); calm(pr)
+    rposes = pr.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); f.state = 'down'; f.downT = 0.5;
+      for (let i = 0; i < 90; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose + ':' + f.state); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
+    ok(f"Rayan lies on the floor in his knockdown picture, then gets up ({rposes})", "Rayan:down:down" in rposes and any(p.startswith("Rayan:guard:") for p in rposes) and not perrs)
     pr.close()
     # controls: inside the screen and not on top of each other
     def boxes():
