@@ -33,6 +33,7 @@ Mina's knee (real transparency): --scale 0.74 --anchor 371 210 (standing foot on
 Mina's Tornado Kick (real transparency, in the air): --scale 0.74 --anchor 470 700 --width 1400 (belt knot over the middle).
 Bruno's guard (white background, --checker cuts it too): --checker --scale 0.80 (as tall as Kenji, wider).
 Bruno's punch (real transparency): --scale 0.80.
+Bruno's kick (real transparency, stands up): --scale 0.80 --anchor 181 137 --height 1084 (standing foot on his guard's back foot).
 
 --height H  a taller picture (W x H) for a pose that stands higher than 1024 allows at the
 fighter's scale; the floor stays 50 px above the bottom edge (the game reads it that way).

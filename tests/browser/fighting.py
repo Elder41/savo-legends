@@ -324,6 +324,14 @@ with sync_playwright() as p:
     ok("Bruno's punch picture loads (1024x1024)", pg.evaluate("[SFL.SPRITES.L.punch.naturalWidth, SFL.SPRITES.L.punch.naturalHeight]") == [1024, 1024])
     bp = pose_feet(REPO + "/assets/fighting/bruno_02_punch.png")
     ok(f"bruno_02_punch lines up with his guard: feet middle {bp[0]:.0f}, floor {bp[1]} (no jump)", abs(bp[0] - 512) <= 25 and abs(bp[1] - 974) <= 2)
+    ok("Bruno's kick picture loads (1024x1084, taller because he stands up)", pg.evaluate("[SFL.SPRITES.L.kick.naturalWidth, SFL.SPRITES.L.kick.naturalHeight]") == [1024, 1084])
+    bk, bgk = back_ankle(REPO + "/assets/fighting/bruno_03_kick.png"), back_ankle(REPO + "/assets/fighting/bruno_01_guardia.png")
+    ok(f"Bruno's kick stands on his guard's back foot ({bk:.0f} vs {bgk:.0f}), so he does not slide", abs(bk - bgk) <= 10)
+    pg.wait_for_timeout(600); calm(pg)
+    pg.evaluate("SFL.active(1).x = SFL.active(0).x + 150 * SFL.active(0).dir")
+    bposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); SFL.press('kick');
+      for (let i = 0; i < 40; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
+    ok(f"Bruno kicks with his kick picture ({bposes})", "Bruno:kick" in bposes)
     # controls: inside the screen and not on top of each other
     def boxes():
         return pg.evaluate("[...document.querySelectorAll('#controls .ctl')].map(e=>{const r=e.getBoundingClientRect();return [e.id,r.left,r.top,r.right,r.bottom]})")
