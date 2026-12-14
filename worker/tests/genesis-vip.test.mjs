@@ -284,3 +284,40 @@ test("admin panel: admins only, read-only view of the 24 cards, sold / available
   await call(db, ADMIN, "GET", "/api/admin/genesis", undefined, VIP);
   assert.equal(db.sqlite.prepare("SELECT COUNT(*) AS n FROM genesis_vip_uses").get().n, rows, "the panel never writes");
 });
+
+// ---- the real wrangler.toml: Genesis VIP in TEST MODE only ----
+test("wrangler.toml: VIP in test mode only, for the test wallet; every other player keeps the normal price", async () => {
+  const toml = readFileSync(path.join(here, "..", "..", "wrangler.toml"), "utf8");
+  const v = (name) => { const m = toml.match(new RegExp("^" + name + "\\s*=\\s*\"([^\"]*)\"", "m")); return m ? m[1] : undefined; };
+  assert.equal(v("GENESIS_VIP_ENABLED"), undefined, "the VIP must not be open to everyone");
+  const T = v("GENESIS_VIP_TEST_WALLETS");
+  assert.ok(T && !T.includes(","), "exactly one test wallet");
+  assert.equal(v("GENESIS_TREASURY_WALLETS"), SHOP, "the owner wallet is the treasury");
+  assert.equal(v("GENESIS_ADMIN_WALLETS"), SHOP);
+  const env = { ...BASE, GENESIS_VIP_TEST_WALLETS: T, GENESIS_TREASURY_WALLETS: v("GENESIS_TREASURY_WALLETS"), GENESIS_ADMIN_WALLETS: v("GENESIS_ADMIN_WALLETS") };
+  const db = fresh();
+  db.sqlite.prepare("INSERT INTO player_progress (wallet_address, progress_json, version) VALUES (?, ?, 1)").run(T, JSON.stringify(P()));
+  // An ordinary player, even one holding a Genesis NFT: normal price and no blockchain lookup.
+  give(8, B);
+  const before = ownershipCalls;
+  const r = await order(db, B, "pickaxes_10", env);
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.result.order.klv, "125");
+  assert.equal(ownershipCalls, before, "no ownership lookup for players outside the test");
+  // The treasury (owner) holds the other 23: no discount either (and the shop wallet cannot buy).
+  const own = await call(db, SHOP, "GET", "/api/shop/products", undefined, env);
+  assert.equal(own.data.products.find(x => x.id === "pickaxes_10").price_klv, "125");
+  assert.equal((await order(db, SHOP, "pickaxes_10", env)).status, 409);
+  // The test wallet without a Genesis NFT: normal price. With Kenji Common (#1): 5 % off.
+  assert.equal((await order(db, T, "pickaxes_10", env)).data.result.order.klv, "125");
+  give(1, T); clockOffset += 120;
+  const t = await order(db, T, "pickaxes_100", env);
+  assert.equal(t.status, 200, JSON.stringify(t.data));
+  assert.equal(t.data.result.order.klv, "1045");
+  assert.deepEqual(t.data.result.vip, { active: true, rarity: "Common", discountPercent: 5, card: 1 });
+  // Without migration 0008 nothing changes, even for the test wallet.
+  const noTable = fresh(false);
+  noTable.sqlite.prepare("INSERT INTO player_progress (wallet_address, progress_json, version) VALUES (?, ?, 1)").run(T, JSON.stringify(P()));
+  give(1, T);
+  assert.equal((await order(noTable, T, "pickaxes_10", env)).data.result.order.klv, "125");
+});
