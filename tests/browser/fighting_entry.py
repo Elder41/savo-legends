@@ -41,18 +41,23 @@ with sync_playwright() as p:
     ok("menu Fighting opens fighting.html", pg.url.endswith("/fighting.html"))
     ok("menu: no page errors", not errs)
     pg.close()
-    # The 10-button menu fits: every button on screen, at least 30px tall, nothing it covers.
+    # The menu fits: every shown button on screen, at least 34px tall, nothing it covers. Owner choice A (2026-12-14):
+    # on screens too short for 10 buttons (iPhone SE, phones in landscape) Home is hidden, the other 9 stay.
     JS = """() => { const r = e => e.getBoundingClientRect(); const L = r(document.querySelector('#kg .kgLeft'));
-      const items = [...document.querySelectorAll('#kg .kgLeft .kgNav')].map(r);
+      const vis = [...document.querySelectorAll('#kg .kgLeft .kgNav')].filter(e => e.offsetParent !== null), items = vis.map(r);
       const others = [...document.querySelectorAll('#kg .kgCard, #kg .kgTile, #kg .kgTop, #kg .kgCoin, #kg .kgPlayer')].filter(e => e.offsetParent !== null);
       const hit = others.filter(e => { const b = r(e); return b.width > 0 && !(b.right <= L.left || b.left >= L.right || b.bottom <= L.top || b.top >= L.bottom); });
-      return { fits: items.every(b => b.top >= 0 && b.bottom <= innerHeight && b.height >= 29.5), hits: hit.length }; }"""
+      return { fits: items.every(b => b.top >= 0 && b.bottom <= innerHeight && b.height >= 33.5), hits: hit.length, shown: vis.map(e => e.dataset.kg) }; }"""
     for name, w, h in [("SE", 320, 568), ("mini", 375, 667), ("iPhone", 390, 844), ("Pro Max", 430, 932), ("Android", 412, 915), ("short", 390, 700),
                        ("landscape", 844, 390), ("landscape big", 932, 430), ("tablet", 768, 1024), ("laptop 640", 1280, 640), ("laptop", 1366, 700), ("laptop 900", 1440, 900), ("desktop", 1920, 1080)]:
         pg = b.new_page(viewport={"width": w, "height": h}); pg.route("**/*", route)
         pg.goto("file://" + REPO + "/index.html"); pg.wait_for_timeout(500)
         d = pg.evaluate(JS)
-        ok(f"[{name} {w}x{h}] all 10 menu buttons on screen, covering no card or top bar", d["fits"] and d["hits"] == 0)
+        short = name in ("SE", "landscape")
+        want = ["missions", "mining", "battles", "inventory", "market", "events", "ranking", "fighting", "shop"]
+        ok(f"[{name} {w}x{h}] " + ("Home hidden, the other 9" if short else "all 10") + " menu buttons on screen (34px+), covering no card or top bar",
+           d["fits"] and d["hits"] == 0 and d["shown"] == (want if short else ["home"] + want))
+        if not (d["fits"] and d["hits"] == 0): print("   ", d)
         pg.close()
     b.close()
 print(f"{sum(res)}/{len(res)} passed"); sys.exit(0 if all(res) else 1)

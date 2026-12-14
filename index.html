@@ -514,8 +514,6 @@ body.kgOn .kgHome{display:none}
      kingdom scene stays visible. Each tile shows its picture and a short name only. */
   .kg{--kgGameH:clamp(54px,16vw,68px);--kgGameBottom:calc(64px + env(safe-area-inset-bottom));
       --kgNavH:clamp(34px,calc((100dvh - var(--kgTop) - var(--kgGameH) - var(--kgGameBottom) - 8px - 43px) / 10),44px)}
-  /* 10 menu items (Fighting added 2026-12-14): on the smallest phones the buttons may go down to 30px so the menu still ends above the game row. */
-  @media (max-height:600px){.kg{--kgNavH:clamp(30px,calc((100dvh - var(--kgTop) - var(--kgGameH) - var(--kgGameBottom) - 8px - 43px) / 10),44px)}}
   /* The menu ends 8px above the game row; on short phones it moves up (never under the top bar)
      instead of shrinking its buttons below a comfortable 34px. */
   .kgLeft{
@@ -629,11 +627,15 @@ body.kgOn .kgHome{display:none}
 /* Laptops in landscape: beside the centred logo there is room for the Genesis chip's icon only (its name is in the tooltip). */
 @media (min-aspect-ratio:1/1) and (max-width:1799px){#kgGen{padding:0 5px!important}#kgGen>span{display:none}}
 @media (min-aspect-ratio:1/1) and (max-width:1359px){#kgGen{display:none!important}}   /* tablets and small laptops in landscape: no room beside the logo (wallet stays under the gear) */
-/* Short landscape screens: the 10 buttons, up to 34px each, without gaps; on a 390px-tall phone they
-   are about 32px so the last one (Shop) stays on screen. */
+/* Short landscape screens: the buttons, 34px each, without gaps. */
 @media (orientation:landscape) and (max-height:500px){
-  .kg{--kgNavH:min(34px,calc((100dvh - 66px) / 10))}
+  .kg{--kgNavH:34px}
   .kgLeft{gap:0!important;padding:3px!important}
+}
+/* Screens too short for 10 menu buttons of 34px (iPhone SE, phones in landscape): the Home button is
+   hidden there (it only marks the page you are already on), so every other button keeps its size. */
+@media (max-aspect-ratio:1/1) and (max-height:600px), (orientation:landscape) and (max-height:409px){
+  #kg .kgNav[data-kg="home"]{display:none}
 }
 </style>
 </head>
