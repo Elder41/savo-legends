@@ -176,8 +176,12 @@ with sync_playwright() as p:
     ok("Special does nothing while the bar is not full", pg.evaluate("SFL.active(0).move") != "special")
     calm(pg); pg.evaluate("const a=SFL.active(0), r=SFL.active(1); r.x = a.x + 300 * a.dir; a.meter = 100"); pg.evaluate("SFL.press('special')"); pg.wait_for_timeout(60)
     ok("Special works with a full bar and empties it", pg.evaluate("SFL.active(0).move") == "special" and pg.evaluate("SFL.active(0).meter") == 0)
-    sposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = [];
-      for (let i = 0; i < 70 && f.state === 'attack'; i++) { const p = SFL.spriteOf(f).pose; if (seen[seen.length - 1] !== p) seen.push(p); await new Promise(r => requestAnimationFrame(r)); } return seen; }""")
+    sposes, kfx = pg.evaluate("""async () => { const f = SFL.active(0), seen = [], fx = { trail: false, burst: false, mt: 0 };
+      for (let i = 0; i < 70 && f.state === 'attack'; i++) { const p = SFL.spriteOf(f).pose; if (seen[seen.length - 1] !== p) seen.push(p);
+        fx.trail = fx.trail || !!(f.fxTrail && f.fxTrail.length); fx.burst = fx.burst || !!f.fxBurst; fx.mt = Math.max(fx.mt, f.mt); await new Promise(r => requestAnimationFrame(r)); } return [seen, fx]; }""")
+    ok(f"Kenji's Crystal Roundhouse draws its crystal effects (after-images, final shard burst) {kfx}", kfx["trail"] and kfx["burst"])
+    ok("the special keeps its damage and timing (effects are drawing only)", pg.evaluate("JSON.stringify(SFL.MOVES.special)") == '{"t0":0.16,"hits":[0.24,0.38,0.54],"t2":0.98,"dmg":100,"range":180,"stun":0.32,"push":90,"meter":0,"y":125,"dash":440}')
+    ok("only Kenji has the crystal look among the fighters with pictures", [d["id"] for d in pg.evaluate("SFL.ROSTER.filter(d => d.fxStyle).map(d => ({id: d.id}))")] == ["K"])
     ok(f"Kenji's special shows roundhouse, punch, roundhouse ({sposes})", "special" in sposes and "punch" in sposes and sposes.index("special") < sposes.index("punch"))
     pg.wait_for_timeout(800)
     # buttons fade when a fighter stands behind them, and come back when it leaves
