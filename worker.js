@@ -1729,7 +1729,7 @@ async function handleShopAction(request, env, action) {
     const id = randomId();
     // Genesis VIP: ownership read from the blockchain now; the discounted price is fixed in the order.
     const vip = await genesisVip(env, db, wallet, true);
-    if (vip.reason === "unverified") return json(request, { ok: false, error: "Could not check your Genesis card on the blockchain. Try again in a moment." }, 503);
+    if (vip.reason === "unverified") return json(request, { ok: false, error: "Could not check your Genesis NFT on the Klever blockchain. Try again in a moment." }, 503);
     const listUnits = cfg.units[product], priceUnits = genesisPrice(listUnits, vip);
     const results = await runGuardedBatch(db, [
       guardStatement(db, "(SELECT COUNT(*) FROM shop_orders WHERE wallet = ? AND status = 'pending' AND expires_at > ?) < ?", wallet, now, SHOP_MAX_PENDING_ORDERS),
@@ -1737,7 +1737,7 @@ async function handleShopAction(request, env, action) {
       db.prepare("INSERT INTO shop_orders (id, wallet, product, price_units, receiver, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
         .bind(id, wallet, product, priceUnits, cfg.receiver, now, now + SHOP_ORDER_SECONDS)
     ]);
-    if (!results) return json(request, { ok: false, error: vip.active ? "Your Genesis card is in use by another wallet, or you have too many open orders. Try again." : "Finish or wait for your other orders first." }, 409);
+    if (!results) return json(request, { ok: false, error: vip.active ? "Your Genesis NFT is in use by another wallet, or you have too many open orders. Try again." : "Finish or wait for your other orders first." }, 409);
     const order = await db.prepare("SELECT * FROM shop_orders WHERE id = ?").bind(id).first();
     return json(request, { ok: true, result: { order: { ...publicOrder(order, now), listKlv: priceUnits < listUnits ? formatKlv(listUnits) : undefined }, vip: genesisPublic(vip) } });
   }
@@ -1886,7 +1886,7 @@ async function handleSwampWeaponAction(request, env, action) {
     if (open) return json(request, { ok: true, result: { order: publicSwampOrder(open, now), reused: true } });
     const id = randomId();
     const vip = await genesisVip(env, db, wallet, true);
-    if (vip.reason === "unverified") return json(request, { ok: false, error: "Could not check your Genesis card on the blockchain. Try again in a moment." }, 503);
+    if (vip.reason === "unverified") return json(request, { ok: false, error: "Could not check your Genesis NFT on the Klever blockchain. Try again in a moment." }, 503);
     const listUnits = cfg.units[weapon], priceUnits = genesisPrice(listUnits, vip);
     const results = await runGuardedBatch(db, [
       guardStatement(db, "(SELECT COUNT(*) FROM shop_orders WHERE wallet = ? AND status = 'pending' AND expires_at > ?) < ?", wallet, now, SHOP_MAX_PENDING_ORDERS),
@@ -1896,7 +1896,7 @@ async function handleSwampWeaponAction(request, env, action) {
       db.prepare("INSERT INTO shop_orders (id, wallet, product, price_units, receiver, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
         .bind(id, wallet, product, priceUnits, cfg.receiver, now, now + SHOP_ORDER_SECONDS)
     ]);
-    if (!results) return json(request, { ok: false, error: vip.active ? "Your Genesis card is in use by another wallet, or you have too many open orders. Try again." : "Finish or wait for your other orders first." }, 409);
+    if (!results) return json(request, { ok: false, error: vip.active ? "Your Genesis NFT is in use by another wallet, or you have too many open orders. Try again." : "Finish or wait for your other orders first." }, 409);
     const order = await db.prepare("SELECT * FROM shop_orders WHERE id = ?").bind(id).first();
     return json(request, { ok: true, result: { order: { ...publicSwampOrder(order, now), listKlv: priceUnits < listUnits ? formatKlv(listUnits) : undefined }, vip: genesisPublic(vip) } });
   }

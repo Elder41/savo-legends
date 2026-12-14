@@ -1,6 +1,6 @@
 # SAVO Genesis VIP · Fase 1 (rama de pruebas)
 
-Membresía Fundador para quienes tengan alguna de las 24 cartas **SAVOFL-2RGS** (SAVO Fighting Legends · Genesis).
+Membresía Fundador para quienes tengan alguno de los 24 **SAVO Genesis NFTs** (colección **SAVOFL-2RGS** en la blockchain de Klever). Las imágenes parecen cartas de luchadores, pero cada uno es un NFT único; los luchadores de la pantalla de selección son personajes del juego, no NFT.
 Sin reparto de ingresos, sin pagos a los dueños y sin ventajas de combate.
 
 ## Qué hace la Fase 1
@@ -8,17 +8,17 @@ Sin reparto de ingresos, sin pagos a los dueños y sin ventajas de combate.
 |---|---|---|
 | Comprobación de propiedad en la blockchain (API de Klever), hecha por el servidor en cada pedido | `worker.js` · `genesisVip()` | listo, APAGADO |
 | Descuento por rareza en el **Shop** (paquetes de picos) y en las **armas de Swamp Defense** | `handleShopAction`, `handleSwampWeaponAction` | listo, APAGADO |
-| Registro de cada descuento usado (quién, qué carta, precio normal y pagado) | tabla `genesis_vip_uses` (migración 0008) | migración **sin aplicar** |
+| Registro de cada descuento usado (quién, qué NFT, precio normal y pagado) | tabla `genesis_vip_uses` (migración 0008) | migración **sin aplicar** |
 | Panel de administración de solo lectura | `GET /api/admin/genesis` + panel dentro de la sección NFTs | listo, solo billeteras admin |
 
-Descuentos por defecto: Común 5 % · Rara 6 % · Épica 8 % · Legendaria 10 %. Con varias cartas cuenta la de mayor rareza (nunca se suman).
+Descuentos por defecto: Común 5 % · Rara 6 % · Épica 8 % · Legendaria 10 %. Con varios Genesis NFTs cuenta el de mayor rareza (nunca se suman).
 
 ## Reglas de seguridad
-1. **Nada del navegador cuenta**: el servidor pregunta a la blockchain quién tiene cada carta en el momento del pedido. Si no puede comprobarlo, el pedido espera (503), sin inventar un precio.
+1. **Nada del navegador cuenta**: el servidor pregunta a la blockchain quién tiene cada Genesis NFT en el momento del pedido. Si no puede comprobarlo, el pedido espera (503), sin inventar un precio.
 2. **El precio queda fijado en el pedido** y la confirmación exige pagar *exactamente* ese importe, con la referencia del pedido, desde la billetera que lo pidió (comprobación ya existente). Pagar otro importe no entrega nada.
-3. **Una carta, una billetera a la vez**: si una carta se usó desde una billetera, otra billetera no puede usarla durante 24 h (`GENESIS_VIP_LOCK_SECONDS`). Si la carta se vende, el nuevo dueño recibe el beneficio pasado ese tiempo y el antiguo lo pierde en ese mismo momento.
-4. **Carreras**: dos pedidos a la vez con la misma carta → solo uno con descuento (la comprobación va dentro de la misma transacción de base de datos).
-5. **Tesorería excluida**: las cartas sin vender (`GENESIS_TREASURY_WALLETS`) no dan descuento.
+3. **Un NFT, una billetera a la vez**: si un Genesis NFT se usó desde una billetera, otra billetera no puede usarlo durante 24 h (`GENESIS_VIP_LOCK_SECONDS`). Si el NFT se vende, el nuevo dueño recibe el beneficio pasado ese tiempo y el antiguo lo pierde en ese mismo momento.
+4. **Carreras**: dos pedidos a la vez con el mismo NFT → solo uno con descuento (la comprobación va dentro de la misma transacción de base de datos).
+5. **Tesorería excluida**: los Genesis NFTs sin vender (`GENESIS_TREASURY_WALLETS`) no dan descuento.
 6. **Límites**: cada descuento entre 0,01 % y 20 %; valores inválidos vuelven a 5/6/8/10 %.
 7. **Pagos duplicados**: cada transacción solo se acepta una vez en todo el juego (registro `used_payments`, ya existente).
 8. **Panel**: solo billeteras en `GENESIS_ADMIN_WALLETS`, con sesión firmada; solo lee, no cambia nada ni firma nada.
@@ -28,7 +28,7 @@ Riesgo que queda: el servidor confía en la API pública de Klever (`api.mainnet
 
 ## Cómo activarlo (solo con autorización del propietario)
 1. Comprobar la base de datos de producción y aplicar `worker/migrations/0008_genesis_vip.sql` (solo añade una tabla).
-2. Modo prueba: `GENESIS_VIP_TEST_WALLETS=<billeteras de prueba>`, `GENESIS_TREASURY_WALLETS=<billetera dueña de las cartas sin vender>`, `GENESIS_ADMIN_WALLETS=<tu billetera>`.
+2. Modo prueba: `GENESIS_VIP_TEST_WALLETS=<billeteras de prueba>`, `GENESIS_TREASURY_WALLETS=<billetera dueña de los NFT sin vender>`, `GENESIS_ADMIN_WALLETS=<tu billetera>`.
 3. Para todos: `GENESIS_VIP_ENABLED=true`.
 Sin el paso 1 el descuento se queda apagado aunque se activen las variables.
 
@@ -38,5 +38,5 @@ Sin el paso 1 el descuento se queda apagado aunque se activen las variables.
 
 ## Pendiente (fases siguientes)
 - Insignia de Fundador en chat y rankings, acceso anticipado, preventa, votaciones, muro de Fundadores.
-- Actualizar el texto de las 24 cartas en la blockchain ("Membresía Fundador, sin ventajas de combate"): lo firma el propietario.
-- Venta de las cartas (precios en KLV) y consulta legal antes de anunciar beneficios.
+- Actualizar el texto de los 24 Genesis NFTs en la blockchain ("Membresía Fundador, sin ventajas de combate"): lo firma el propietario.
+- Venta de los Genesis NFTs (precios en KLV) y consulta legal antes de anunciar beneficios.

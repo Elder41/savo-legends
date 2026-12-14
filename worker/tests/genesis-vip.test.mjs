@@ -1,4 +1,4 @@
-// SAVO Genesis VIP (Phase 1) tests: store discounts for holders of the 24 Genesis cards (SAVOFL-2RGS),
+// SAVO Genesis VIP (Phase 1) tests: store discounts for holders of the 24 Genesis NFTs (SAVOFL-2RGS),
 // read from a SIMULATED blockchain. Off by default, test wallets only, discount fixed in the order and
 // enforced by the payment check, one card = one wallet at a time, treasury excluded, admin read-only.
 //   node --test worker/tests/genesis-vip.test.mjs
@@ -63,7 +63,7 @@ async function token(wallet) {
   return h + "." + p + "." + b64url(new Uint8Array(await crypto.subtle.sign("HMAC", k, e.encode(h + "." + p))));
 }
 
-// ---- simulated blockchain: transactions + who holds which Genesis card ----
+// ---- simulated blockchain: transactions + who holds which Genesis NFT ----
 const chain = new Map();
 let nfts = {};          // wallet -> { nonce: qty }
 let apiDown = false, ownershipCalls = 0;
@@ -226,7 +226,7 @@ test("if the blockchain cannot be read, VIP orders wait instead of guessing a pr
   const db = fresh(); give(4, B); apiDown = true;
   const r = await order(db, B, "pickaxes_10");
   assert.equal(r.status, 503);
-  assert.match(r.data.error, /Genesis card/);
+  assert.match(r.data.error, /Could not check your Genesis NFT/);
   assert.equal(db.sqlite.prepare("SELECT COUNT(*) AS n FROM shop_orders").get().n, 0);
   assert.equal((await order(db, B, "pickaxes_10", BASE)).status, 200, "with VIP off the shop is not affected");
 });
