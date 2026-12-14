@@ -1,6 +1,6 @@
 """SAVO LEGENDS home: Genesis chip in the top bar (owner approval 2026-12-14, test branch only).
 Guest sees "Connect"; it uses the game's own Connect Klever Wallet button (address only: no signature, no payment).
-Then the chip shows "Founder" with any SAVOFL-2RGS card (cosmetic only) and the NFTs chip shows how many cards.
+Then the chip shows "Genesis NFT Holder" with any SAVOFL-2RGS Genesis NFT (cosmetic only) and the NFTs chip shows how many cards.
    python3 tests/browser/kingdom_genesis.py <repo folder>"""
 import json, sys, os
 from playwright.sync_api import sync_playwright
@@ -41,7 +41,7 @@ with sync_playwright() as p:
     ok("guest: chip says Connect, NFTs says View, nothing read yet", T(pg, "kgGenVal") == "Connect" and T(pg, "kgGenLbl") == "WALLET" and T(pg, "kgNftVal") == "View" and not calls)
     pg.click("#kgGen"); pg.wait_for_timeout(1500)
     ok("Connect uses the game's own Connect Klever Wallet (wallet status updated)", ("Wallet connected: " + A) in T(pg, "walletStatus"), T(pg, "walletStatus"))
-    ok("24 Genesis cards: chip shows Genesis Founder", T(pg, "kgGenLbl") == "GENESIS" and T(pg, "kgGenVal") == "Founder" and pg.evaluate("document.getElementById('kgGen').classList.contains('founder')"))
+    ok("24 Genesis NFTs: chip shows Genesis NFT Holder", T(pg, "kgGenLbl") == "GENESIS NFT" and T(pg, "kgGenVal") == "Holder" and pg.evaluate("document.getElementById('kgGen').classList.contains('founder')"))
     ok("NFTs chip counts only SAVOFL-2RGS cards", T(pg, "kgNftVal") == "24")
     ok("no signature and no transaction", not pg.evaluate("!!(window.__signed || window.__tx)"))
     ok("reads only the SAVOFL-2RGS collection of that wallet", calls and all(("/address/" + A + "/collection/SAVOFL-2RGS") in u for u in calls))
@@ -59,7 +59,7 @@ with sync_playwright() as p:
         footer: document.querySelector('.footer').textContent }; })()""")
     ok("NFT section: the 24 real Genesis cards with their pictures", g["n"] == 24 and g["imgs"] == 24, g)
     ok("NFT section: card 1 is Kenji Common, card 24 is Rayan Legendary", g["first"].startswith("Kenji #01") and "COMMON" in g["first"] and g["last"].startswith("Rayan #24") and "LEGENDARY" in g["last"], (g["first"], g["last"]))
-    ok("NFT section: all 24 marked as yours, Founder status", g["mine"] == 24 and "you own 24 of the 24" in g["status"] and g["connectHidden"], g["status"])
+    ok("NFT section: all 24 marked as yours, Founder status", g["mine"] == 24 and "Genesis NFT Holder" in g["status"] and "you own 24 of the 24 Genesis NFTs" in g["status"] and g["connectHidden"], g["status"])
     ok("NFT section: old concept cards gone, cosmetic-only note, XPort link opens safely outside", not g["old"] and g["cosmetic"] and g["xport"] == ["https://hub.xport.app/collections/SAVOFL-2RGS _blank noopener noreferrer"], g["xport"])
     ok("footer no longer says NFTs coming soon", "coming soon" not in g["footer"] and "SAVOFL-2RGS" in g["footer"])
     pg.go_back(); pg.wait_for_timeout(300)
@@ -86,10 +86,10 @@ with sync_playwright() as p:
     ok("card pictures load only when the section is opened (small thumbnails)", asset_calls and all("/assets/nft/thumbs/" in u and u.endswith(".webp") for u in asset_calls))
     pg.click("#genConnect"); pg.wait_for_timeout(1500)
     g = pg.evaluate("[[...document.querySelectorAll('#genGrid .genCard.mine')].map(c => +c.dataset.nonce), document.getElementById('genStatus').textContent, document.getElementById('genGrid').classList.contains('known'), !!(window.__signed || window.__tx)]")
-    ok("Connect in the section: cards 1, 4 and 6 marked as yours, the rest dimmed, no signature", g[0] == [1, 4, 6] and "you own 3 of the 24" in g[1] and g[2] and not g[3], g)
+    ok("Connect in the section: cards 1, 4 and 6 marked as yours, the rest dimmed, no signature", g[0] == [1, 4, 6] and "you own 3 of the 24 Genesis NFTs" in g[1] and g[2] and not g[3], g)
     pg.check("#genMine"); pg.wait_for_timeout(150)
     ok("'Only my cards' shows just those 3", pg.evaluate("[...document.querySelectorAll('#genGrid .genCard')].filter(c => getComputedStyle(c).display !== 'none').length") == 3)
-    ok("the home chip agrees (Founder, 3)", T(pg, "kgGenVal") == "Founder" and T(pg, "kgNftVal") == "3" and not errs, errs)
+    ok("the home chip agrees (Holder, 3)", T(pg, "kgGenVal") == "Holder" and T(pg, "kgNftVal") == "3" and not errs, errs)
     pg.close()
     pg, calls, errs = page(b, [1], status=503)
     pg.click("#kgGen"); pg.wait_for_timeout(1500)

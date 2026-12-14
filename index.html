@@ -17,6 +17,9 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
 .genCard img{display:block;width:100%;height:auto;aspect-ratio:3/4;object-fit:cover;border-radius:9px;background:#1a1430}
 .genCard figcaption{padding:6px 2px 2px;font-size:12px;line-height:1.35}.genCard b{display:block;color:var(--gold)}.genCard .rarity{margin-top:3px;font-size:10px}
 .genCard .own{position:absolute;top:10px;right:10px;background:linear-gradient(180deg,#ffe08a,#c98a1c);color:#3a1400;font-size:10px;font-weight:900;border-radius:99px;padding:2px 7px;box-shadow:0 0 8px rgba(243,201,107,.7)}
+.vipWas{opacity:.6;margin-right:2px}.vipTag,#shopBoard .tag{white-space:nowrap}.vipTag{border-color:#f3c96b;color:#ffe08a;background:rgba(243,201,107,.12)}
+.gaGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}@media(min-width:650px){.gaGrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.gaTable{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}.gaTable th,.gaTable td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:top}.gaTable th{color:var(--gold);font-weight:800}.gaWrap{overflow-x:auto}
 .genCard.mine{border-color:#f3c96b;box-shadow:0 0 0 1px #f3c96b,0 0 14px rgba(243,201,107,.35)}.genGrid.known .genCard:not(.mine){opacity:.45}.genGrid.onlyMine .genCard:not(.mine){display:none}
 </style>
 <style id="savo-miners-world-css">
@@ -883,12 +886,13 @@ body.kgOn .kgHome{display:none}
 
   <section id="nfts" class="panel hidden">
     <h2 class="title">SAVO Fighting Legends · Genesis</h2>
-    <p class="muted">24 original fighter cards on Klever, collection <b>SAVOFL-2RGS</b>: 6 fighters × 4 rarities. <b>Cosmetic only</b>: they give no combat advantage. Every game is the same for everyone, with or without NFTs.</p>
-    <div class="genBar"><span id="genStatus" class="muted">Connect Klever Wallet to see which cards are yours.</span>
+    <p class="muted">24 unique <b>SAVO Genesis NFTs</b> registered on the Klever blockchain (collection <b>SAVOFL-2RGS</b>): 6 fighters × 4 rarities. The images look like fighter cards, but each one is a unique NFT. <b>Cosmetic only</b>: they give no combat advantage. Every game is the same for everyone, with or without NFTs.</p>
+    <div class="genBar"><span id="genStatus" class="muted">Connect Klever Wallet to see which Genesis NFTs are yours.</span>
       <button type="button" class="btn primary" id="genConnect">🔗 Connect Klever Wallet</button>
-      <label class="genMine hidden" id="genMineWrap"><input type="checkbox" id="genMine"> Only my cards</label></div>
+      <label class="genMine hidden" id="genMineWrap"><input type="checkbox" id="genMine"> Only my NFTs</label></div>
     <div class="genGrid" id="genGrid" aria-live="polite"></div>
-    <p class="notice">Viewing your cards only reads your public address: SAVO LEGENDS never asks you to sign or pay for this. Cards are traded on <a href="https://hub.xport.app/collections/SAVOFL-2RGS" target="_blank" rel="noopener noreferrer">XPort ↗</a>, outside the game.</p>
+    <div class="card hidden" id="genAdmin" style="margin-top:14px"><div class="row"><h3 class="title">🔐 Genesis admin panel (read only)</h3><span class="tag" id="gaState">—</span></div><div id="gaBody"></div></div>
+    <p class="notice">Viewing your NFTs only reads your public address: SAVO LEGENDS never asks you to sign or pay for this. Genesis NFTs are traded on <a href="https://hub.xport.app/collections/SAVOFL-2RGS" target="_blank" rel="noopener noreferrer">XPort ↗</a>, outside the game.</p>
   </section>
 
   <section id="shop" class="panel hidden">
@@ -1689,6 +1693,40 @@ function renderMarketplace(){
 // ---- Shared Trade Hall (server) ----
 const ITEM_NAMES={stone:"Stone",copper:"Copper",iron:"Iron",crystal:"Crystals"};
 function marketToken(){return typeof window.savoSessionToken==="function"?window.savoSessionToken():null;}
+// Genesis admin panel (read only): shown inside the NFT section only to admin wallets (the server decides).
+async function loadGenesisAdmin(){
+  const box=document.getElementById("genAdmin"),body=document.getElementById("gaBody");if(!box||!body)return;
+  const token=marketToken();if(!token){box.classList.add("hidden");return;}
+  let data;
+  try{const r=await fetch(CHAT_API+"/api/admin/genesis",{headers:{"Accept":"application/json","Authorization":"Bearer "+token},cache:"no-store"});
+    // Shown only when the server confirms an admin. Any other answer (not an admin, a server without this
+    // route yet, an error) keeps it hidden, so ordinary players never see it.
+    if(!r.ok){box.classList.add("hidden");return;}
+    data=await r.json();if(!data||!data.ok||!data.status){box.classList.add("hidden");return;}}
+  catch(e){box.classList.add("hidden");return;}
+  box.classList.remove("hidden");body.textContent="";
+  const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
+  const short=w=>w.slice(0,8)+"…"+w.slice(-4);
+  const st=data.status||{};
+  document.getElementById("gaState").textContent=st.enabled?"VIP ON":st.testMode?"VIP test mode":"VIP OFF";
+  const grid=el("div","gaGrid");
+  [["NFTs sold",data.sold+" / "+data.supply],["Available",String(data.available)],["VIP orders",String(data.totals.orders)+" ("+data.totals.delivered+" paid)"],["Discount given",data.totals.discountKlv+" KLV"]]
+    .forEach(([k,v])=>{const m=el("div","metric",k);m.appendChild(el("strong","",v));grid.appendChild(m);});
+  body.appendChild(grid);
+  body.appendChild(el("p","muted","Discounts: "+data.discounts.map(d=>d.rarity+" "+d.percent+"%").join(" · ")+" · one card per wallet at a time (lock "+st.lockHours+" h) · database table "+(st.tableReady?"ready":"NOT created yet (migration 0008 pending)")+"."));
+  if(data.chainError)body.appendChild(el("p","notice","Could not read every owner from the blockchain right now ("+data.chainError+")."));
+  const wrap=el("div","gaWrap"),t=el("table","gaTable"),head=el("tr");["#","Fighter","Rarity","VIP","Owner"].forEach(h=>head.appendChild(el("th","",h)));t.appendChild(head);
+  for(const c of data.cards){const tr=el("tr");tr.appendChild(el("td","",String(c.nonce).padStart(2,"0")));tr.appendChild(el("td","",c.fighter));tr.appendChild(el("td","",c.rarity));tr.appendChild(el("td","","−"+c.discountPercent+"%"));
+    tr.appendChild(el("td","",c.owners.length?c.owners.map(o=>o.treasury?"Treasury (unsold)":short(o.wallet)+(o.quantity>1?" ×"+o.quantity:"")).join(", "):"—"));t.appendChild(tr);}
+  wrap.appendChild(t);body.appendChild(el("h3","title","The 24 Genesis NFTs"));body.appendChild(wrap);
+  body.appendChild(el("h3","title","Latest VIP discounts"));
+  if(!data.uses.length)body.appendChild(el("p","muted","No VIP discount used yet."));
+  else{const w2=el("div","gaWrap"),t2=el("table","gaTable"),h2=el("tr");["When (UTC)","Wallet","NFT","Store","Price","Status"].forEach(h=>h2.appendChild(el("th","",h)));t2.appendChild(h2);
+    for(const u of data.uses.slice(0,30)){const tr=el("tr");tr.appendChild(el("td","",new Date(u.at*1000).toISOString().slice(0,16).replace("T"," ")));tr.appendChild(el("td","",short(u.wallet)));
+      tr.appendChild(el("td","","#"+u.card+" "+u.rarity));tr.appendChild(el("td","",u.source==="swamp-weapon"?"Swamp weapon":"Shop"));tr.appendChild(el("td","",u.paidKlv+" KLV (was "+u.listKlv+", −"+u.discountPercent+"%)"));tr.appendChild(el("td","",u.status));t2.appendChild(tr);}
+    w2.appendChild(t2);body.appendChild(w2);}
+  body.appendChild(el("p","notice","Read only: this panel never changes anything, signs nothing and sends no payment."));
+}
 async function loadMarketBoard(){
   const board=$("marketBoard");if(!board)return;
   try{
@@ -1886,6 +1924,8 @@ async function loadShop(){
     $("shopState").textContent=shopEnabled?(data.testMode?"Test mode":"Open"):"Closed";
     if(shopEnabled&&data.testMode)$("shopStatus").textContent="Test mode: the shop is open only for this wallet. Payments are real KLV.";
     if(!shopEnabled)$("shopStatus").textContent="The shop is not open yet. Prices will be announced soon.";
+    const vip=data.vip&&data.vip.active?data.vip:null;
+    if(shopEnabled&&vip)$("shopStatus").textContent=(data.testMode?"Test mode · ":"")+"🏅 Genesis NFT Holder: your "+vip.rarity+" Genesis NFT #"+vip.card+" gives −"+vip.discountPercent+"% on every pack. The server checked it on the blockchain.";
     board.textContent="";
     data.products.forEach(prod=>{
       const card=document.createElement("div");card.className="item";
@@ -1893,6 +1933,7 @@ async function loadShop(){
       const info=document.createElement("span");info.className="muted";
       const mult=Math.min(miningRules.bonusMax,1+Math.log10(1+prod.pickaxes));
       info.textContent=(prod.price_klv?prod.price_klv+" KLV + Klever network fee (about 3 KLV)":"Price coming soon")+" · bonus ×"+mult.toFixed(2)+" on its own (maximum ×"+miningRules.bonusMax+")";
+      if(prod.price_klv&&prod.list_price_klv&&vip){const was=document.createElement("s");was.className="vipWas";was.textContent=prod.list_price_klv+" KLV";const tag=document.createElement("span");tag.className="tag vipTag";tag.textContent="VIP −"+vip.discountPercent+"%";info.prepend(was," ");title.append(" ",tag);}
       if(prod.id==="pickaxes_100"&&prod.price_klv){const best=document.createElement("span");best.className="tag";best.textContent="Best value";title.append(" ",best);}
       const button=document.createElement("button");button.type="button";button.className="btn";
       button.textContent=prod.available?"Buy for "+prod.price_klv+" KLV":"Not available yet";
@@ -3896,9 +3937,9 @@ signInBtn.addEventListener("click", async () => {
   $("kgSavo").addEventListener("click", toWallet);
   $("kgKlv").addEventListener("click", toWallet);
   $("kgNft").addEventListener("click", () => openTab("nfts"));
-  // ---------- Genesis chip: Connect -> Founder (SAVOFL-2RGS cards, cosmetic only; read-only, never signs or pays) ----------
+  // ---------- Genesis chip: Connect -> Genesis NFT Holder (SAVOFL-2RGS NFTs; read-only, never signs or pays) ----------
   const GEN = { api: "https://api.mainnet.klever.org/v1.0", collection: "SAVOFL-2RGS", wallet: null, cards: null, owned: {}, err: "", busy: false };
-  // the 24 cards: nonce = fighter * 4 + rarity + 1 (same order as the minted collection)
+  // the 24 Genesis NFTs: nonce = fighter * 4 + rarity + 1 (same order as the minted collection)
   const GEN_FIGHTERS = [["kenji", "Kenji", "Karate"], ["marcus", "Marcus", "Boxing"], ["lucia", "Lucía", "Jiu-Jitsu"], ["mina", "Mina", "Taekwondo"], ["bruno", "Bruno", "Wrestling"], ["rayan", "Rayan", "Muay Thai"]];
   const GEN_RAR = [["comun", "Common", "common", "★"], ["rara", "Rare", "rare", "★★"], ["epica", "Epic", "epic", "★★★"], ["legendaria", "Legendary", "legendary", "★★★★"]];
   function genGallery() {
@@ -3926,11 +3967,11 @@ signInBtn.addEventListener("click", async () => {
       if (tag) { if (q > 0) tag.textContent = q > 1 ? "Yours ×" + q : "Yours"; else tag.remove(); }
     }
     const kinds = Object.keys(GEN.owned).length;
-    $("genStatus").textContent = !GEN.wallet ? "Connect Klever Wallet to see which cards are yours."
-      : GEN.err ? "Could not read your cards right now (" + GEN.err + "). Try again in a moment."
+    $("genStatus").textContent = !GEN.wallet ? "Connect Klever Wallet to see which Genesis NFTs are yours."
+      : GEN.err ? "Could not read your Genesis NFTs right now (" + GEN.err + "). Try again in a moment."
       : GEN.cards === null ? "Reading your cards…"
-      : GEN.cards > 0 ? "🏅 Genesis Founder · you own " + kinds + " of the 24 cards" + (GEN.cards > kinds ? " (" + GEN.cards + " in total)" : "") + "."
-      : "This wallet has no Genesis cards yet. You can still play everything.";
+      : GEN.cards > 0 ? "🏅 Genesis NFT Holder · you own " + kinds + " of the 24 Genesis NFTs" + (GEN.cards > kinds ? " (" + GEN.cards + " in total)" : "") + "."
+      : "This wallet has no Genesis NFTs yet. You can still play everything.";
     $("genConnect").classList.toggle("hidden", !!GEN.wallet && !GEN.err);
     $("genConnect").textContent = GEN.err ? "⚠️ Try again" : "🔗 Connect Klever Wallet";
     $("genMineWrap").classList.toggle("hidden", !(known && GEN.cards > 0));
@@ -3939,10 +3980,10 @@ signInBtn.addEventListener("click", async () => {
     const c = $("kgGen"), founder = GEN.cards > 0, failed = GEN.wallet && GEN.err;
     c.classList.toggle("founder", founder);
     $("kgGenIc").textContent = founder ? "🏅" : failed ? "⚠️" : GEN.wallet ? "✅" : "🔗";
-    $("kgGenLbl").textContent = founder || failed ? "GENESIS" : "WALLET";
-    $("kgGenVal").textContent = founder ? "Founder" : failed ? "Retry" : GEN.wallet ? (GEN.cards === 0 ? "Linked" : "…") : "Connect";
-    c.title = founder ? "Genesis Founder" : failed ? "Could not read your Genesis cards (" + GEN.err + "). Tap to try again." : GEN.wallet ? "Wallet linked · no Genesis cards" : "Connect Klever Wallet";
-    c.setAttribute("aria-label", founder ? "Genesis Founder: " + GEN.cards + " Genesis cards (cosmetic)" : failed ? "Could not read Genesis cards, tap to try again" : GEN.wallet ? "Klever Wallet connected" : "Connect Klever Wallet");
+    $("kgGenLbl").textContent = founder || failed ? "GENESIS NFT" : "WALLET";
+    $("kgGenVal").textContent = founder ? "Holder" : failed ? "Retry" : GEN.wallet ? (GEN.cards === 0 ? "Linked" : "…") : "Connect";
+    c.title = founder ? "Genesis NFT Holder" : failed ? "Could not read your Genesis NFTs (" + GEN.err + "). Tap to try again." : GEN.wallet ? "Wallet linked · no Genesis NFTs" : "Connect Klever Wallet";
+    c.setAttribute("aria-label", founder ? "Genesis NFT Holder: " + GEN.cards + " Genesis NFTs" : failed ? "Could not read Genesis NFTs, tap to try again" : GEN.wallet ? "Klever Wallet connected" : "Connect Klever Wallet");
     $("kgNftVal").textContent = GEN.cards > 0 ? String(GEN.cards) : "View";
     genFit(); genGallery();
   }
@@ -3995,6 +4036,9 @@ signInBtn.addEventListener("click", async () => {
   $("genConnect").addEventListener("click", genConnect);
   $("genMine").addEventListener("change", genGallery);
   if (window.MutationObserver) new MutationObserver(genGallery).observe($("nfts"), { attributes: true, attributeFilter: ["class"] });
+  // Admin wallets also see the read-only Genesis admin panel there (the server decides who is an admin).
+  if (window.MutationObserver) new MutationObserver(() => { if (!$("nfts").classList.contains("hidden") && typeof window.loadGenesisAdmin === "function") window.loadGenesisAdmin(); })
+    .observe($("nfts"), { attributes: true, attributeFilter: ["class"] });
   window.savoGenesis = { load: genLoad, fit: genFit, get state() { return { wallet: GEN.wallet, cards: GEN.cards, err: GEN.err }; } };
   $("kgMail").addEventListener("click", () => openTab("rewards", "dmPanel"));
   $("kgHome").addEventListener("click", goHome);
@@ -4631,7 +4675,7 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${(wd === 2 ? [55, 60, 70,
       const W0 = WEAPONS[id], srv = byId[id] || {}, owned = OWNED.has(id);
       let btn;
       if (owned) btn = `<button type="button" class="sdCardBtn" disabled>\u2714 Owned</button>`;
-      else if (srv.available && srv.price_klv) btn = `<button type="button" class="sdCardBtn go" data-sd="wbuy" data-w="${id}" ${shopBusy ? "disabled" : ""}>${esc(srv.price_klv)} KLV</button>`;
+      else if (srv.available && srv.price_klv) btn = `<button type="button" class="sdCardBtn go" data-sd="wbuy" data-w="${id}" ${shopBusy ? "disabled" : ""}>${srv.list_price_klv ? `<s style="opacity:.6">${esc(srv.list_price_klv)}</s> ` : ""}${esc(srv.price_klv)} KLV</button>`;
       else btn = `<button type="button" class="sdCardBtn" disabled>${loading ? "\u2026" : "Soon"}</button>`;
       rows += `<div class="sdUp sdW" data-wid="${id}"><i class="ic">${WICON[id]}</i><div class="tx"><b>${W0.name}</b><span>${W0.style} \u00b7 not stronger than the rifle</span></div>${btn}</div>`;
     }
