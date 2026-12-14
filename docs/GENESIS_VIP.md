@@ -32,6 +32,12 @@ Riesgo que queda: el servidor confía en la API pública de Klever (`api.mainnet
 3. Para todos: `GENESIS_VIP_ENABLED=true`.
 Sin el paso 1 el descuento se queda apagado aunque se activen las variables.
 
+### Cómo aplicar la migración 0008 (revisión de la base de datos del 2026-12-14)
+La base de datos de producción (`savo-legends-db`) no tiene la tabla `d1_migrations`: las migraciones anteriores se aplicaron a mano. Comprobado en solo lectura: la tabla `genesis_vip_uses` no existe, y `shop_orders` tiene las columnas que usa el VIP (`id`, `status`, `tx_hash`), así que no hay que cambiarla.
+1. **A mano, nunca con el comando automático.** Se aplica en Cloudflare → D1 → `savo-legends-db` → Console, pegando solo el contenido de `0008_genesis_vip.sql`. Nunca usar `wrangler d1 migrations apply`: al no encontrar `d1_migrations` intentaría aplicar otra vez todas las migraciones desde la 0001.
+2. **Antes, apuntar el punto de restauración.** D1 guarda el historial de la base de datos (Time Travel): en la misma consola, su ayuda indica cómo obtener el marcador (bookmark) del momento actual y cómo volver a él con `/restore`. Si algo saliera mal, se restaura ese marcador.
+3. **Después, comprobarlo en solo lectura:** `SELECT name FROM sqlite_master WHERE name LIKE '%genesis%';` debe mostrar `genesis_vip_uses` y sus dos índices.
+
 ## Pruebas
 - Servidor: `node --test worker/tests/genesis-vip.test.mjs` (15 pruebas con blockchain simulada) y la batería completa `node --test worker/tests/*.test.mjs signer/tests/*.test.mjs`.
 - Pantalla: `python3 tests/browser/genesis_vip_ui.py .` (rama de la web).
