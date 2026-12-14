@@ -38,8 +38,11 @@ ONCHAIN = [
     {"step": "Mint 1 -> SAVOFL-2RGS/1", "block": 35065440, "fee_klv": 4, "tx": "776cd06efd5b6fece4d9bc1c31987dc25a5dc4a2e35677ad5c57d8bb4745e9b1"},
     {"step": "UpdateMetadata SAVOFL-2RGS/1 (data/1.json)", "block": 35065808, "fee_klv": 13.52},
     {"step": "UpdateURIs metadata -> METADATA_URI", "block": 35066175, "fee_klv": 4},
+    {"step": "Mint 1 -> SAVOFL-2RGS/2 (no UpdateMetadata: shown via URI metadata)", "tx": "033c4df6ac2ecf440d0aa809bacb40c537d4db016284d60e4dd3371df155c087"},
+    {"step": "Mint 22 -> SAVOFL-2RGS/3..24 (no UpdateMetadata)", "tx": "7b8c99a6c496d8af165e0f8493d2a7fa3ab7194a183f32c0249a8f1c70ce9fdc"},
 ]
-MINTED = [1]   # cards that exist on chain
+MINTED = list(range(1, 25))   # cards that exist on chain (max supply reached)
+METADATA_ON_CHAIN = [1]       # only card 1 also has its Data stored on chain; all 24 read it from METADATA_URI/<nonce>
 MIME = "application/json"
 POSE = {"guard": "Guardia", "special": "Golpe especial"}
 LOOK = {  # background, frame and effects of each rarity, as drawn by make_nft.py
@@ -112,14 +115,14 @@ def build(repo):
             "owner": OWNER, "max_supply": 24, "logo": GATEWAY + "savo-logo.jpg", "uris": {"metadata": METADATA_URI},
             "royalties": {"address": OWNER, "market_percentage": 3, "market_fixed": 0, "transfer_fixed": 0, "ito_percentage": 0, "ito_fixed": 0},
             "properties": {"canFreeze": False, "canWipe": False, "canPause": False, "canMint": True, "canBurn": True, "canChangeOwner": True, "canAddRoles": True},
-            "minted": len(MINTED), "minted_nonces": MINTED, "metadata_on_chain": MINTED, "transactions": ONCHAIN,
+            "minted": len(MINTED), "minted_nonces": MINTED, "metadata_on_chain": METADATA_ON_CHAIN, "transactions": ONCHAIN,
         },
         "ipfs": {"cid": CID, "gateway": GATEWAY, "files": 25, "metadata_cid": METADATA_CID, "metadata_uri": METADATA_URI, "metadata_files": 24},
         "rarities": {RARITIES[k][0].capitalize(): RARITIES[k][1] for k in RARITIES},
         "fighters": [f[1] for f in FIGHTERS],
         "count": n,
         "cosmetic_only": True,
-        "not_set_yet": ["price", "minting cards 2-24 (needs the owner's express authorization; waiting for Klever support about Klever Wallet)", "StopNFTMetadataChange (lock, after the 24 are checked)"],
+        "not_set_yet": ["price", "Klever Wallet image (shows a placeholder; ticket sent to Klever support; XPort shows the images)", "StopNFTMetadataChange (lock, after the 24 are checked)"],
         "tokens": tokens,
     }
     dump(os.path.join(out, "collection.json"), coll)

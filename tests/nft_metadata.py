@@ -34,17 +34,17 @@ kv = coll["klever"]
 ok("collection matches Klever: SAVOFL-2RGS, SAVOFightingLegends, NonFungible, max 24, project wallet, logo on IPFS", kv["collection_id"] == "SAVOFL-2RGS" and kv["name"] == "SAVOFightingLegends" and re.fullmatch(r"[A-Za-z0-9]{1,32}", kv["name"]) and re.fullmatch(r"[A-Z0-9]{3,10}", kv["ticker"]) and kv["ticker"] == coll["ticker"] == "SAVOFL" and kv["type"] == "NonFungible" and kv["max_supply"] == 24 and kv["owner"] == coll["owner"] == OWNER and kv["logo"] == GW + "savo-logo.jpg")
 ok("royalties as created: 3 % market to the project wallet, everything else 0", kv["royalties"] == {"address": OWNER, "market_percentage": 3, "market_fixed": 0, "transfer_fixed": 0, "ito_percentage": 0, "ito_fixed": 0})
 ok("properties as created: no freeze, wipe or pause", kv["properties"] == {"canFreeze": False, "canWipe": False, "canPause": False, "canMint": True, "canBurn": True, "canChangeOwner": True, "canAddRoles": True})
-ok("only card 1 minted (owner-signed test), no price, cards 2-24 need the owner's authorization",
-   kv["minted"] == 1 and kv["minted_nonces"] == [1] and kv["metadata_on_chain"] == [1]
-   and [t["klever"]["minted"] for t in toks] == [True] + [False] * 23
-   and all('"price"' not in json.dumps(t) for t in toks) and "price" in coll["not_set_yet"]
-   and any("2-24" in s and "authorization" in s for s in coll["not_set_yet"]))
+ok("all 24 minted (max supply reached), Data on chain only for card 1, no price",
+   kv["minted"] == 24 == kv["max_supply"] and kv["minted_nonces"] == list(range(1, 25)) and kv["metadata_on_chain"] == [1]
+   and all(t["klever"]["minted"] for t in toks)
+   and all('"price"' not in json.dumps(t) for t in toks) and "price" in coll["not_set_yet"])
 MCID = "bafybeidk536oib72rlh57hgdtlgt57jv5xobilkg22caq6jqgr3obb6qla"; MURI = f"https://gateway.pinata.cloud/ipfs/{MCID}"
 ok("collection URI 'metadata' points to the IPFS folder of the 24 Data files", kv["uris"] == {"metadata": MURI}
    and coll["ipfs"]["metadata_cid"] == MCID and coll["ipfs"]["metadata_files"] == 24
    and all(t["klever"]["metadata_uri"] == f"{MURI}/{t['klever']['nonce']}" for t in toks))
-ok("on-chain record: create, mint 1, update metadata 1, update URIs, in block order", [x["block"] for x in kv["transactions"]] == [35065039, 35065440, 35065808, 35066175]
-   and kv["transactions"][1]["tx"] == "776cd06efd5b6fece4d9bc1c31987dc25a5dc4a2e35677ad5c57d8bb4745e9b1")
+ok("on-chain record: create, mint 1, update metadata 1, update URIs, in block order", [x["block"] for x in kv["transactions"][:4]] == [35065039, 35065440, 35065808, 35066175]
+   and kv["transactions"][1]["tx"] == "776cd06efd5b6fece4d9bc1c31987dc25a5dc4a2e35677ad5c57d8bb4745e9b1"
+   and [x.get("tx", "")[:12] for x in kv["transactions"][4:]] == ["033c4df6ac2e", "7b8c99a6c496"])
 ok("stars match the rarity (1-4)", all(A(t, "Estrellas") == RAR.index(A(t, "Rareza")) + 1 for t in toks))
 lista = open(os.path.join(K, "LISTA.md"), encoding="utf-8").read()
 ok("checklist lists the 24 cards with their NFT id and Data hash", all(f"`SAVOFL-2RGS/{n}`" in lista and f"`{hashlib.sha256(raws[n-1]).hexdigest()[:16]}…`" in lista for n in range(1, 25)))

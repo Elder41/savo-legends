@@ -72,7 +72,7 @@
     "nft_id": "SAVOFL-2RGS/13",
     "nonce": 13,
     "mime": "application/json",
-    "minted": false,
+    "minted": true,
     "metadata_uri": "https://gateway.pinata.cloud/ipfs/bafybeidk536oib72rlh57hgdtlgt57jv5xobilkg22caq6jqgr3obb6qla/13",
     "data_file": "assets/nft/klever/data/13.json",
     "data_bytes": 1248,

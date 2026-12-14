@@ -33,9 +33,32 @@
       "canChangeOwner": true,
       "canAddRoles": true
     },
-    "minted": 1,
+    "minted": 24,
     "minted_nonces": [
-      1
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24
     ],
     "metadata_on_chain": [
       1
@@ -61,6 +84,14 @@
         "step": "UpdateURIs metadata -> METADATA_URI",
         "block": 35066175,
         "fee_klv": 4
+      },
+      {
+        "step": "Mint 1 -> SAVOFL-2RGS/2 (no UpdateMetadata: shown via URI metadata)",
+        "tx": "033c4df6ac2ecf440d0aa809bacb40c537d4db016284d60e4dd3371df155c087"
+      },
+      {
+        "step": "Mint 22 -> SAVOFL-2RGS/3..24 (no UpdateMetadata)",
+        "tx": "7b8c99a6c496d8af165e0f8493d2a7fa3ab7194a183f32c0249a8f1c70ce9fdc"
       }
     ]
   },
@@ -90,7 +121,7 @@
   "cosmetic_only": true,
   "not_set_yet": [
     "price",
-    "minting cards 2-24 (needs the owner's express authorization; waiting for Klever support about Klever Wallet)",
+    "Klever Wallet image (shows a placeholder; ticket sent to Klever support; XPort shows the images)",
     "StopNFTMetadataChange (lock, after the 24 are checked)"
   ],
   "tokens": [
