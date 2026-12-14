@@ -398,6 +398,13 @@ with sync_playwright() as p:
     rposes = pr.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); SFL.press('kick');
       for (let i = 0; i < 40; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
     ok(f"Rayan kicks with his kick picture ({rposes})", "Rayan:kick" in rposes and not perrs)
+    ok("Rayan's hit picture loads (1024x1024)", pr.evaluate("[SFL.SPRITES.R.hit.naturalWidth, SFL.SPRITES.R.hit.naturalHeight]") == [1024, 1024])
+    rh = pose_feet(REPO + "/assets/fighting/rayan_04_hit.png")
+    ok(f"rayan_04_hit lines up with his guard: feet middle {rh[0]:.0f}, floor {rh[1]} (no jump)", abs(rh[0] - 512) <= 25 and abs(rh[1] - 974) <= 2)
+    pr.wait_for_timeout(300); calm(pr)
+    rposes = pr.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); f.state = 'hit'; f.stun = 0.3;
+      for (let i = 0; i < 40; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
+    ok(f"Rayan shows his hit picture when he is hit ({rposes})", "Rayan:hit" in rposes and not perrs)
     pr.close()
     # controls: inside the screen and not on top of each other
     def boxes():
