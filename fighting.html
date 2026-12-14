@@ -59,7 +59,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .clock{width:82px;flex:0 0 auto;text-align:center;border-radius:0 0 14px 14px;background:linear-gradient(180deg,#2a1650,#0d0720);border:2px solid #f3c96b;border-top:0;margin-top:calc(-4px - var(--st));padding:calc(3px + var(--st)) 0 4px;box-shadow:0 4px 12px rgba(0,0,0,.6)}
 .clock small{display:block;font-size:10px;font-weight:900;color:#ffe39a;letter-spacing:.5px}
 .clock b{display:block;font-size:30px;line-height:30px;text-shadow:0 2px 0 #000}
-#pauseBtn{pointer-events:auto;margin-top:2px;width:30px;height:20px;border-radius:6px;background:rgba(255,255,255,.12);font-size:11px;font-weight:900}
+#pauseBtn{pointer-events:auto;margin-top:2px;width:30px;height:20px;border-radius:6px;background:rgba(255,255,255,.12);font-size:11px;font-weight:900;position:relative}
+#pauseBtn::after{content:"";position:absolute;left:50%;top:50%;width:48px;height:48px;transform:translate(-50%,-50%)}  /* owner 2026-12-14: same look, finger-sized (44x44+) touch area */
 .team{position:absolute;top:calc(68px + var(--st));display:flex;flex-direction:column;gap:3px}
 .team.l{left:calc(6px + var(--sl))}
 .team.r{right:calc(6px + var(--sr));align-items:flex-end}
@@ -138,8 +139,9 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .logo small{display:inline-block;margin-top:5px;font-family:Nunito,sans-serif;font-weight:900;font-size:10px;padding:2px 9px;border-radius:999px;background:#6a2ad6}
 .hint{font-size:12px;font-weight:800;color:#d9c8ff;text-align:center;margin:6px 0}
 .hint b{color:#ffe39a}
-#cards{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;width:100%;max-width:980px}
-.card{position:relative;width:min(132px,15.2vw);min-width:96px;border-radius:12px;padding:3px;background:var(--gold);box-shadow:0 5px 14px rgba(0,0,0,.6)}
+#cards{display:flex;gap:8px;justify-content:center;flex-wrap:nowrap;width:100%;max-width:980px}
+/* owner 2026-12-14: the six cards stay in one row; on narrow screens (iPhone SE, notch side margins) they shrink instead of wrapping */
+.card{position:relative;flex:0 1 min(132px,15.2vw);min-width:0;border-radius:12px;padding:3px;background:var(--gold);box-shadow:0 5px 14px rgba(0,0,0,.6)}
 .card>div{border-radius:10px;overflow:hidden;background:linear-gradient(180deg,#2a1650,#0d0720);height:100%}
 .card canvas{width:100%;aspect-ratio:1/1;display:block}
 .card p{padding:3px 6px 6px;text-align:center}

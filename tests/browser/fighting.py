@@ -459,6 +459,17 @@ with sync_playwright() as p:
       for (let i = 0; i < 120 && f.state === 'attack'; i++) { const p = SFL.spriteOf(f).pose; if (seen[seen.length - 1] !== p) seen.push(p); await new Promise(r => requestAnimationFrame(r)); } return seen; }""")
     ok(f"Rayan's Elbow Storm shows elbow, knee, finishing high kick ({sposes})", [p for p in sposes if p != "guard"] == ["elbow", "knee", "special"] and not perrs)
     pr.close()
+    # owner 2026-12-14: team select fits small phones (iPhone SE) and the notch side margins: six cards in one row, FIGHT visible without scrolling
+    for (w, h, inset) in [(667, 375, 0), (844, 390, 0), (932, 430, 0), (844, 390, 47), (932, 430, 59)]:
+        ps, _ = page(b, w, h); ps.goto(URL); ps.wait_for_timeout(200)
+        if inset: ps.evaluate(f"document.documentElement.style.setProperty('--sl','{inset}px'); document.documentElement.style.setProperty('--sr','{inset}px')")
+        ps.wait_for_timeout(200)
+        sl = ps.evaluate("""(() => { const c = [...document.querySelectorAll('.card')].map(e => e.getBoundingClientRect()), f = document.getElementById('fightBtn').getBoundingClientRect();
+          return { rows: new Set(c.map(r => Math.round(r.top))).size, w: Math.round(c[0].width), left: c[0].left, right: c[5].right, fight: f.bottom }; })()""")
+        ok(f"{w}x{h} (side margin {inset}): select shows the six fighters in one row and FIGHT without scrolling {sl}", sl["rows"] == 1 and sl["left"] >= 0 and sl["right"] <= w and sl["fight"] <= h)
+        if (w, inset) == (844, 0): ok("iPhone 13 size without margins keeps the same card size (128 px)", sl["w"] == 128)
+        if (w, inset) == (932, 0): ok("Pro Max size without margins keeps the same card size (132 px)", sl["w"] == 132)
+        ps.close()
     # controls: inside the screen and not on top of each other
     def boxes():
         return pg.evaluate("[...document.querySelectorAll('#controls .ctl')].map(e=>{const r=e.getBoundingClientRect();return [e.id,r.left,r.top,r.right,r.bottom]})")
@@ -467,6 +478,10 @@ with sync_playwright() as p:
         bx = boxes(); inside = all(l >= 0 and t >= 0 and r <= w + 0.5 and bt <= h + 0.5 for _, l, t, r, bt in bx)
         over = [(a[0], c[0]) for i, a in enumerate(bx) for c in bx[i + 1:] if a[1] < c[3] - 2 and c[1] < a[3] - 2 and a[2] < c[4] - 2 and c[2] < a[4] - 2]
         ok(f"{w}x{h}: 7 controls on screen, none overlapping {over}", len(bx) == 7 and inside and not over)
+        # owner 2026-12-14: the pause button keeps its look but takes taps in a 44x44 square (or bigger) around it
+        pz = pg.evaluate("""(() => { const r = document.getElementById('pauseBtn').getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+          return [Math.round(r.width), Math.round(r.height), [[-21,-21],[21,-21],[-21,21],[21,21],[0,-21],[0,21],[-21,0],[21,0]].every(([dx, dy]) => { const e = document.elementFromPoint(cx + dx, cy + dy); return !!e && !!e.closest('#pauseBtn'); })]; })()""")
+        ok(f"{w}x{h}: pause button looks the same ({pz[0]}x{pz[1]}) and takes taps in a 44x44 square", pz[:2] == [30, 20] and pz[2])
     pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(250)
     ok("phone upright: asks to turn it sideways", pg.is_visible("#rotate"))
     ok("no page errors", not errs); print(errs[:3]) if errs else None
