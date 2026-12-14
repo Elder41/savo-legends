@@ -287,29 +287,34 @@ const ROSTER = [
     mods: { kick: 1.08, combo: 1.08 }, special: "Crystal Roundhouse", seq: ["kick", "punch", "kick"], fx: "#c07aff", fxStyle: "crystal",
     // Pose art from the owner, made with tools/fighting/prep_sprite.py (same scale and feet point in every pose).
     sprite: { poses: { guard: "assets/fighting/kenji_01_guardia.png", punch: "assets/fighting/kenji_02_punch.png", kick: "assets/fighting/kenji_03_kick.png", hit: "assets/fighting/kenji_04_hit.png", down: "assets/fighting/kenji_05_down.png", elbow: "assets/fighting/kenji_06_elbow.png", knee: "assets/fighting/kenji_07_knee.png", special: "assets/fighting/kenji_08_special.png" }, portrait: "assets/fighting/kenji_portrait.png", charH: 850, feet: 974 },
-    alt: { name: "Daiki", sprite: null, top: "#2b2233", trim: "#d8232f", pants: "#2b2233", belt: "#d8232f", hair: "short", hairC: "#4a2412", emblem: false } },
+    alt: { name: "Daiki", skey: "K2", sprite: { poses: { guard: "assets/fighting/daiki_01_guardia.webp", punch: "assets/fighting/daiki_02_punch.webp", kick: "assets/fighting/daiki_03_kick.webp", hit: "assets/fighting/daiki_04_hit.webp", down: "assets/fighting/daiki_05_down.webp", elbow: "assets/fighting/daiki_06_elbow.webp", knee: "assets/fighting/daiki_07_knee.webp", special: "assets/fighting/daiki_08_special.webp" }, portrait: "assets/fighting/daiki_portrait.webp", charH: 850, feet: 974 }, fxStyle: null, top: "#2b2233", trim: "#d8232f", pants: "#2b2233", belt: "#d8232f", hair: "short", hairC: "#4a2412", emblem: false } },
   { id: "B", name: "Marcus", style: "Boxing", skin: "#8a5634", top: null, pants: "#c0262d", shorts: true, pantsTrim: "#f3c96b", belt: "#f3c96b", gloves: "#d8232f", feet: "#f2f2f2", hair: "fade", hairC: "#140b06",
     mods: { punch: 1.3, kick: 0.85, punchSpeed: 0.82 }, special: "Thunder Rush", seq: ["punch", "punch2", "punch"], fx: "#ffd84a",
     sprite: { poses: { guard: "assets/fighting/marcus_01_guardia.png", punch: "assets/fighting/marcus_02_punch.png", hit: "assets/fighting/marcus_03_hit.png", elbow: "assets/fighting/marcus_06_elbow.png", down: "assets/fighting/marcus_04_down.png", kick: "assets/fighting/marcus_05_kick.png", knee: "assets/fighting/marcus_07_knee.png", uppercut: "assets/fighting/marcus_08_uppercut.png", special: "assets/fighting/marcus_09_special.png" }, portrait: "assets/fighting/marcus_portrait.png", charH: 850, feet: 974 },
-    alt: { name: "Dex", sprite: null, skin: "#c98b5e", pants: "#1f5fd6", pantsTrim: "#ffffff", belt: "#ffffff", gloves: "#1f5fd6", hair: "short", hairC: "#2a1408" } },
+    alt: { name: "Dex", skey: "B2", sprite: { poses: { guard: "assets/fighting/dex_01_guardia.webp", punch: "assets/fighting/dex_02_punch.webp", hit: "assets/fighting/dex_03_hit.webp", elbow: "assets/fighting/dex_06_elbow.webp", down: "assets/fighting/dex_04_down.webp", kick: "assets/fighting/dex_05_kick.webp", knee: "assets/fighting/dex_07_knee.webp", uppercut: "assets/fighting/dex_08_uppercut.webp", special: "assets/fighting/dex_09_special.webp" }, portrait: "assets/fighting/dex_portrait.webp", charH: 850, feet: 974 }, skin: "#c98b5e", pants: "#1f5fd6", pantsTrim: "#ffffff", belt: "#ffffff", gloves: "#1f5fd6", hair: "short", hairC: "#2a1408" } },
   { id: "J", name: "Lucía", style: "Jiu-Jitsu", skin: "#d9a27a", top: "#2f6fd6", trim: "#13306b", sleeves: true, long: true, pants: "#2f6fd6", belt: "#6b2fa8", hands: "skin", feet: "skin", hair: "braid", hairC: "#3a1f12",
     sprite: { poses: { guard: "assets/fighting/lucia_01_guardia.png", punch: "assets/fighting/lucia_02_punch.png", kick: "assets/fighting/lucia_03_kick.png", hit: "assets/fighting/lucia_04_hit.png", down: "assets/fighting/lucia_05_down.png", elbow: "assets/fighting/lucia_06_elbow.png", knee: "assets/fighting/lucia_07_knee.png", grab: "assets/fighting/lucia_08_grab.png", special: "assets/fighting/lucia_09_special.png" }, portrait: "assets/fighting/lucia_portrait.png", charH: 850, feet: 974 },
     mods: { grab: 1.45, grabRange: 12 }, special: "Triangle Lock", seq: ["grab", "grab", "grab"], grabSpecial: true, fx: "#4ab8ff",
-    alt: { name: "Ana", sprite: null, skin: "#efc3a0", top: "#24202c", trim: "#8a8a9a", pants: "#24202c", belt: "#c9a227", hairC: "#111111" } },
+    alt: { name: "Ana", skey: "J2", sprite: { poses: { guard: "assets/fighting/ana_01_guardia.webp", punch: "assets/fighting/ana_02_punch.webp", kick: "assets/fighting/ana_03_kick.webp", hit: "assets/fighting/ana_04_hit.webp", down: "assets/fighting/ana_05_down.webp", elbow: "assets/fighting/ana_06_elbow.webp", knee: "assets/fighting/ana_07_knee.webp", grab: "assets/fighting/ana_08_grab.webp", special: "assets/fighting/ana_09_special.webp" }, portrait: "assets/fighting/ana_portrait.webp", charH: 850, feet: 974 }, skin: "#efc3a0", top: "#24202c", trim: "#8a8a9a", pants: "#24202c", belt: "#c9a227", hairC: "#111111" } },
   { id: "T", name: "Mina", style: "Taekwondo", skin: "#f0c9a6", top: "#ffffff", trim: "#15101c", sleeves: true, long: true, pants: "#ffffff", belt: "#15101c", hands: "skin", feet: "skin", hair: "bun", hairC: "#120c10",
     sprite: { poses: { guard: "assets/fighting/mina_01_guardia.png", punch: "assets/fighting/mina_02_punch.png", kick: "assets/fighting/mina_03_kick.png", hit: "assets/fighting/mina_04_hit.png", down: "assets/fighting/mina_05_down.png", elbow: "assets/fighting/mina_06_elbow.png", knee: "assets/fighting/mina_07_knee.png", special: "assets/fighting/mina_08_special.png" }, portrait: "assets/fighting/mina_portrait.png", charH: 850, feet: 974 },
     mods: { kick: 1.2, kickRange: 18, punch: 0.9 }, special: "Tornado Kick", seq: ["kick", "kick", "kick"], airSpecial: true, fx: "#7fe3ff",
-    alt: { name: "Jae", sprite: null, hair: "short", top: "#f4f4f4", trim: "#d8232f", pants: "#1a1a24", belt: "#d8232f", skin: "#e9c2a0" } },
+    alt: { name: "Jae", skey: "T2", sprite: { poses: { guard: "assets/fighting/jae_01_guardia.webp", punch: "assets/fighting/jae_02_punch.webp", kick: "assets/fighting/jae_03_kick.webp", hit: "assets/fighting/jae_04_hit.webp", down: "assets/fighting/jae_05_down.webp", elbow: "assets/fighting/jae_06_elbow.webp", knee: "assets/fighting/jae_07_knee.webp", special: "assets/fighting/jae_08_special.webp" }, portrait: "assets/fighting/jae_portrait.webp", charH: 850, feet: 974 }, hair: "short", top: "#f4f4f4", trim: "#d8232f", pants: "#1a1a24", belt: "#d8232f", skin: "#e9c2a0" } },
   { id: "L", name: "Bruno", style: "Wrestling", skin: "#c98b5e", top: "#1f9d55", singlet: true, pants: "#1f9d55", shorts: true, belt: null, hands: "skin", feet: "#202020", boots: true, hair: "bald", hairC: "#2a1408", beard: true, hpMul: 1.1,
     sprite: { poses: { guard: "assets/fighting/bruno_01_guardia.png", punch: "assets/fighting/bruno_02_punch.png", kick: "assets/fighting/bruno_03_kick.png", hit: "assets/fighting/bruno_04_hit.png", down: "assets/fighting/bruno_05_down.png", elbow: "assets/fighting/bruno_06_elbow.png", knee: "assets/fighting/bruno_07_knee.png", grab: "assets/fighting/bruno_08_grab.png", special: "assets/fighting/bruno_09_special.png" }, portrait: "assets/fighting/bruno_portrait.png", charH: 850, feet: 974 },
     mods: { grab: 1.3, grabRange: 16, punch: 0.95 }, special: "Mountain Slam", seq: ["grab", "grab", "grab"], grabSpecial: true, fx: "#7dff9a",
-    alt: { name: "Goran", sprite: null, skin: "#e8b48a", top: "#c0262d", pants: "#c0262d", hairC: "#5a3a1a" } },
+    alt: { name: "Goran", skey: "L2", sprite: { poses: { guard: "assets/fighting/goran_01_guardia.webp", punch: "assets/fighting/goran_02_punch.webp", kick: "assets/fighting/goran_03_kick.webp", hit: "assets/fighting/goran_04_hit.webp", down: "assets/fighting/goran_05_down.webp", elbow: "assets/fighting/goran_06_elbow.webp", knee: "assets/fighting/goran_07_knee.webp", grab: "assets/fighting/goran_08_grab.webp", special: "assets/fighting/goran_09_special.webp" }, portrait: "assets/fighting/goran_portrait.webp", charH: 850, feet: 974 }, skin: "#e8b48a", top: "#c0262d", pants: "#c0262d", hairC: "#5a3a1a" } },
   { id: "R", name: "Rayan", style: "Muay Thai", skin: "#b97a4e", top: null, pants: "#141018", shorts: true, pantsTrim: "#f3c96b", belt: "#f3c96b", hands: "wraps", wraps: "#f2f2f2", feet: "skin", ankle: "#141018", armband: "#d8232f", tattoo: true, hair: "short", hairC: "#1a0d08",
     sprite: { poses: { guard: "assets/fighting/rayan_01_guardia.png", punch: "assets/fighting/rayan_02_punch.png", kick: "assets/fighting/rayan_03_kick.png", hit: "assets/fighting/rayan_04_hit.png", down: "assets/fighting/rayan_05_down.png", elbow: "assets/fighting/rayan_06_elbow.png", knee: "assets/fighting/rayan_07_knee.png", special: "assets/fighting/rayan_08_special.png" }, portrait: "assets/fighting/rayan_portrait.png", charH: 850, feet: 974 },
     mods: { kick: 1.1, punch: 1.1, elbow: 1.25, knee: 1.25 }, special: "Elbow Storm", seq: ["elbow", "knee", "kick"], fx: "#ff6a3d",
-    alt: { name: "Arthit", skin: "#a8683e", pants: "#d8232f", armband: "#1f5fd6", hairC: "#2a1408", sprite: null } },
+    alt: { name: "Arthit", skin: "#a8683e", pants: "#d8232f", armband: "#1f5fd6", hairC: "#2a1408", skey: "R2", sprite: { poses: { guard: "assets/fighting/arthit_01_guardia.webp", punch: "assets/fighting/arthit_02_punch.webp", kick: "assets/fighting/arthit_03_kick.webp", hit: "assets/fighting/arthit_04_hit.webp", down: "assets/fighting/arthit_05_down.webp", elbow: "assets/fighting/arthit_06_elbow.webp", knee: "assets/fighting/arthit_07_knee.webp", special: "assets/fighting/arthit_08_special.webp" }, portrait: "assets/fighting/arthit_portrait.webp", charH: 850, feet: 974 } } },
 ];
 const BYID = Object.fromEntries(ROSTER.map(d => [d.id, d]));
+// owner 2026-12-14: the rivals (side 2 versions) are recoloured copies of the approved poses (tools/fighting/make_rivals.py).
+// Their pictures are kept under their own key ("K2" = Daiki ...), so a mirror match shows both looks.
+const skey = d => d.skey || d.id;
+const rivalDef = base => Object.assign({}, base, base.alt, { mods: base.mods });
+const ARTDEF = Object.fromEntries(ROSTER.flatMap(d => [d, rivalDef(d)]).filter(d => d.sprite).map(d => [skey(d), d]));
 const MOVES = {
   punch: { t0: 0.07, t1: 0.15, t2: 0.30, dmg: 55, range: 104, stun: 0.26, push: 70, high: true, meter: 7, y: 140 },
   kick: { t0: 0.14, t1: 0.25, t2: 0.50, dmg: 95, range: 138, stun: 0.34, push: 130, meter: 9, y: 120 },
@@ -354,7 +359,7 @@ const OUT = "#170a22";
 
 // ---------------- fighter ----------------
 function makeFighter(base, side) {
-  const def = side === 1 ? Object.assign({}, base, base.alt, { mods: base.mods }) : base;
+  const def = side === 1 ? rivalDef(base) : base;
   const maxHp = Math.round(1000 * (def.hpMul || 1));
   return { def, side, maxHp, hp: maxHp, lagHp: maxHp, out: false, x: 0, y: 0, vx: 0, vy: 0, kb: 0, dir: side === 0 ? 1 : -1,
     state: "idle", t: 0, move: null, mt: 0, hitMask: 0, connected: false, alt: false, meter: 0, stun: 0, downT: 0, inv: 0,
@@ -659,12 +664,12 @@ function youMarker(c, f, now) {
   c.font = "17px 'Lilita One', 'Arial Black', sans-serif"; c.textAlign = "center"; c.lineWidth = 4; c.strokeText("YOU", f.x, y - 14); c.fillStyle = "#fff"; c.fillText("YOU", f.x, y - 14);
 }
 // ---------------- sprite art (picture of the fighter instead of the drawn body) ----------------
-const SPRITES = Q.get("sprites") === "0" ? {} : Object.fromEntries(ROSTER.filter(d => d.sprite).map(d =>
-  [d.id, Object.fromEntries(Object.entries(d.sprite.poses).map(([k, src]) => { const img = new Image(); img.src = src; return [k, img]; }))]));
+const SPRITES = Q.get("sprites") === "0" ? {} : Object.fromEntries(Object.values(ARTDEF).map(d =>
+  [skey(d), Object.fromEntries(Object.entries(d.sprite.poses).map(([k, src]) => { const img = new Image(); img.src = src; return [k, img]; }))]));
 const imgOk = img => img && img.complete && img.naturalWidth > 0;
 // owner 2026-12-14: portraits are crops of the approved guard pictures (tools/fighting/make_portraits.py)
-const PORTRAITS = Q.get("sprites") === "0" ? {} : Object.fromEntries(ROSTER.filter(d => d.sprite && d.sprite.portrait).map(d => {
-  const img = new Image(); img.onload = () => portraitLoaded(d.id); img.src = d.sprite.portrait; return [d.id, img]; }));
+const PORTRAITS = Q.get("sprites") === "0" ? {} : Object.fromEntries(Object.values(ARTDEF).filter(d => d.sprite.portrait).map(d => {
+  const img = new Image(); img.onload = () => portraitLoaded(skey(d)); img.src = d.sprite.portrait; return [skey(d), img]; }));
 // which picture a fighter shows right now (falls back to the guard picture while a pose is missing)
 function spritePose(f) {
   if (f.state === "attack" && (f.move === "punch" || f.move === "kick" || f.move === "elbow" || f.move === "knee" || f.move === "grab")) { const m = MOVES[f.move]; if (f.mt >= m.t0 * 0.6 && f.mt < m.t1 + (m.t2 - m.t1) * 0.5) return f.move; }
@@ -681,7 +686,7 @@ function spritePose(f) {
   return "guard";
 }
 function spriteOf(f) {
-  const sp = f.def.sprite, set = sp && SPRITES[f.def.id]; if (!set || !imgOk(set.guard)) return null;
+  const sp = f.def.sprite, set = sp && SPRITES[skey(f.def)]; if (!set || !imgOk(set.guard)) return null;
   const pose = spritePose(f), img = imgOk(set[pose]) ? set[pose] : set.guard;
   return { sp, img, pose: img === set.guard ? "guard" : pose };
 }
@@ -1065,11 +1070,11 @@ function drawPortrait(canvas, def, side) {
   const c = canvas.getContext("2d"), w = canvas.width;
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, w);
   const g = c.createLinearGradient(0, 0, 0, w); g.addColorStop(0, side === 0 ? "#2a5ab8" : "#b82a3a"); g.addColorStop(1, "#140a26"); c.fillStyle = g; c.fillRect(0, 0, w, w);
-  const pimg = def.sprite && PORTRAITS[def.id];
+  const pimg = def.sprite && PORTRAITS[skey(def)];
   if (pimg && imgOk(pimg)) {                       // the fighter's portrait picture (faces right; mirrored on the right side)
     c.imageSmoothingQuality = "high";
     if (side === 1) { c.translate(w, 0); c.scale(-1, 1); }
-    c.drawImage(pimg, 0, 0, w, w); c.setTransform(1, 0, 0, 1, 0, 0); canvas.dataset.pic = def.id; return true;
+    c.drawImage(pimg, 0, 0, w, w); c.setTransform(1, 0, 0, 1, 0, 0); canvas.dataset.pic = skey(def); return true;
   }
   const f = makeFighter(def, 0); f.def = def; f.dir = side === 0 ? 1 : -1; f.fs = 1; f.pose = Object.assign({}, P.idle);
   const J = joints(f.pose, f.dir), k = w / 52;
@@ -1083,14 +1088,14 @@ function portraitOf(def, side, size) {
   const cnv = document.createElement("canvas"); cnv.width = cnv.height = size; if (drawPortrait(cnv, def, side)) portraitCache.set(key, cnv); return cnv;
 }
 function portraitLoaded(id) {                      // repaint portraits already on screen that were drawn before the picture arrived
-  for (const cnv of document.querySelectorAll(`canvas[data-pid="${id}"]`)) { const src = portraitOf(BYID[id], +cnv.dataset.side, cnv.width); cnv.getContext("2d").drawImage(src, 0, 0, cnv.width, cnv.height); cnv.dataset.pic = src.dataset.pic; }
+  for (const cnv of document.querySelectorAll(`canvas[data-pid="${id}"]`)) { const src = portraitOf(ARTDEF[id], +cnv.dataset.side, cnv.width); cnv.getContext("2d").drawImage(src, 0, 0, cnv.width, cnv.height); cnv.dataset.pic = src.dataset.pic; }
 }
 function buildTeamHud() {
   for (let s = 0; s < 2; s++) {
     const box = $(s === 0 ? "teamL" : "teamR"); box.textContent = "";
     G.teams[s].forEach((f, j) => {
       const m = document.createElement("div"); m.className = "mate"; m.dataset.j = j;
-      const cnv = document.createElement("canvas"); cnv.width = cnv.height = 58; { const src = portraitOf(f.def, s, 58); cnv.getContext("2d").drawImage(src, 0, 0); cnv.dataset.pic = src.dataset.pic; } if (s === 0) { cnv.dataset.pid = f.def.id; cnv.dataset.side = 0; }
+      const cnv = document.createElement("canvas"); cnv.width = cnv.height = 58; { const src = portraitOf(f.def, s, 58); cnv.getContext("2d").drawImage(src, 0, 0); cnv.dataset.pic = src.dataset.pic; } if (f.def.sprite) { cnv.dataset.pid = skey(f.def); cnv.dataset.side = s; }
       const b = document.createElement("b"); b.className = "f"; b.textContent = f.def.id; const bar = document.createElement("i");
       m.append(cnv, b, bar); box.appendChild(m);
     });
@@ -1122,7 +1127,7 @@ function hud(force) {
       lastHud["def" + s] = f;
       $("name" + L).textContent = f.def.name.toUpperCase();
       const st = $("style" + L); st.textContent = f.def.style.toUpperCase(); st.style.background = GCOL[GROUP[f.def.style]];
-      const pc = $("por" + L), c = pc.getContext("2d"); c.clearRect(0, 0, 96, 96); { const src = portraitOf(f.def, s, 96); c.drawImage(src, 0, 0); pc.dataset.pic = src.dataset.pic; } if (s === 0 && f.def.sprite) { pc.dataset.pid = f.def.id; pc.dataset.side = 0; } else delete pc.dataset.pid;
+      const pc = $("por" + L), c = pc.getContext("2d"); c.clearRect(0, 0, 96, 96); { const src = portraitOf(f.def, s, 96); c.drawImage(src, 0, 0); pc.dataset.pic = src.dataset.pic; } if (f.def.sprite) { pc.dataset.pid = skey(f.def); pc.dataset.side = s; } else delete pc.dataset.pid;
     }
     $("hp" + L).style.width = (100 * f.hp / f.maxHp).toFixed(1) + "%";
     $("lag" + L).style.width = (100 * f.lagHp / f.maxHp).toFixed(1) + "%";

@@ -48,7 +48,7 @@ with sync_playwright() as p:
     ok("official temple arena picture is used (1920x1080)", pg.evaluate("[SFL.BG.ready, SFL.BG.img.naturalWidth, SFL.BG.img.naturalHeight]") == [True, 1920, 1080])
     ok("select: 6 original fighters, FIGHT locked until 5 are picked", pg.locator(".card").count() == 6 and pg.is_disabled("#fightBtn"))
     pg.wait_for_function("Object.values(SFL.PORTRAITS).every(i => i.complete && i.naturalWidth > 0)", timeout=8000)
-    ok("6 portrait pictures load (320x320), one per fighter", pg.evaluate("Object.keys(SFL.PORTRAITS).sort().join('') + Object.values(SFL.PORTRAITS).map(i => i.naturalWidth + 'x' + i.naturalHeight).join()") == "BJKLRT" + ",".join(["320x320"] * 6))
+    ok("12 portrait pictures load (320x320), one per fighter and one per rival", pg.evaluate("Object.keys(SFL.PORTRAITS).sort().join() + ' ' + Object.values(SFL.PORTRAITS).map(i => i.naturalWidth + 'x' + i.naturalHeight).join()") == "B,B2,J,J2,K,K2,L,L2,R,R2,T,T2 " + ",".join(["320x320"] * 12))
     cd = pg.evaluate("[...document.querySelectorAll('.card')].map(card => [card.dataset.id, card.querySelector('canvas').dataset.pic])")
     ok(f"select cards (big) show each fighter's portrait picture {cd}", len(cd) == 6 and all(i == p for i, p in cd))
     for i in "KBJTL": pg.tap(f'.card[data-id="{i}"]')
@@ -58,7 +58,8 @@ with sync_playwright() as p:
     hd = pg.evaluate("[[SFL.active(0).def.id, document.getElementById('porL').dataset.pic], ...[...document.querySelectorAll('#teamL canvas')].map((c, j) => [SFL.G.teams[0][j].def.id, c.dataset.pic])]")
     ok(f"HUD top (medium) and team list (small) show the portrait pictures {hd}", len(hd) == 6 and all(i == p for i, p in hd))
     rd = pg.evaluate("[document.getElementById('porR').dataset.pic, ...[...document.querySelectorAll('#teamR canvas')].map(c => c.dataset.pic)]")
-    ok(f"the rivals (Arthit and the others) keep their drawn portraits for now {rd}", len(rd) == 6 and all(p == "" for p in rd))
+    rw = pg.evaluate("[SFL.active(1).def.id + '2', ...SFL.G.teams[1].map(f => f.def.id + '2')]")
+    ok(f"the rivals show their own portrait pictures in the HUD top and team list {rd}", rd == rw and len(rd) == 6)
     ok("fight starts: HUD names, Karate vs Muay Thai advantage shown", pg.inner_text("#nameL") == "KENJI" and pg.inner_text("#nameR") == "ARTHIT" and "Striking beats Clinch" in pg.inner_text("#adv"))
     x0 = pg.evaluate("SFL.active(0).x")
     jb = pg.locator("#joy").bounding_box(); cx, cy = jb["x"] + jb["width"] / 2, jb["y"] + jb["height"] / 2
@@ -117,7 +118,17 @@ with sync_playwright() as p:
     ok(f"lucia_02_punch lines up with her guard: feet middle {lp[0]:.0f}, floor {lp[1]} (no jump)", abs(lp[0] - 512) <= 25 and abs(lp[1] - 974) <= 2)
     fl = pose_feet(REPO + "/assets/fighting/lucia_01_guardia.png")
     ok(f"lucia_01_guardia stands like the other guards: feet middle {fl[0]:.0f}, floor {fl[1]} (512, 974)", abs(fl[0] - 512) <= 2 and abs(fl[1] - 974) <= 2)
-    ok("the rival versions (Daiki, Dex, Ana, Jae, Goran, Arthit) keep the drawn look", pg.evaluate("SFL.ROSTER.filter(d => d.alt && 'sprite' in d.alt).every(d => d.alt.sprite === null)"))
+    # owner 2026-12-14: the six rivals use recoloured copies of the approved poses; the six fighters keep theirs untouched
+    names = {"K": "kenji", "B": "marcus", "J": "lucia", "T": "mina", "L": "bruno", "R": "rayan"}
+    rivals = {"K": "daiki", "B": "dex", "J": "ana", "T": "jae", "L": "goran", "R": "arthit"}
+    pp = pg.evaluate("SFL.ROSTER.map(d => [d.id, d.sprite.poses, d.sprite.portrait, d.alt.sprite.poses, d.alt.sprite.portrait, d.sprite.charH === d.alt.sprite.charH && d.sprite.feet === d.alt.sprite.feet])")
+    ok("the six fighters still use their own approved PNG pictures", all(all(v.startswith(f"assets/fighting/{names[i]}_") and v.endswith(".png") for v in list(m.values()) + [mp]) for i, m, mp, _, _, _ in pp))
+    ok("each rival (Daiki, Dex, Ana, Jae, Goran, Arthit) has the same poses as its fighter, in its own WebP pictures", all(sorted(m) == sorted(r) and all(r[k] == m[k].replace(names[i], rivals[i]).replace(".png", ".webp") for k in m) and rp == f"assets/fighting/{rivals[i]}_portrait.webp" and same for i, m, mp, r, rp, same in pp))
+    pg.wait_for_function("Object.values(SFL.SPRITES).every(s => Object.values(s).every(i => i.complete && i.naturalWidth > 0))", timeout=15000)
+    dims = pg.evaluate("Object.fromEntries(Object.entries(SFL.SPRITES).map(([k, s]) => [k, Object.fromEntries(Object.entries(s).map(([p, i]) => [p, [i.naturalWidth, i.naturalHeight]]))]))")
+    bad = [(i, k) for i in names for k in dims[i] if dims[i + "2"].get(k) != dims[i][k]]
+    ok(f"all 51 rival pictures load, each the same size as the fighter's picture (same place on the floor) {bad}", not bad and sum(len(dims[i + "2"]) for i in names) == 51)
+    ok("Daiki keeps his current special effect (no crystal look from Kenji)", pg.evaluate("(() => { const K = SFL.ROSTER[0]; return Object.assign({}, K, K.alt).fxStyle == null && K.fxStyle === 'crystal'; })()"))
     ok(f"Kenji shows the punch picture while punching, then the guard again ({poses})", "punch:attack" in poses and "guard:idle" in poses)
     pg.wait_for_timeout(600)
     calm(pg); pg.evaluate("SFL.active(0).x = SFL.active(1).x - 300")
@@ -387,7 +398,10 @@ with sync_playwright() as p:
     ok("Rayan's guard picture loads (1024x1024)", pg.evaluate("[SFL.SPRITES.R.guard.naturalWidth, SFL.SPRITES.R.guard.naturalHeight]") == [1024, 1024])
     rg = pose_feet(REPO + "/assets/fighting/rayan_01_guardia.png")
     ok(f"rayan_01_guardia stands like the other guards: feet middle {rg[0]:.0f}, floor {rg[1]} (512, 974)", abs(rg[0] - 512) <= 2 and abs(rg[1] - 974) <= 2)
-    ok("Arthit, the rival version of Rayan, keeps the drawn look", pg.evaluate("SFL.active(1).def.name === 'Arthit' && SFL.spriteOf(SFL.active(1)) === null"))
+    ok("Arthit, the rival version of Rayan, stands in his own recoloured guard picture", pg.evaluate("(() => { const s = SFL.spriteOf(SFL.active(1)); return SFL.active(1).def.name === 'Arthit' && !!s && s.pose === 'guard' && s.img.src.endsWith('arthit_01_guardia.webp'); })()"))
+    aposes = pg.evaluate("""async () => { const f = SFL.active(1), seen = new Set(); f.ai = null; SFL.G.teams[1].forEach(t => t.ai = null);
+      const st = SFL.spriteOf(f); f.state = 'hit'; f.stun = 0.4; for (let i = 0; i < 6; i++) { const s = SFL.spriteOf(f); seen.add(s.pose + ':' + s.img.src.split('/').pop()); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
+    ok(f"Arthit shows his own hit picture when hit ({aposes})", "hit:arthit_04_hit.webp" in aposes)
     pr, perrs = page(b); pr.goto(URL + "?seed=3"); pr.wait_for_timeout(500)
     for i in "RKBJT": pr.tap(f'.card[data-id="{i}"]')
     pr.tap("#fightBtn"); calm(pr)
