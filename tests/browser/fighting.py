@@ -332,6 +332,13 @@ with sync_playwright() as p:
     bposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); SFL.press('kick');
       for (let i = 0; i < 40; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
     ok(f"Bruno kicks with his kick picture ({bposes})", "Bruno:kick" in bposes)
+    bh = pose_feet(REPO + "/assets/fighting/bruno_04_hit.png")
+    ok(f"bruno_04_hit lines up with his guard: feet middle {bh[0]:.0f}, floor {bh[1]} (1034 in the taller picture)", abs(bh[0] - 512) <= 25 and abs(bh[1] - 1034) <= 2)
+    ok("Bruno's hit picture loads (1024x1084, taller for the head thrown back)", pg.evaluate("[SFL.SPRITES.L.hit.naturalWidth, SFL.SPRITES.L.hit.naturalHeight]") == [1024, 1084])
+    pg.wait_for_timeout(300); calm(pg)
+    bposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); f.state = 'hit'; f.stun = 0.3;
+      for (let i = 0; i < 40; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
+    ok(f"Bruno shows his hit picture when he is hit ({bposes})", "Bruno:hit" in bposes)
     # controls: inside the screen and not on top of each other
     def boxes():
         return pg.evaluate("[...document.querySelectorAll('#controls .ctl')].map(e=>{const r=e.getBoundingClientRect();return [e.id,r.left,r.top,r.right,r.bottom]})")
