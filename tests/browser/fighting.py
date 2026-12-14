@@ -417,6 +417,13 @@ with sync_playwright() as p:
     rposes = pr.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); SFL.press('punch');
       for (let i = 0; i < 30; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose + ':' + (f.move || '')); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
     ok(f"Rayan throws his elbow up close with the elbow picture ({rposes})", "Rayan:elbow:elbow" in rposes and not perrs)
+    ok("Rayan's knee picture loads (1024x1084, taller because he stands up)", pr.evaluate("[SFL.SPRITES.R.knee.naturalWidth, SFL.SPRITES.R.knee.naturalHeight]") == [1024, 1084])
+    rq = ankle_from_mid(REPO + "/assets/fighting/rayan_07_knee.png")
+    ok(f"Rayan's knee stands on his guard's back foot ({rq:.0f} vs {rgk:.0f} from the middle), so he does not slide", abs(rq - rgk) <= 10)
+    pr.wait_for_timeout(600); calm(pr); pr.evaluate("SFL.active(1).x = SFL.active(0).x + 70 * SFL.active(0).dir")
+    rposes = pr.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); SFL.press('kick');
+      for (let i = 0; i < 40; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose + ':' + (f.move || '')); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
+    ok(f"Rayan throws his knee up close with the knee picture ({rposes})", "Rayan:knee:knee" in rposes and not perrs)
     pr.close()
     # controls: inside the screen and not on top of each other
     def boxes():
