@@ -359,6 +359,9 @@ with sync_playwright() as p:
       for (let i = 0; i < 40; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose + ':' + (f.move || '')); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
     ok(f"Bruno throws his knee up close with the knee picture ({bposes})", "Bruno:knee:knee" in bposes)
     ok("Bruno's grab picture loads (1024x1024)", pg.evaluate("[SFL.SPRITES.L.grab.naturalWidth, SFL.SPRITES.L.grab.naturalHeight]") == [1024, 1024])
+    ok("Bruno's Mountain Slam picture loads (1024x1024)", pg.evaluate("[SFL.SPRITES.L.special.naturalWidth, SFL.SPRITES.L.special.naturalHeight]") == [1024, 1024])
+    bsp = pose_feet(REPO + "/assets/fighting/bruno_09_special.png")
+    ok(f"bruno_09_special lines up with his guard: feet middle {bsp[0]:.0f}, floor {bsp[1]} (no jump)", abs(bsp[0] - 512) <= 25 and abs(bsp[1] - 974) <= 2)
     bgp = pose_feet(REPO + "/assets/fighting/bruno_08_grab.png")
     ok(f"bruno_08_grab lines up with his guard: feet middle {bgp[0]:.0f}, floor {bgp[1]} (no jump)", abs(bgp[0] - 512) <= 25 and abs(bgp[1] - 974) <= 2)
     pg.wait_for_timeout(600); calm(pg); pg.evaluate("SFL.active(1).x = SFL.active(0).x + 90 * SFL.active(0).dir")
@@ -368,7 +371,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(600); calm(pg); pg.evaluate("const a=SFL.active(0), r=SFL.active(1); r.x = a.x + 300 * a.dir; a.meter = 100"); pg.evaluate("SFL.press('special')"); pg.wait_for_timeout(30)
     sposes = pg.evaluate("""async () => { const f = SFL.active(0), seen = [];
       for (let i = 0; i < 120 && f.state === 'attack'; i++) { const p = SFL.spriteOf(f).pose; if (seen[seen.length - 1] !== p) seen.push(p); await new Promise(r => requestAnimationFrame(r)); } return seen; }""")
-    ok(f"Bruno's Mountain Slam shows his grab picture until the slam pose exists ({sposes})", [p for p in sposes if p != "guard"] == ["grab"])
+    ok(f"Bruno's Mountain Slam shows grab, grab, finishing slam ({sposes})", [p for p in sposes if p != "guard"] == ["grab", "special"])
     # controls: inside the screen and not on top of each other
     def boxes():
         return pg.evaluate("[...document.querySelectorAll('#controls .ctl')].map(e=>{const r=e.getBoundingClientRect();return [e.id,r.left,r.top,r.right,r.bottom]})")
