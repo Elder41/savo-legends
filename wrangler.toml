@@ -61,6 +61,16 @@ NEW_MATERIALS_ENABLED = "true"
 SWAMP_WEAPONS_ENABLED = "true"
 SWAMP_WEAPONS_TEST_WALLETS = "klv1egf0ls9utkgxxn2avnuvq5nzau5jzdd483340eaq3zkjgxvdjrvqxvc4zg"
 SWAMP_WEAPON_PRICES = '{"smg":"25","flamer":"35","harpoon":"50"}'
+# SAVO Genesis VIP (docs/GENESIS_VIP.md): TEST MODE ONLY (owner request, 2026-12-14). GENESIS_VIP_ENABLED is
+# NOT set, so every other player keeps the normal prices and the blockchain is not even asked for them.
+# Only GENESIS_VIP_TEST_WALLETS gets the discount, and only while it holds a SAVOFL-2RGS Genesis NFT.
+# Nothing changes until migration 0008 is applied by hand in the D1 console (without its table the VIP
+# stays off, even for the test wallet). Discounts by rarity: 5 / 6 / 8 / 10 % (defaults in worker.js).
+# The treasury (unsold Genesis NFTs) never gets a discount; admins see the read-only Genesis panel.
+# To turn it off again: remove GENESIS_VIP_TEST_WALLETS.
+GENESIS_VIP_TEST_WALLETS = "klv1egf0ls9utkgxxn2avnuvq5nzau5jzdd483340eaq3zkjgxvdjrvqxvc4zg"
+GENESIS_TREASURY_WALLETS = "klv1ltm53p8dx0v0wa9akl6xtfzl2l65j50lzx4aram4yvcnsc7nz4ks5etfxr"
+GENESIS_ADMIN_WALLETS = "klv1ltm53p8dx0v0wa9akl6xtfzl2l65j50lzx4aram4yvcnsc7nz4ks5etfxr"
 
 # ---- SAVO Lucky Wheel: current state ----------------------------------------------------------------
 # (1) Connection and cron: ACTIVE. The [[services]] binding to the reward signer (savo-rewards-signer,
