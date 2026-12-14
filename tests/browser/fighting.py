@@ -389,6 +389,15 @@ with sync_playwright() as p:
     rposes = pr.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); SFL.press('punch');
       for (let i = 0; i < 30; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
     ok(f"Rayan punches with his punch picture ({rposes})", "Rayan:punch" in rposes and not perrs)
+    ok("Rayan's kick picture loads (1400x1024, wide for the arm and the leg)", pr.evaluate("[SFL.SPRITES.R.kick.naturalWidth, SFL.SPRITES.R.kick.naturalHeight]") == [1400, 1024])
+    def ankle_from_mid(pth):   # standing ankle 74 px above the floor, measured from the middle of the picture
+        al = _np.asarray(_I.open(pth))[..., 3]; w = al.shape[1]; xs = _np.nonzero(al[al.shape[0] - 50 - 74, :w // 2] > 128)[0]; return (xs.min() + xs.max()) / 2 - w / 2
+    rk, rgk = ankle_from_mid(REPO + "/assets/fighting/rayan_03_kick.png"), ankle_from_mid(REPO + "/assets/fighting/rayan_01_guardia.png")
+    ok(f"Rayan's kick stands on his guard's back foot ({rk:.0f} vs {rgk:.0f} from the middle), so he does not slide", abs(rk - rgk) <= 10)
+    calm(pr); pr.evaluate("SFL.active(1).x = SFL.active(0).x + 150 * SFL.active(0).dir")
+    rposes = pr.evaluate("""async () => { const f = SFL.active(0), seen = new Set(); SFL.press('kick');
+      for (let i = 0; i < 40; i++) { seen.add(f.def.name + ':' + SFL.spriteOf(f).pose); await new Promise(r => requestAnimationFrame(r)); } return [...seen]; }""")
+    ok(f"Rayan kicks with his kick picture ({rposes})", "Rayan:kick" in rposes and not perrs)
     pr.close()
     # controls: inside the screen and not on top of each other
     def boxes():

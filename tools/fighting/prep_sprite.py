@@ -42,6 +42,7 @@ Bruno's grab (real transparency, 1254 px picture drawn bigger): --scale 0.75 (he
 Bruno's Mountain Slam (real transparency, 1254 px picture like the grab): --scale 0.75.
 Rayan's guard (1254 px picture): --checker --holes --scale 0.80 (as tall as Kenji).
 Rayan's punch (long arm): --checker --holes --scale 0.80 --width 1200 --height 1084 (feet stay in the middle).
+Rayan's kick: --checker --holes --scale 0.80 --anchor 404 474 --width 1400 (standing foot on his guard's back foot: 286 - 512 + 700), then a checkerboard sliver by the back armband was cut by hand.
 
 --height H  a taller picture (W x H) for a pose that stands higher than 1024 allows at the
 fighter's scale; the floor stays 50 px above the bottom edge (the game reads it that way).
