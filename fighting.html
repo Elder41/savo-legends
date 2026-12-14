@@ -196,6 +196,10 @@ a.btn{text-decoration:none;color:#fff}
 /* owner 2026-12-14: wallet browsers (Klever Wallet) stay upright: "Rotate screen" opens the same game turned 90deg in a frame,
    so the game inside sees a landscape screen; on a phone that does turn, the frame simply fills the screen */
 #rotBtn{margin-top:6px}
+/* owner 2026-12-14: a way home that is always in view on the team select (top left), and Home in the pause menu */
+#homeSel{position:absolute;z-index:6;top:calc(8px + var(--st));left:calc(8px + var(--sl));padding:7px 12px;font-size:13px;min-height:36px;display:flex;align-items:center;gap:4px}
+#homeSel::after{content:"";position:absolute;inset:-6px}
+#select.hidden + #homeSel{display:none}
 html.inrot #rotate,html.inrot #rotBtn{display:none!important}
 #rotFrame{position:fixed;top:0;left:0;border:0;z-index:50;background:#0b0618;transform-origin:0 0}
 /* owner 2026-12-14: easier reading on small phones (iPhone SE size): bigger card text, roomier buttons, controls stay readable over a fighter */
@@ -274,6 +278,7 @@ html.inrot #rotate,html.inrot #rotBtn{display:none!important}
   Keyboard: ← → move, ↑ jump, ↓ crouch, J punch, K kick, L grab, I special, Space block, T tag.</p>
   <div class="row"><a class="btn" href="index.html" target="_top">← SAVO Legends</a></div>
 </div>
+<a class="btn" id="homeSel" href="index.html" target="_top" aria-label="Back to SAVO Legends home">← Home</a>
 
 <div class="screen hidden" id="result">
   <div class="logo f"><b class="goldtxt" id="resTitle">VICTORY!</b><span id="resSub">Team SAVO wins</span></div>
@@ -297,6 +302,7 @@ html.inrot #rotate,html.inrot #rotBtn{display:none!important}
     <button class="btn" id="restartBtn">Restart</button>
     <button class="btn" id="quitBtn">Change team</button>
     <button class="btn" id="soundBtn">🔊 Sound on</button>
+    <a class="btn" id="homeBtn" href="index.html" target="_top">🏠 Home</a>
   </div>
 </div>
 
