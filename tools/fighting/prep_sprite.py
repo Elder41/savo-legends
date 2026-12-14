@@ -40,6 +40,7 @@ Bruno's elbow (real transparency): --scale 0.80 --height 1084 (raised arm).
 Bruno's knee (real transparency, stands up): --scale 0.80 --anchor 302 137 --height 1084 (standing foot on his guard's back foot).
 Bruno's grab (real transparency, 1254 px picture drawn bigger): --scale 0.75 (head checked against his guard).
 Bruno's Mountain Slam (real transparency, 1254 px picture like the grab): --scale 0.75.
+Rayan's guard (1254 px picture): --checker --holes --scale 0.80 (as tall as Kenji).
 
 --height H  a taller picture (W x H) for a pose that stands higher than 1024 allows at the
 fighter's scale; the floor stays 50 px above the bottom edge (the game reads it that way).
