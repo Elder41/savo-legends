@@ -28,6 +28,18 @@ DISPLAY_NAME = "SAVO Fighting Legends"
 OWNER = "klv1ltm53p8dx0v0wa9akl6xtfzl2l65j50lzx4aram4yvcnsc7nz4ks5etfxr"   # SAVO project wallet (public address)
 CID = "bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly"   # IPFS folder: savo-logo.jpg + the 24 cards (pinned on Pinata)
 GATEWAY = f"https://gateway.pinata.cloud/ipfs/{CID}/"   # https address KleverScan accepted (CORS ok); ipfs:// kept as well
+# IPFS folder with files 1..24, each byte-identical to assets/nft/klever/data/<n>.json. Set on the collection as URI "metadata":
+# KleverScan (and wallets) read <uri>/<nonce> for each card's image and data.
+METADATA_CID = "bafybeidk536oib72rlh57hgdtlgt57jv5xobilkg22caq6jqgr3obb6qla"
+METADATA_URI = f"https://gateway.pinata.cloud/ipfs/{METADATA_CID}"
+# What has been signed on mainnet by the owner (2026-12-14), as shown on KleverScan. Full hashes only where read in full.
+ONCHAIN = [
+    {"step": "CreateAsset SAVOFL-2RGS", "block": 35065039, "fee_klv": 20002},
+    {"step": "Mint 1 -> SAVOFL-2RGS/1", "block": 35065440, "fee_klv": 4, "tx": "776cd06efd5b6fece4d9bc1c31987dc25a5dc4a2e35677ad5c57d8bb4745e9b1"},
+    {"step": "UpdateMetadata SAVOFL-2RGS/1 (data/1.json)", "block": 35065808, "fee_klv": 13.52},
+    {"step": "UpdateURIs metadata -> METADATA_URI", "block": 35066175, "fee_klv": 4},
+]
+MINTED = [1]   # cards that exist on chain
 MIME = "application/json"
 POSE = {"guard": "Guardia", "special": "Golpe especial"}
 LOOK = {  # background, frame and effects of each rarity, as drawn by make_nft.py
@@ -78,7 +90,8 @@ def build(repo):
             dump(os.path.join(kdir, f"{n}.json"), data, compact=True)
             raw = open(os.path.join(kdir, f"{n}.json"), "rb").read()
             meta = dict(data, klever={
-                "collection_id": COLLECTION_ID, "nft_id": nft_id, "nonce": n, "mime": MIME,
+                "collection_id": COLLECTION_ID, "nft_id": nft_id, "nonce": n, "mime": MIME, "minted": n in MINTED,
+                "metadata_uri": f"{METADATA_URI}/{n}",
                 "data_file": f"assets/nft/klever/data/{n}.json", "data_bytes": len(raw), "data_sha256": sha256(raw),
             }, properties={
                 "files": [{"uri": GATEWAY + img, "ipfs": f"ipfs://{CID}/{img}", "type": "image/jpeg", "width": 1200, "height": 1600, "sha256": img_hash}],
@@ -96,17 +109,17 @@ def build(repo):
         "owner": OWNER,
         "klever": {
             "network": "mainnet", "collection_id": COLLECTION_ID, "type": "NonFungible", "name": CHAIN_NAME, "ticker": TICKER,
-            "owner": OWNER, "max_supply": 24, "logo": GATEWAY + "savo-logo.jpg", "uris": {},
+            "owner": OWNER, "max_supply": 24, "logo": GATEWAY + "savo-logo.jpg", "uris": {"metadata": METADATA_URI},
             "royalties": {"address": OWNER, "market_percentage": 3, "market_fixed": 0, "transfer_fixed": 0, "ito_percentage": 0, "ito_fixed": 0},
             "properties": {"canFreeze": False, "canWipe": False, "canPause": False, "canMint": True, "canBurn": True, "canChangeOwner": True, "canAddRoles": True},
-            "minted": 0,
+            "minted": len(MINTED), "minted_nonces": MINTED, "metadata_on_chain": MINTED, "transactions": ONCHAIN,
         },
-        "ipfs": {"cid": CID, "gateway": GATEWAY, "files": 25},
+        "ipfs": {"cid": CID, "gateway": GATEWAY, "files": 25, "metadata_cid": METADATA_CID, "metadata_uri": METADATA_URI, "metadata_files": 24},
         "rarities": {RARITIES[k][0].capitalize(): RARITIES[k][1] for k in RARITIES},
         "fighters": [f[1] for f in FIGHTERS],
         "count": n,
         "cosmetic_only": True,
-        "not_set_yet": ["price", "minting (needs the owner's express authorization)", "StopNFTMetadataChange (lock, after the 24 are checked)"],
+        "not_set_yet": ["price", "minting cards 2-24 (needs the owner's express authorization; waiting for Klever support about Klever Wallet)", "StopNFTMetadataChange (lock, after the 24 are checked)"],
         "tokens": tokens,
     }
     dump(os.path.join(out, "collection.json"), coll)

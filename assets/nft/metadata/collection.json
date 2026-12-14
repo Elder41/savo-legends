@@ -13,7 +13,9 @@
     "owner": "klv1ltm53p8dx0v0wa9akl6xtfzl2l65j50lzx4aram4yvcnsc7nz4ks5etfxr",
     "max_supply": 24,
     "logo": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/savo-logo.jpg",
-    "uris": {},
+    "uris": {
+      "metadata": "https://gateway.pinata.cloud/ipfs/bafybeidk536oib72rlh57hgdtlgt57jv5xobilkg22caq6jqgr3obb6qla"
+    },
     "royalties": {
       "address": "klv1ltm53p8dx0v0wa9akl6xtfzl2l65j50lzx4aram4yvcnsc7nz4ks5etfxr",
       "market_percentage": 3,
@@ -31,12 +33,44 @@
       "canChangeOwner": true,
       "canAddRoles": true
     },
-    "minted": 0
+    "minted": 1,
+    "minted_nonces": [
+      1
+    ],
+    "metadata_on_chain": [
+      1
+    ],
+    "transactions": [
+      {
+        "step": "CreateAsset SAVOFL-2RGS",
+        "block": 35065039,
+        "fee_klv": 20002
+      },
+      {
+        "step": "Mint 1 -> SAVOFL-2RGS/1",
+        "block": 35065440,
+        "fee_klv": 4,
+        "tx": "776cd06efd5b6fece4d9bc1c31987dc25a5dc4a2e35677ad5c57d8bb4745e9b1"
+      },
+      {
+        "step": "UpdateMetadata SAVOFL-2RGS/1 (data/1.json)",
+        "block": 35065808,
+        "fee_klv": 13.52
+      },
+      {
+        "step": "UpdateURIs metadata -> METADATA_URI",
+        "block": 35066175,
+        "fee_klv": 4
+      }
+    ]
   },
   "ipfs": {
     "cid": "bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly",
     "gateway": "https://gateway.pinata.cloud/ipfs/bafybeialficgdmrcur5jlu536gd52n6nc7huiphr7ducelukng7gg6sqly/",
-    "files": 25
+    "files": 25,
+    "metadata_cid": "bafybeidk536oib72rlh57hgdtlgt57jv5xobilkg22caq6jqgr3obb6qla",
+    "metadata_uri": "https://gateway.pinata.cloud/ipfs/bafybeidk536oib72rlh57hgdtlgt57jv5xobilkg22caq6jqgr3obb6qla",
+    "metadata_files": 24
   },
   "rarities": {
     "Común": 1,
@@ -56,7 +90,7 @@
   "cosmetic_only": true,
   "not_set_yet": [
     "price",
-    "minting (needs the owner's express authorization)",
+    "minting cards 2-24 (needs the owner's express authorization; waiting for Klever support about Klever Wallet)",
     "StopNFTMetadataChange (lock, after the 24 are checked)"
   ],
   "tokens": [
