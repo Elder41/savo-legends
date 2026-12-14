@@ -477,6 +477,15 @@ with sync_playwright() as p:
         sl = ps.evaluate("""(() => { const c = [...document.querySelectorAll('.card')].map(e => e.getBoundingClientRect()), f = document.getElementById('fightBtn').getBoundingClientRect();
           return { rows: new Set(c.map(r => Math.round(r.top))).size, w: Math.round(c[0].width), left: c[0].left, right: c[5].right, fight: f.bottom }; })()""")
         ok(f"{w}x{h} (side margin {inset}): select shows the six fighters in one row and FIGHT without scrolling {sl}", sl["rows"] == 1 and sl["left"] >= 0 and sl["right"] <= w and sl["fight"] <= h)
+        # owner 2026-12-14: easier reading on iPhone SE; nothing sliced on any size (bottom edge fades, FIGHT stays clear of the fade)
+        lt = ps.evaluate("""(() => { const fs = q => parseFloat(getComputedStyle(document.querySelector(q)).fontSize), bad = [];
+          document.querySelectorAll('.card p, .card p *').forEach(e => { if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) bad.push(e.textContent.slice(0, 16)); });
+          document.querySelectorAll('#select .logo, #select .hint, .card, #select .row, #select .how').forEach(e => { const r = e.getBoundingClientRect(); if (r.left < -0.5 || r.right > innerWidth + 0.5) bad.push('x:' + e.className); });
+          const s = document.getElementById('select'); s.scrollTop = s.scrollHeight; const last = s.querySelector('a.btn').getBoundingClientRect().bottom; s.scrollTop = 0;
+          return { card: [fs('.card p small'), fs('.card p em')], btn: [fs('.seg button'), fs('.btn')], bad, fightClear: document.getElementById('fightBtn').getBoundingClientRect().bottom <= innerHeight - 14, lastClear: last <= innerHeight - 14 }; })()""")
+        ok(f"{w}x{h} (side margin {inset}): no text cut, FIGHT and the last line clear of the bottom fade {lt}", not lt["bad"] and lt["fightClear"] and lt["lastClear"])
+        if w == 667: ok(f"iPhone SE: bigger card text (10 px) and buttons (14/15 px) {lt}", lt["card"] == [10, 10] and lt["btn"] == [14, 15])
+        if w > 700: ok(f"{w}x{h}: card text and buttons keep their size (9 px, 13/14 px)", lt["card"] == [9, 9] and lt["btn"] == [13, 14])
         if (w, inset) == (844, 0): ok("iPhone 13 size without margins keeps the same card size (128 px)", sl["w"] == 128)
         if (w, inset) == (932, 0): ok("Pro Max size without margins keeps the same card size (132 px)", sl["w"] == 132)
         ps.close()
@@ -488,6 +497,8 @@ with sync_playwright() as p:
         bx = boxes(); inside = all(l >= 0 and t >= 0 and r <= w + 0.5 and bt <= h + 0.5 for _, l, t, r, bt in bx)
         over = [(a[0], c[0]) for i, a in enumerate(bx) for c in bx[i + 1:] if a[1] < c[3] - 2 and c[1] < a[3] - 2 and a[2] < c[4] - 2 and c[2] < a[4] - 2]
         ok(f"{w}x{h}: 7 controls on screen, none overlapping {over}", len(bx) == 7 and inside and not over)
+        lb = pg.evaluate("[parseFloat(getComputedStyle(document.querySelector('.ctl b')).fontSize), (() => { const e = document.getElementById('bPunch'), t = e.style.transition; e.style.transition = 'none'; e.classList.add('thru'); const o = getComputedStyle(e).opacity; e.classList.remove('thru'); e.style.transition = t; return +o; })()]")
+        ok(f"{w}x{h}: control labels {lb[0]} px, see-through over a fighter {lb[1]}", lb == ([13, 0.5] if w <= 700 else [12, 0.32]))
         # owner 2026-12-14: the pause button keeps its look but takes taps in a 44x44 square (or bigger) around it
         pz = pg.evaluate("""(() => { const r = document.getElementById('pauseBtn').getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
           return [Math.round(r.width), Math.round(r.height), [[-21,-21],[21,-21],[-21,21],[21,21],[0,-21],[0,21],[-21,0],[21,0]].every(([dx, dy]) => { const e = document.elementFromPoint(cx + dx, cy + dy); return !!e && !!e.closest('#pauseBtn'); })]; })()""")
