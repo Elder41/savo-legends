@@ -159,6 +159,16 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .btn{padding:9px 16px;border-radius:12px;font-weight:900;font-size:14px;background:rgba(20,10,40,.9);border:2px solid #f3c96b}
 .btn.big{font-family:"Lilita One",sans-serif;font-weight:400;font-size:22px;padding:8px 30px;background:linear-gradient(180deg,#ffcf4a,#e0791a);color:#3a1400;border-color:#fff3c4;box-shadow:0 4px 0 #8a3a00,0 6px 16px rgba(0,0,0,.5)}
 .btn.big:disabled{filter:grayscale(1) brightness(.6)}
+/* NFT Genesis cosmetics (owner approval 2026-12-14): rarity frame and tag on the fighter's card, aura in the fight,
+   Genesis Founder badge. Cosmetic only: the same stats for every player, with or without cards. */
+.genBtn{position:relative;box-sizing:border-box;height:13px;line-height:11px;margin-left:6px;font-family:Nunito,sans-serif;font-weight:900;font-size:10px;padding:0 9px;border-radius:999px;background:rgba(20,10,40,.9);color:#fff;border:1px solid #f3c96b;vertical-align:top;margin-top:5px}
+.genBtn::after{content:"";position:absolute;inset:-10px -4px}   /* same height as the FREE TO PLAY pill (keeps the layout), bigger invisible tap area */
+.genBtn.founder{background:linear-gradient(180deg,#ffe08a,#c98a1c);color:#3a1400;border-color:#fff3c4}
+.card.g0{background:linear-gradient(160deg,#ffffff,#b9b9c9 45%,#7d7d92)}
+.card.g1{background:linear-gradient(160deg,#cfe9ff,#4aa8ff 45%,#1c5fb8)}
+.card.g2{background:linear-gradient(160deg,#ecd6ff,#b46bff 45%,#6a2ad6)}
+.card.g3{background:linear-gradient(160deg,#fff1c2,#ffcf4a 40%,#d98a10);box-shadow:0 0 14px rgba(255,207,74,.75),0 5px 14px rgba(0,0,0,.6)}
+.card .gtag{position:absolute;top:6px;left:6px;font-size:9px;font-weight:900;padding:1px 6px;border-radius:6px;background:rgba(10,4,24,.85);color:#fff;pointer-events:none}
 a.btn{text-decoration:none;color:#fff}
 .how{font-size:11px;color:#bba7e6;font-weight:800;text-align:center;margin-top:8px;line-height:15px;max-width:760px}
 .how b{color:#fff}
@@ -246,7 +256,7 @@ a.btn{text-decoration:none;color:#fff}
 
 <div id="loading"><img class="brand" src="assets/branding/savo-logo-oficial.jpg" alt="SAVO"><span>FIGHTING LEGENDS</span><i><b id="loadBar"></b></i></div>
 <div class="screen" id="select">
-  <div class="logo f"><img class="brand" id="brandSel" src="assets/branding/savo-logo-oficial.jpg" alt="SAVO"><span>FIGHTING LEGENDS</span><small>FREE TO PLAY · NO REWARDS</small></div>
+  <div class="logo f"><img class="brand" id="brandSel" src="assets/branding/savo-logo-oficial.jpg" alt="SAVO"><span>FIGHTING LEGENDS</span><small>FREE TO PLAY · NO REWARDS</small><button type="button" class="genBtn" id="genBtn">🃏 Genesis cards</button></div>
   <p class="hint">Tap <b>5 fighters</b> in fighting order. One style stays out: pick your team for the rival!</p>
   <div id="cards"></div>
   <div class="row">
@@ -1210,7 +1220,7 @@ function buildSelect() {
     card.addEventListener("click", () => { audioOn(); const i = picked.indexOf(d.id); if (i >= 0) picked.splice(i, 1); else if (picked.length < 5) picked.push(d.id); refreshSelect(); });
     box.appendChild(card);
   });
-  refreshSelect();
+  refreshSelect(); genesisCards();
 }
 function refreshSelect() {
   document.querySelectorAll("#cards .card").forEach(c => { const i = picked.indexOf(c.dataset.id); c.classList.toggle("sel", i >= 0); c.querySelector(".no").textContent = i >= 0 ? i + 1 : ""; });
@@ -1287,6 +1297,7 @@ function render(now) {
   if (G.mode === "fight" || G.mode === "result") {
     const a = active(0), b = active(1);
     drawShadow(ctx, a); drawShadow(ctx, b);
+    genesisAura(ctx, a, now);
     const order = b.state === "attack" ? [a, b] : [b, a];
     for (const f of order) { const sp = spriteOf(f); if (sp) drawSprite(ctx, f, f.x, FLOOR, sp); else drawFighter(ctx, f, f.x, FLOOR); }
     if (!AUTO && !a.out) youMarker(ctx, a, now);
@@ -1305,6 +1316,94 @@ function frame(now) {
   render(now / 1000);
   requestAnimationFrame(frame);
 }
+
+// ---------------- NFT Genesis cosmetics (owner approval 2026-12-14) ----------------
+// Reads, without any signature, which SAVOFL-2RGS cards the player's Klever wallet holds (public data from
+// the Klever API). A card shows its rarity on that fighter's select card and as an aura in the fight, and
+// any card gives the Genesis Founder badge. COSMETIC ONLY: nothing here changes stats, damage, speed or
+// the computer; players without cards play exactly the same game.
+const GENESIS = {
+  collection: "SAVOFL-2RGS", api: "https://api.mainnet.klever.org/v1.0",
+  sdk: "https://sdk.kleverscan.org/kleverchain-sdk-web-esm-1-0-x.js",
+  order: ["K", "B", "J", "T", "L", "R"],            // card n: fighter order[(n-1)/4], rarity (n-1)%4
+  names: ["Common ★", "Rare ★★", "Epic ★★★", "Legendary ★★★★"],
+  colors: ["#d8d8e6", "#4aa8ff", "#b46bff", "#ffcf4a"],
+  best: {}, wallet: "", busy: false
+};
+function genesisFromNonces(nonces) {
+  const best = {};
+  for (const n of nonces) {
+    if (!Number.isInteger(n) || n < 1 || n > 24) continue;
+    const id = GENESIS.order[Math.floor((n - 1) / 4)], r = (n - 1) % 4;
+    if (!(id in best) || r > best[id]) best[id] = r;
+  }
+  return best;
+}
+async function genesisLoad(wallet) {
+  if (!/^klv1[0-9a-z]{58}$/.test(wallet)) throw new Error("bad address");
+  const nonces = [];
+  for (let page = 1; page <= 3; page++) {
+    const r = await fetch(GENESIS.api + "/address/" + wallet + "/collection/" + GENESIS.collection + "?page=" + page + "&limit=100");
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const j = await r.json(), list = (j && j.data && j.data.collection) || [];
+    for (const c of list) if (c && c.collection === GENESIS.collection && Number(c.balance) > 0) nonces.push(Number(c.nftNonce));
+    const pg = j && j.pagination;
+    if (!pg || !(pg.totalPages > page)) break;
+  }
+  GENESIS.best = genesisFromNonces(nonces); GENESIS.wallet = wallet;
+  try { localStorage.setItem("sflGenesisWallet", wallet); } catch (e) {}
+}
+function genesisCards() {
+  const founder = Object.keys(GENESIS.best).length > 0;
+  document.querySelectorAll("#cards .card").forEach(card => {
+    const r = GENESIS.best[card.dataset.id];
+    card.classList.remove("g0", "g1", "g2", "g3");
+    const old = card.querySelector(".gtag"); if (old) old.remove();
+    if (r === undefined) return;
+    card.classList.add("g" + r);
+    const t = document.createElement("span"); t.className = "gtag"; t.textContent = "Genesis · " + GENESIS.names[r];
+    t.style.color = GENESIS.colors[r]; card.appendChild(t);
+  });
+  const b = $("genBtn");
+  b.classList.toggle("founder", founder);
+  b.textContent = founder ? "🏅 Genesis Founder" : GENESIS.wallet ? "🃏 No Genesis cards" : "🃏 Genesis cards";
+}
+function genesisSay(msg) {
+  const h = document.querySelector("#select .hint"); if (!h) return;
+  if (!h.dataset.orig) h.dataset.orig = h.innerHTML;
+  h.textContent = msg; clearTimeout(genesisSay.t);
+  genesisSay.t = setTimeout(() => { h.innerHTML = h.dataset.orig; }, 6000);
+}
+async function genesisConnect() {
+  if (GENESIS.busy) return; GENESIS.busy = true;
+  genesisSay("Connecting Klever Wallet to look for your Genesis cards (no signature, no payment)...");
+  try {
+    const { web } = await import(GENESIS.sdk);
+    await web.initialize(15000);
+    const wallet = web.getWalletAddress();
+    await genesisLoad(wallet);
+    genesisCards();
+    const n = Object.keys(GENESIS.best).length;
+    genesisSay(n ? "Genesis Founder! Your card fighters glow with their rarity. Cosmetic only: same stats for everyone." : "No SAVOFL-2RGS cards in this wallet. You can still play everything, free.");
+  } catch (e) {
+    genesisSay("Could not read your Genesis cards. Open the game in the Klever Wallet browser and try again.");
+  } finally { GENESIS.busy = false; }
+}
+$("genBtn").addEventListener("click", genesisConnect);
+// A wallet read before is read again at start (public data, no wallet prompt).
+try { const w = localStorage.getItem("sflGenesisWallet"); if (w) genesisLoad(w).then(genesisCards, () => {}); } catch (e) {}
+// The aura: a ring and glow in the rarity colour on the floor, behind the fighter (the fighter art is not changed).
+function genesisAura(c, f, now) {
+  if (!f || f.side !== 0 || f.out || !f.def) return;
+  const r = GENESIS.best[f.def.id]; if (r === undefined) return;
+  const col = GENESIS.colors[r], pulse = 0.5 + 0.5 * Math.sin(now / 260), h = clamp(1 - (-f.y) / 260, 0.4, 1);
+  c.save();
+  c.globalAlpha = (0.35 + 0.25 * pulse) * h; c.shadowColor = col; c.shadowBlur = 18 + 6 * r;
+  c.strokeStyle = col; c.lineWidth = 3 + r;
+  c.beginPath(); c.ellipse(f.x, FLOOR + 2, 60 + 4 * pulse, 13 + pulse, 0, 0, 7); c.stroke();
+  if (r >= 2) { c.globalAlpha = 0.18 * h; c.fillStyle = col; c.beginPath(); c.ellipse(f.x, FLOOR - 70 + f.y, 46, 92, 0, 0, 7); c.fill(); }
+  c.restore();
+}
 resize(); buildSelect(); soundLabel();
 // loading screen: the SAVO logo while the first screen's pictures arrive (logo, arena, the fighters' portraits and guards); never blocks taps, gone after 8 s at most
 (function loading() {
@@ -1319,7 +1418,7 @@ resize(); buildSelect(); soundLabel();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { buildBg(); });
 if (AUTO) { const t = (Q.get("team") || "KBJTL").split("").filter(id => BYID[id]); G.diff = DIFF[Q.get("diff")] ? Q.get("diff") : "normal"; startFight(t.length === 5 ? t : ["K", "B", "J", "T", "L"]); }
 requestAnimationFrame(frame);
-window.SFL = { G, active, startFight, tryTag, press, input, keys, ROSTER, MOVES, toSelect, BG, SPRITES, PORTRAITS, spriteOf, fadeCtls };
+window.SFL = { G, active, startFight, tryTag, press, input, keys, ROSTER, MOVES, toSelect, BG, SPRITES, PORTRAITS, spriteOf, fadeCtls, GENESIS, genesisAura };
 })();
 </script>
 </body>
