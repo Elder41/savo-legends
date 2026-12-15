@@ -368,6 +368,24 @@ body.kgOn{overflow:hidden}
 .kgPickBtn.sd{background:linear-gradient(#3f8a5a,#1f4f3a)}
 .kgPickBtn.fl{background:linear-gradient(#a8323e,#4a1240);border-color:#f3c96b}
 .kgPickX{border:0;background:none;color:#f3c96b;font-weight:800;font-size:14px;padding:6px}
+/* owner 2026-12-15: "?" Guide in the top bar: what each part of the kingdom is, in English or Spanish; a row opens that part */
+.kgHelpQ{font-size:20px;font-weight:900;color:#ffd23a;font-style:normal;line-height:1;text-shadow:0 2px 0 #2a1004}
+.kgGuide{position:absolute;inset:0;z-index:9;background:rgba(6,3,12,.66);display:flex;align-items:center;justify-content:center;padding:10px}
+.kgGuide.hidden{display:none}
+.kgGuideCard{width:min(96%,560px);max-height:calc(100% - 8px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:linear-gradient(#4a2e6e,#22143a);border:3px solid #f3c96b;border-radius:20px;padding:12px 12px 8px;box-shadow:0 10px 30px rgba(0,0,0,.6);color:#fff;text-align:left}
+.kgGuideHead{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.kgGuideHead b{flex:1;color:#ffd23a;font-size:20px;font-weight:900;text-shadow:0 2px 0 #2a1004}
+.kgGuideLang{display:flex;border:2px solid #f3c96b;border-radius:10px;overflow:hidden;flex:0 0 auto}
+.kgGuideLang button{border:0;padding:6px 10px;min-height:36px;font-weight:900;font-size:13px;color:#fff;background:rgba(20,10,40,.9)}
+.kgGuideLang button.on{background:linear-gradient(180deg,#a46bff,#6a34d0)}
+.kgGuideStart{font-size:13px;line-height:1.4;background:rgba(255,210,58,.12);border:1.5px solid rgba(243,201,107,.6);border-radius:12px;padding:8px 10px;margin:4px 0 8px}
+.kgGuideSec{color:#ffd23a;font-size:13px;font-weight:900;letter-spacing:.4px;margin:10px 2px 4px;text-transform:uppercase}
+.kgGuideRow{display:flex;gap:10px;align-items:flex-start;width:100%;border:2px solid #1b1220;border-radius:12px;padding:8px 10px;margin-bottom:6px;background:linear-gradient(#5a3c8a,#34205a);color:#fff;text-align:left;min-height:44px}
+.kgGuideRow em{font-style:normal;font-size:22px;line-height:26px;flex:0 0 28px;text-align:center}
+.kgGuideRow span{display:block;font-weight:900;font-size:15px;line-height:18px}
+.kgGuideRow small{display:block;font-size:12px;line-height:16px;color:#e8dcff;margin-top:2px}
+.kgGuideNote{font-size:12px;line-height:1.45;color:#e8dcff;margin:8px 2px 2px}
+.kgGuideX{display:block;margin:6px auto 0;border:0;background:none;color:#f3c96b;font-weight:900;font-size:15px;padding:10px 18px;min-height:44px}
 .kgToast.on{opacity:1}
 /* button on the classic screens that brings the kingdom back */
 .kgHome{position:absolute;left:10px;top:50%;transform:translateY(-50%);z-index:5;display:flex;align-items:center;gap:6px;height:44px;padding:0 14px 0 10px;border-radius:99px;color:#fff8ef;font-weight:900;font-size:14px;border:2px solid transparent;background:linear-gradient(90deg,#9b5cf6,#5b2fb0) padding-box,linear-gradient(160deg,#fff1c2,#f3c96b 30%,#b8801c 60%,#f3c96b) border-box;box-shadow:0 4px 14px rgba(0,0,0,.5);cursor:pointer}
@@ -460,7 +478,7 @@ body.kgOn .kgHome{display:none}
 @media (max-aspect-ratio:1/1){
   .kgTop{flex-wrap:wrap;row-gap:7px}
   .kgPlayer{order:1;max-width:none;flex:1 1 auto}.kgSp{display:none}
-  #kgMail{order:3}#kgGear{order:4}
+  #kgHelp{order:2}#kgMail{order:3}#kgGear{order:4}
   .kgBr{display:block;order:5;flex:0 0 100%;height:0}
   #kgSavo{order:6;margin-left:auto}#kgKlv{order:7}#kgNft{order:8}#kgGen{order:9;margin-right:auto}
   .kgWho b{font-size:15px}
@@ -648,6 +666,8 @@ body.kgOn .kgHome{display:none}
   <span class="kgSpark" style="left:44%;top:62%"></span><span class="kgSpark" style="left:58%;top:70%;animation-delay:1.8s"></span><span class="kgSpark" style="left:70%;top:55%;animation-delay:3.2s"></span><span class="kgSpark" style="left:36%;top:78%;animation-delay:4.4s"></span>
   <div class="kgTop">
     <button type="button" class="kgPlayer" id="kgPlayer" aria-label="Your player and wallet"><span class="kgAva" id="kgAva">S</span><span class="kgWho"><b id="kgName">Guest</b><span class="kgLv"><span id="kgLvl">Lv. 1</span><span class="kgXp"><i id="kgXpBar"></i></span></span></span></button>
+    <!-- owner 2026-12-15: Guide. Wide screens: right after the player, so the coins and the logo keep their place; phones: next to the mail -->
+    <button type="button" class="kgIco kgFrame" id="kgHelp" data-kg="guide" aria-label="Guide: what each part of SAVO LEGENDS is" title="Guide"><i class="kgHelpQ" aria-hidden="true">?</i></button>
     <span class="kgSp"></span>
     <span class="kgBr" aria-hidden="true"></span><button type="button" class="kgCoin kgFrame" id="kgSavo" aria-label="SAVO balance"><i class="s" aria-hidden="true"></i><span><small>SAVO</small><b id="kgSavoVal">—</b></span></button>
     <button type="button" class="kgCoin kgFrame" id="kgKlv" aria-label="KLV balance"><i class="k" aria-hidden="true"></i><span><small>KLV</small><b id="kgKlvVal">—</b></span></button>
@@ -691,6 +711,7 @@ body.kgOn .kgHome{display:none}
     <button type="button" class="kgPickBtn sd" data-pick="swamp"><span>Swamp Defense</span><small>New · defend the cabin from the crocodiles (practice prototype)</small></button>
     <button type="button" class="kgPickX" data-pick="close" aria-label="Close">Close</button>
   </div></div>
+  <div class="kgGuide hidden" id="kgGuide" role="dialog" aria-modal="true" aria-labelledby="kgGuideT"><div class="kgGuideCard" id="kgGuideCard"></div></div>
   <div class="kgToast kgFrame" id="kgToast" role="status" aria-live="polite"></div>
 </div>
 <header style="position:relative"><button type="button" class="kgHome" id="kgHome" aria-label="Back to the kingdom">🏰 Home</button><h1>SAVO LEGENDS</h1><p>One kingdom · Two adventures · Shared player world</p></header>
@@ -3884,8 +3905,66 @@ signInBtn.addEventListener("click", async () => {
   }
   window.addEventListener("popstate", () => { if (location.hash === "#game") hideHome(); else showHome(); });
 
+  // owner 2026-12-15: the Guide ("?" in the top bar). Each row opens that part of the kingdom. Texts only describe what
+  // the game already does; nothing here changes prices, rewards, payments or the economy.
+  const GUIDE = {
+    en: { title: "SAVO LEGENDS Guide", start: "<b>New here?</b> 1) Play SAVO Fighting Legends: free, no wallet needed. 2) Connect Klever Wallet (WALLET → Connect) and tap “Sign in with Klever Wallet” to save your progress. 3) Try Mining.",
+      sec: ["Games", "Kingdom menu", "Rewards and extras", "Crafting and community"],
+      note: "Tap any row to open it. SAVO LEGENDS never asks for your recovery phrase or private key: signing in only proves the wallet is yours and does not move funds.", close: "Close" },
+    es: { title: "Guía de SAVO LEGENDS", start: "<b>¿Eres nuevo?</b> 1) Juega SAVO Fighting Legends: gratis y sin wallet. 2) Conecta Klever Wallet (WALLET → Connect) y toca “Sign in with Klever Wallet” para guardar tu progreso. 3) Prueba Mining.",
+      sec: ["Juegos", "Menú del reino", "Premios y extras", "Forja y comunidad"],
+      note: "Toca cualquier fila para abrirla. SAVO LEGENDS nunca te pide tu frase de recuperación ni tu clave privada: iniciar sesión solo demuestra que la wallet es tuya y no mueve fondos.", close: "Cerrar" }
+  };
+  const GUIDE_ROWS = [
+    [0, "fighting", "🥋", "SAVO Fighting Legends", "Martial-arts team fights: pick 5 fighters. Free, no wallet needed.", "Peleas por equipos de artes marciales: elige 5 luchadores. Gratis y sin wallet."],
+    [0, "battles", "⚔️", "Battles", "Choose a battle: Hero Battle (fight with your hero), SAVO Fighting Legends or Swamp Defense.", "Elige una batalla: Hero Battle (pelea con tu héroe), SAVO Fighting Legends o Swamp Defense."],
+    [0, "swamp", "🐊", "Swamp Defense", "Defend the cabin from the crocodiles. Practice version, with its own “How to play”.", "Defiende la cabaña de los cocodrilos. Versión de práctica, con su propio “How to play”."],
+    [0, "crystals", "💎", "SAVO Crystals", "Match the crystals. Practice game: progress stays in this browser.", "Junta cristales iguales. Juego de práctica: el progreso se queda en este navegador."],
+    [1, "missions", "📜", "Missions", "Daily missions that give game items. The game server counts your progress.", "Misiones diarias que dan objetos del juego. El servidor cuenta tu progreso."],
+    [1, "mining", "⛏️", "Mining (SAVO Miners)", "Explore the crystal mine and collect ores. Sign in with Klever Wallet to mine.", "Explora la mina de cristales y recoge minerales. Inicia sesión con Klever Wallet para minar."],
+    [1, "inventory", "🎒", "Inventory", "Your collected items, saved to your wallet account.", "Tus objetos, guardados en la cuenta de tu wallet."],
+    [1, "market", "🏪", "Market", "Trade materials and crystals with other players.", "Intercambia materiales y cristales con otros jugadores."],
+    [1, "events", "🎉", "Events", "Coming soon.", "Próximamente."],
+    [1, "ranking", "🏆", "Ranking", "Player rankings.", "Clasificación de jugadores."],
+    [1, "shop", "🛒", "Shop", "Pickaxe packs paid in KLV. More pickaxes give a mining bonus, up to a limit. You can also earn pickaxes by playing.", "Paquetes de picos pagados con KLV. Más picos dan un bonus de minería, hasta un límite. También se ganan picos jugando."],
+    [2, "chests", "🎁", "Chests", "Earn chests by playing. They give game items, not tokens.", "Gana cofres jugando. Dan objetos del juego, no tokens."],
+    [2, "tournaments", "🏅", "Tournaments", "Official tournaments and their prize information.", "Torneos oficiales e información de sus premios."],
+    [2, "wheel", "🎡", "Lucky Wheel", "Daily spins. Opening for all players soon.", "Giros diarios. Se abre pronto para todos los jugadores."],
+    [3, "craft", "⚒️", "Crafting (Forge)", "Craft and upgrade pickaxes with your materials.", "Fabrica y mejora picos con tus materiales."],
+    [3, "upgrades", "⭐", "Upgrades", "Train your hero.", "Entrena a tu héroe."],
+    [3, "trade", "🤝", "Trade (Players)", "Opens the Market to trade with other players.", "Abre el Market para intercambiar con otros jugadores."],
+    [3, "clan", "🛡️", "Clan (Guilds)", "Coming soon.", "Próximamente."],
+    [3, "achievements", "🏆", "Achievements", "Your mining journal and achievements.", "Tu diario de minería y tus logros."],
+    [3, "chat", "💬", "Chat (Campfire)", "Talk with the community. Sign in with Klever Wallet to write.", "Habla con la comunidad. Inicia sesión con Klever Wallet para escribir."]
+  ];
+  let guideLang = "en";
+  try { const l = localStorage.getItem("savoGuideLang"); if (l === "es" || l === "en") guideLang = l; else if (/^es\b/i.test(navigator.language || "")) guideLang = "es"; } catch (e) {}
+  function renderGuide() {
+    const T = GUIDE[guideLang], card = $("kgGuideCard"), esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    let h = `<div class="kgGuideHead"><b id="kgGuideT">${T.title}</b><div class="kgGuideLang" role="group" aria-label="Language">` +
+      `<button type="button" data-lang="en" class="${guideLang === "en" ? "on" : ""}" aria-pressed="${guideLang === "en"}">English</button>` +
+      `<button type="button" data-lang="es" class="${guideLang === "es" ? "on" : ""}" aria-pressed="${guideLang === "es"}">Español</button></div></div>` +
+      `<p class="kgGuideStart">${T.start}</p>`;
+    T.sec.forEach((name, i) => {
+      h += `<div class="kgGuideSec">${name}</div>`;
+      for (const r of GUIDE_ROWS.filter(r => r[0] === i)) h += `<button type="button" class="kgGuideRow" data-kg="${r[1]}"><em aria-hidden="true">${r[2]}</em><div><span>${esc(r[3])}</span><small>${esc(guideLang === "es" ? r[5] : r[4])}</small></div></button>`;
+    });
+    h += `<p class="kgGuideNote">${T.note}</p><button type="button" class="kgGuideX" id="kgGuideX">${T.close}</button>`;
+    card.innerHTML = h;
+  }
+  function openGuide() { renderGuide(); $("kgGuide").classList.remove("hidden"); $("kgGuideCard").scrollTop = 0; const x = $("kgGuideX"); if (x) x.focus({ preventScroll: true }); }
+  function closeGuide() { $("kgGuide").classList.add("hidden"); }
+  $("kgGuide").addEventListener("click", (e) => {
+    const lang = e.target.closest("[data-lang]");
+    if (lang) { guideLang = lang.dataset.lang; try { localStorage.setItem("savoGuideLang", guideLang); } catch (x) {} renderGuide(); return; }
+    if (e.target.closest("#kgGuideX") || e.target === $("kgGuide")) { closeGuide(); return; }
+    if (e.target.closest("[data-kg]")) closeGuide();          // the row's own action runs next (the kingdom's click handler)
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("kgGuide").classList.contains("hidden")) closeGuide(); });
+
   const ACTIONS = {
     home: () => {},
+    guide: () => openGuide(),
     missions: () => openTab("rewards", "dmPanel"),
     mining: () => openTab("miners", "smWorld"),
     battles: () => $("kgPick").classList.remove("hidden"),
