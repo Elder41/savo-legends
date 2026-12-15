@@ -4451,6 +4451,7 @@ restoreSession();
   const CSS = `
 #sdRoot{position:fixed;inset:0;z-index:2000;background:linear-gradient(#0d2238 50%,#0f2a36 50%);display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none;font-family:"Lilita One","Baloo 2",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 #sdRoot.hidden{display:none}
+#sdRoot.sdRot{inset:auto;left:0;top:0;transform-origin:0 0}
 #sdStage{position:relative;width:540px;height:540px;transform-origin:center center;flex:none}
 #sdCanvas,#sdBg{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
 #sdBg{pointer-events:none;will-change:transform}
@@ -4816,7 +4817,7 @@ ${done ? (L >= LEVELS ? "<p>More worlds are coming. You can replay any level for
 <div class="sdGrid" id="sdGrid">${cells}</div>
 ${P.unlocked < L0 ? `<p class="sdPractice">Clear level ${L0 - 1} to open World ${wd}.</p>` : ""}
 ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${(wd === 2 ? [55, 60, 70, 80, 90, 100] : [25, 30, 35, 45, 50]).map(L => `<button type="button" class="sdCardBtn" data-sd="kit" data-l="${L}">Lv ${L}</button>`).join("")}</div>` : ""}
-<div class="sdRow"><button type="button" class="sdCardBtn go" data-sd="start">Play level ${P.unlocked}</button><button type="button" class="sdCardBtn" data-sd="upgrades">Upgrades</button><button type="button" class="sdCardBtn" data-sd="weapons">Weapons</button><button type="button" class="sdCardBtn" data-sd="help">How to play</button><button type="button" class="sdCardBtn" data-sd="exit">Exit</button></div>
+<div class="sdRow"><button type="button" class="sdCardBtn go" data-sd="start">Play level ${P.unlocked}</button><button type="button" class="sdCardBtn" data-sd="upgrades">Upgrades</button><button type="button" class="sdCardBtn" data-sd="weapons">Weapons</button><button type="button" class="sdCardBtn" data-sd="help">How to play</button><button type="button" class="sdCardBtn" data-sd="exit">Exit</button>${rotBtn()}</div>
 <p class="sdPractice">Practice mode \u00b7 progress is saved on this phone \u00b7 no SAVO, KLV or items are won or spent.</p></div>`);
     const nx = document.querySelector("#sdGrid .next"); if (nx && nx.scrollIntoView) nx.scrollIntoView({ block: "nearest" });
   }
@@ -4889,7 +4890,27 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${(wd === 2 ? [55, 60, 70,
   function pause() {
     if (G.state !== "play" && G.state !== "between") return;
     G.prev = G.state; G.state = "paused"; input.down = false; setFire(false);
-    sheet(`<div class="sdCard"><h2>Paused</h2><p>Level ${G.level} \u00b7 wave ${G.wave} of ${WAVES} \u00b7 +${G.stats.score.toLocaleString("en-US")} coins</p><div class="sdRow"><button type="button" class="sdCardBtn go" data-sd="resume">Resume</button><button type="button" class="sdCardBtn" data-sd="restart">Restart level</button><button type="button" class="sdCardBtn" data-sd="map">Levels</button></div></div>`);
+    pauseSheet();
+  }
+  function pauseSheet() {
+    sheet(`<div class="sdCard"><h2>Paused</h2><p>Level ${G.level} \u00b7 wave ${G.wave} of ${WAVES} \u00b7 +${G.stats.score.toLocaleString("en-US")} coins</p><div class="sdRow"><button type="button" class="sdCardBtn go" data-sd="resume">Resume</button><button type="button" class="sdCardBtn" data-sd="restart">Restart level</button><button type="button" class="sdCardBtn" data-sd="map">Levels</button>${rotBtn()}</div></div>`);
+  }
+  // ROTATE SCREEN. Some in-app browsers (Klever Wallet) keep the page upright even when the phone is
+  // turned. "Rotate screen" then draws the game sideways over the whole screen, so the player turns the
+  // phone and plays in landscape. Only the picture and the touch mapping change, never the game itself.
+  // The choice is kept on this device; it switches off by itself while the screen is really landscape.
+  let rotPref = false;
+  try { rotPref = localStorage.getItem("savoSwampRotate") === "1"; } catch (e) {}
+  function rotated() { return rotPref && window.innerHeight > window.innerWidth; }
+  function rotBtn() {
+    if (!rotPref && window.innerHeight <= window.innerWidth) return "";
+    return `<button type="button" class="sdCardBtn" data-sd="rotate" id="sdRotBtn">${rotPref ? "\u27f2 Rotate back" : "\u27f3 Rotate screen"}</button>`;
+  }
+  function toggleRotate() {
+    rotPref = !rotPref;
+    try { if (rotPref) localStorage.setItem("savoSwampRotate", "1"); else localStorage.removeItem("savoSwampRotate"); } catch (e) {}
+    layout();
+    if (G && G.state === "paused") pauseSheet(); else mapSheet();
   }
 
   // ---------------------------------------------------------------- art helpers (illustrated style)
@@ -5453,7 +5474,11 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${(wd === 2 ? [55, 60, 70,
   }
   function layout() {
     if (!root) return;
-    const vw = window.innerWidth, vh = window.innerHeight;
+    const rot = rotated();
+    const vw = rot ? window.innerHeight : window.innerWidth, vh = rot ? window.innerWidth : window.innerHeight;
+    root.classList.toggle("sdRot", rot);
+    root.style.width = rot ? vw + "px" : ""; root.style.height = rot ? vh + "px" : "";
+    root.style.transform = rot ? `translateX(${window.innerWidth}px) rotate(90deg)` : "";
     const ww = vw > vh ? Math.round(clamp(H * vw / vh, 540, 1800)) : 540;
     const hh = vh > vw ? Math.round(clamp(540 * vh / vw, H, 1800)) : H;
     let rebuild = !bg;
@@ -5466,7 +5491,12 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${(wd === 2 ? [55, 60, 70,
     ctx.setTransform(pw / W, 0, 0, ph / HH, 0, 0);
     if (rebuild) buildBackground();
   }
-  function toWorld(ev) { const r = canvas.getBoundingClientRect(); return { x: (ev.clientX - r.left) * W / r.width, y: (ev.clientY - r.top) * HH / r.height - OFF }; }
+  function toWorld(ev) {
+    const r = canvas.getBoundingClientRect();
+    // Rotated: the canvas is turned 90 degrees clockwise, so screen down is game right and screen left is game down.
+    if (rotated()) return { x: (ev.clientY - r.top) * W / r.height, y: (r.right - ev.clientX) * HH / r.width - OFF };
+    return { x: (ev.clientX - r.left) * W / r.width, y: (ev.clientY - r.top) * HH / r.height - OFF };
+  }
   function setFire(on) { input.down = on; const f = document.getElementById("sdFire"); if (f) f.classList.toggle("on", on); }
   function bindInput() {
     canvas.addEventListener("pointerdown", (ev) => { ev.preventDefault(); const p = toWorld(ev); input.x = p.x; input.y = p.y; setFire(true); try { canvas.setPointerCapture(ev.pointerId); } catch (e) {} if (G.state === "play" || G.state === "between") fire(); });
@@ -5492,6 +5522,7 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${(wd === 2 ? [55, 60, 70,
         else if (a === "kit" && TEST_TOOLS) { const L = Number(b.dataset.l); P.unlocked = LEVELS; P.upg = typicalUpgrades(L); saveProgress(); playLevel(L); }
         else if (a === "buy") { buyUpgrade(b.dataset.u); upgradesSheet(); updateHud(); }
         else if (a === "exit") close();
+        else if (a === "rotate") toggleRotate();
         return;
       }
       if (ev.target.closest("#sdPause")) return pause();
@@ -5503,6 +5534,7 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${(wd === 2 ? [55, 60, 70,
     });
     document.addEventListener("keydown", (ev) => { if (!opened) return; if (ev.key === "Escape") { if (G.state === "paused") { sheet(""); G.state = G.prev; } else pause(); } });
     window.addEventListener("resize", layout);
+    window.addEventListener("orientationchange", () => setTimeout(layout, 250));
     document.addEventListener("visibilitychange", () => { if (opened && document.hidden) pause(); });
   }
 
@@ -5538,6 +5570,8 @@ ${TEST_TOOLS ? `<div class="sdRow sdTest"><b>Test:</b>${(wd === 2 ? [55, 60, 70,
       speed: (k) => { speed = k; },
       lock: (on) => { locked = !!on; },   // tests: hold the current wave (no spawning, no wave end)
       aim: (x, y) => { input.x = x; input.y = y; },
+      input: () => ({ x: input.x, y: input.y, down: input.down }),
+      rotated: () => rotated(),
       hold: (on) => setFire(!!on),
       step: (seconds) => { for (let i = 0; i < Math.round(seconds / STEP); i++) step(STEP); draw(); },
       spawn: (type) => spawn(type),
