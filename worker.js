@@ -468,7 +468,10 @@ function signatureCandidates(value) {
   const out = [], seen = new Set();
   const add = bytes => {
     if (!bytes) return;
-    const list = bytes.length === 64 ? [bytes] : bytes.length === 96 ? [bytes.slice(0, 64), bytes.slice(32)] : [];
+    const list = bytes.length === 64 ? [bytes]
+      : bytes.length === 96 ? [bytes.slice(0, 64), bytes.slice(32)]
+      : bytes.length === 128 ? [bytes.slice(0, 64), bytes.slice(64)]   // the signature next to 64 more bytes
+      : [];
     for (const b of list) {
       const key = Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
       if (!seen.has(key) && out.length < SIGNATURE_MAX_CANDIDATES) { seen.add(key); out.push(b); }
@@ -482,8 +485,16 @@ function signatureCandidates(value) {
     }
     const v = trimmed.replace(/\s+/g, "");
     const hex = v.replace(/^0x/i, "");
-    if (/^[0-9a-fA-F]+$/.test(hex) && hex.length % 2 === 0) add(hexToBytes(hex));
-    if (/^[A-Za-z0-9+/_-]+=*$/.test(v)) { try { add(decodeBase64Url(v.replace(/=+$/, ""))); } catch {} }
+    if (/^[0-9a-fA-F]+$/.test(hex) && hex.length % 2 === 0) decoded(hexToBytes(hex), depth);
+    if (/^[A-Za-z0-9+/_-]+=*$/.test(v)) { try { decoded(decodeBase64Url(v.replace(/=+$/, "")), depth); } catch {} }
+  };
+  // Decoded bytes are a candidate; when they are themselves readable text (Klever Wallet on Android sends the
+  // hex signature encoded again as base64: 172 characters), that text is read once more.
+  const decoded = (bytes, depth) => {
+    add(bytes);
+    if (depth < 3 && bytes.length >= 64 && bytes.length <= 768 && bytes.every(b => b >= 0x20 && b <= 0x7e)) {
+      fromText(String.fromCharCode(...bytes), depth + 1);
+    }
   };
   const fromValue = (x, depth) => {
     if (typeof x === "string") return fromText(x, depth);
@@ -512,7 +523,12 @@ function signatureShape(value) {
   if (/\s/.test(value)) kinds.push("spaces");
   if (/[{}":,\[\]]/.test(value)) kinds.push("json-like");
   if (/[^\x20-\x7e\s]/.test(value)) kinds.push("other");
-  return { type: "string", length: value.length, kinds, prefix0x: /^\s*0x/i.test(value) };
+  // how many bytes it makes when read as base64 or hex (still no content)
+  let base64Bytes = null, hexBytes = null;
+  const v = value.replace(/\s+/g, "");
+  if (/^[A-Za-z0-9+/_-]+=*$/.test(v)) { try { base64Bytes = decodeBase64Url(v.replace(/=+$/, "")).length; } catch {} }
+  if (/^(0x)?[0-9a-fA-F]+$/i.test(v) && v.replace(/^0x/i, "").length % 2 === 0) hexBytes = v.replace(/^0x/i, "").length / 2;
+  return { type: "string", length: value.length, kinds, prefix0x: /^\s*0x/i.test(value), base64Bytes, hexBytes };
 }
 
 async function signPlayerSession(env, walletAddress) {

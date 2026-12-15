@@ -92,7 +92,14 @@ const WAYS = {
   "signature followed by the public key (hex, 96 bytes)": (s, pub) => hex(cat(s, pub)),
   "public key followed by the signature (base64, 96 bytes)": (s, pub) => b64(cat(pub, s)),
   "an object {signature} (not text)": (s) => ({ signature: hex(s) }),
-  "a list of 64 numbers": (s) => Array.from(s)
+  "a list of 64 numbers": (s) => Array.from(s),
+  // Klever Wallet on Android (Xiaomi 14, 2026-12-15 log: 172 characters, base64 with + / =)
+  "base64 of the hex text (Klever Wallet on Android, 172 characters)": (s) => b64(Buffer.from(hex(s))),
+  "base64 of the UPPERCASE hex text": (s) => b64(Buffer.from(hex(s).toUpperCase())),
+  "base64 of the base64 text": (s) => b64(Buffer.from(b64(s))),
+  "base64 of JSON text": (s) => b64(Buffer.from(JSON.stringify({ signature: hex(s) }))),
+  "the signature followed by 64 more bytes (128 bytes, base64)": (s, pub) => b64(cat(s, pub, pub)),
+  "64 bytes followed by the signature (128 bytes, hex)": (s, pub) => hex(cat(pub, pub, s))
 };
 
 for (const [digest, label] of [[true, "Klever digest"], [false, "plain message"]]) {
@@ -118,6 +125,37 @@ test("a signature by another wallet is refused in every format", async () => {
     assert.equal(r.status, 401, way + " " + JSON.stringify(r.data));
     assert.equal(r.data.error, "Wallet signature could not be verified.");
   }
+});
+
+test("the Android sample has the shape seen in the log: 172 characters, base64 with + / =", async () => {
+  const w = await makeWallet(), sig = await w.sign(new Uint8Array(32));
+  const t = b64(Buffer.from(hex(sig)));
+  assert.equal(t.length, 172);
+  assert.match(t, /^[A-Za-z0-9+/]+=$/);
+});
+
+test("forged signatures encoded twice or padded to 128 bytes are refused", async () => {
+  const db = makeDb(), w = await makeWallet(), other = await makeWallet();
+  for (const make of [
+    async c => b64(Buffer.from(hex(await other.sign(kleverMessageDigest(new TextEncoder().encode(c.message)))))),
+    async () => b64(Buffer.from(hex(new Uint8Array(64)))),
+    async () => b64(Buffer.from(b64(new Uint8Array(64)))),
+    async () => b64(cat(w.pub, w.pub, w.pub, w.pub)),
+    async () => hex(new Uint8Array(128))
+  ]) {
+    const c = await challenge(db, w);
+    const r = await verify(db, w, c.nonce, await make(c));
+    assert.equal(r.status, 401, JSON.stringify(r.data));
+  }
+});
+
+test("the log of an unreadable signature also says how many bytes it decodes to, still without the content", async () => {
+  const db = makeDb(), w = await makeWallet(), c = await challenge(db, w);
+  const logs = []; const warn = console.warn; console.warn = (...a) => logs.push(a.join(" "));
+  try { await verify(db, w, c.nonce, b64(new Uint8Array(70))); } finally { console.warn = warn; }
+  assert.equal(logs.length, 1);
+  assert.match(logs[0], /"base64Bytes":70/);
+  assert.ok(!logs[0].includes("AAAA"));
 });
 
 test("a tampered signature or a signature of another message is refused", async () => {
