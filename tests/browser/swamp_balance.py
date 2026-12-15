@@ -2,6 +2,10 @@
 
    python3 tests/browser/swamp_balance.py <repo folder> [skill names, comma separated]
 
+The bots' aim and the game's own randomness use a fixed seed, so every run plays the same games and gives the
+same result (before, an unlucky random run sometimes missed a goal by a little). Another seed can be tried with
+SWAMP_SEED=<number>. Only this test is seeded: the game itself is unchanged.
+
 A bot plays the campaign from level 1 like a player would: before each attempt it spends its
 practice coins on upgrades, then plays the level with aiming noise that depends on the skill
 (the same game code, run with fixed 1/60 s steps). A lost level is retried with the coins earned.
@@ -82,12 +86,18 @@ PLAY = """
 }
 """
 
+SEED = int(os.environ.get("SWAMP_SEED", "1"))
+# Seeded Math.random (mulberry32) for this page only, set before the game code runs.
+SEEDED = """(() => { let a = %d >>> 0;
+  Math.random = function () { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();"""
 results = {}
+print(f"seed {SEED}")
 with sync_playwright() as p:
     b = p.chromium.launch()
     for name in WANT:
         lv = LEVELS[name]
         pg = b.new_page(viewport={"width": 844, "height": 390})
+        pg.add_init_script(SEEDED % (SEED + 1000 * list(LEVELS).index(name)))
         pg.goto((ROOT / "index.html").as_uri()); pg.wait_for_timeout(800)
         pg.evaluate("() => { localStorage.removeItem('savoSwampDefense.v1'); SwampDefense.open(); SwampDefense.debug.speed(0); }")
         rows = []; stuck = None
