@@ -1099,6 +1099,7 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
   window.savoEndWalletSession = function () {
     stopSync();
     try { sessionStorage.removeItem("savoPlayerSession"); } catch (e) {}
+    try { localStorage.removeItem("savoPlayerSession"); } catch (e) {}
     if (activeStorageKey !== GUEST_STORAGE_KEY) useStoredState(GUEST_STORAGE_KEY);
   };
   window.savoIsClaiming = function () { return claiming; };
@@ -3303,6 +3304,103 @@ btn.addEventListener("click", async () => {
 // Wallet that completed sign-in in this page. The sign-in button stays disabled for it.
 let authenticatedWallet = null;
 
+// Session pass of the game server (never a recovery phrase or a private key). It is kept on this
+// device until it expires (6 hours) so a page reload, for example when an Android phone is
+// rotated or when the player comes back from the fighting game, does not sign the player out.
+const SESSION_KEY = "savoPlayerSession";
+function sessionClaims(token) {
+  try {
+    const part = String(token).split(".")[1];
+    const json = atob(part.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((part.length + 3) % 4));
+    const claims = JSON.parse(json);
+    return claims && typeof claims.sub === "string" && Number.isFinite(claims.exp) ? claims : null;
+  } catch (e) { return null; }
+}
+function storeSession(token) {
+  try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+  try { localStorage.setItem(SESSION_KEY, token); } catch (e) {}
+}
+function clearStoredSession() {
+  try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+  try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+}
+// A stored pass that is still valid for at least one more minute, or null.
+function storedSession() {
+  let token = null;
+  try { token = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY); } catch (e) {}
+  if (!token) return null;
+  const claims = sessionClaims(token);
+  if (!claims || claims.exp * 1000 < Date.now() + 60000 || !/^klv1[0-9a-z]{58}$/.test(claims.sub)) {
+    clearStoredSession();
+    return null;
+  }
+  return { token, wallet: claims.sub };
+}
+
+// Steps after the server accepted a sign-in: load this wallet's progress, its server profile, and sync.
+// restored is true when the pass comes from this device after a reload (no new signature).
+async function finishSignIn(token, wallet, restored) {
+  // Stop the previous wallet's sync and load only this wallet's local progress
+  // before any profile or progress data is applied.
+  window.savoBeginWalletSession(wallet);
+  storeSession(token);
+
+  authStatusEl.textContent = restored ? "Restoring your sign-in..." : "Login verified. Loading your server profile...";
+  const profileResponse = await fetch(AUTH_API + "/api/player/profile", {
+    method: "GET",
+    headers: {
+      "Accept": "application/json",
+      "Authorization": "Bearer " + token
+    },
+    cache: "no-store"
+  });
+  const playerData = await profileResponse.json();
+  if (!profileResponse.ok || !playerData.ok || !playerData.profile || !playerData.inventory) {
+    const err = new Error(playerData.error || "Your player profile could not be loaded.");
+    err.status = profileResponse.status;
+    throw err;
+  }
+
+  if (typeof window.savoApplyPlayerProfile !== "function") {
+    throw new Error("The game profile connector is unavailable.");
+  }
+  if (connectedWalletAddress !== wallet || window.savoActiveWallet() !== wallet) {
+    throw new Error("The wallet changed during sign-in. Please sign in again.");
+  }
+  const profileLoad = window.savoApplyPlayerProfile(playerData.profile, playerData.inventory);
+
+  authenticatedWallet = wallet;
+  // True when this browser already had progress for the wallet and the older server profile was not applied.
+  const keptBrowserProgress = !!(profileLoad && (profileLoad.conflict || profileLoad.preservedLocal));
+  authStatusEl.textContent = restored ? "Wallet authenticated (session restored)." : "Wallet authenticated.";
+  signInBtn.textContent = "Klever Wallet Authenticated";
+  try {
+    const syncResult = await window.savoSyncProgress(token, wallet);
+    const syncNotes = {
+      loaded: " Your saved progress was loaded from the server.",
+      uploaded: " Your progress was saved to the server.",
+      "in-sync": " Your progress is in sync with the server.",
+      empty: " Your progress will now be saved automatically.",
+      "upload-failed": " Progress could not be saved to the server yet.",
+      cancelled: " You switched wallets before progress loaded. Sign in again."
+    };
+    authStatusEl.textContent += syncNotes[syncResult] || "";
+    // Say what really happened to this browser's earlier progress after the server sync.
+    if (keptBrowserProgress) {
+      if (syncResult === "loaded") {
+        authStatusEl.textContent += " This browser's earlier copy was replaced by your server progress and kept in Local backups.";
+      } else if (syncResult === "uploaded") {
+        authStatusEl.textContent += " The older server profile was not applied; this browser's progress was used.";
+      } else if (syncResult === "upload-failed") {
+        authStatusEl.textContent += " This browser's progress is kept here until it can be saved.";
+      }
+    }
+  } catch (syncError) {
+    console.warn("SAVO LEGENDS progress sync:", syncError);
+    authStatusEl.textContent += " Progress sync is unavailable right now.";
+  }
+}
+
 signInBtn.addEventListener("click", async () => {
   if (authenticatedWallet && authenticatedWallet === connectedWalletAddress) {
     authStatusEl.textContent = "This wallet is already signed in.";
@@ -3357,63 +3455,7 @@ signInBtn.addEventListener("click", async () => {
     if (connectedWalletAddress !== signingWallet) {
       throw new Error("The wallet changed during sign-in. Please sign in again.");
     }
-    // Stop the previous wallet's sync and load only this wallet's local progress
-    // before any profile or progress data is applied.
-    window.savoBeginWalletSession(signingWallet);
-    sessionStorage.setItem("savoPlayerSession", result.token);
-
-    authStatusEl.textContent = "Login verified. Loading your server profile...";
-    const profileResponse = await fetch(AUTH_API + "/api/player/profile", {
-      method: "GET",
-      headers: {
-        "Accept": "application/json",
-        "Authorization": "Bearer " + result.token
-      },
-      cache: "no-store"
-    });
-    const playerData = await profileResponse.json();
-    if (!profileResponse.ok || !playerData.ok || !playerData.profile || !playerData.inventory) {
-      throw new Error(playerData.error || "Your player profile could not be loaded.");
-    }
-
-    if (typeof window.savoApplyPlayerProfile !== "function") {
-      throw new Error("The game profile connector is unavailable.");
-    }
-    if (connectedWalletAddress !== signingWallet || window.savoActiveWallet() !== signingWallet) {
-      throw new Error("The wallet changed during sign-in. Please sign in again.");
-    }
-    const profileLoad = window.savoApplyPlayerProfile(playerData.profile, playerData.inventory);
-
-    authenticatedWallet = signingWallet;
-    // True when this browser already had progress for the wallet and the older server profile was not applied.
-    const keptBrowserProgress = !!(profileLoad && (profileLoad.conflict || profileLoad.preservedLocal));
-    authStatusEl.textContent = "Wallet authenticated.";
-    signInBtn.textContent = "Klever Wallet Authenticated";
-    try {
-      const syncResult = await window.savoSyncProgress(result.token, signingWallet);
-      const syncNotes = {
-        loaded: " Your saved progress was loaded from the server.",
-        uploaded: " Your progress was saved to the server.",
-        "in-sync": " Your progress is in sync with the server.",
-        empty: " Your progress will now be saved automatically.",
-        "upload-failed": " Progress could not be saved to the server yet.",
-        cancelled: " You switched wallets before progress loaded. Sign in again."
-      };
-      authStatusEl.textContent += syncNotes[syncResult] || "";
-      // Say what really happened to this browser's earlier progress after the server sync.
-      if (keptBrowserProgress) {
-        if (syncResult === "loaded") {
-          authStatusEl.textContent += " This browser's earlier copy was replaced by your server progress and kept in Local backups.";
-        } else if (syncResult === "uploaded") {
-          authStatusEl.textContent += " The older server profile was not applied; this browser's progress was used.";
-        } else if (syncResult === "upload-failed") {
-          authStatusEl.textContent += " This browser's progress is kept here until it can be saved.";
-        }
-      }
-    } catch (syncError) {
-      console.warn("SAVO LEGENDS progress sync:", syncError);
-      authStatusEl.textContent += " Progress sync is unavailable right now.";
-    }
+    await finishSignIn(result.token, signingWallet, false);
   } catch (error) {
     authStatusEl.textContent = error?.message || "Sign-in failed. Please try again.";
     signInBtn.textContent = "Sign in with Klever Wallet";
@@ -3424,6 +3466,64 @@ signInBtn.addEventListener("click", async () => {
   }
 });
 
+
+// After a reload (an Android phone rotated, or back from the fighting game), reconnect the same
+// Klever Wallet and reuse this device's session pass without asking for a new signature.
+// Only when Klever Wallet still reports the same account the pass was issued to.
+async function restoreSession() {
+  const saved = storedSession();
+  if (!saved || connectedWalletAddress || authenticatedWallet) return;
+  btn.disabled = true;
+  signInBtn.disabled = true;
+  btn.textContent = "Reconnecting...";
+  statusEl.textContent = "Reconnecting Klever Wallet...";
+  authStatusEl.textContent = "Restoring your sign-in...";
+  let started = false;
+  try {
+    await web.initialize(15000);
+    const address = web.getWalletAddress();
+    if (connectedWalletAddress || authenticatedWallet) return;
+    if (!address || address !== saved.wallet) {
+      clearStoredSession();
+      throw new Error(address ? "Klever Wallet is on a different account. Connect and sign in again." : "Klever Wallet did not return an account address.");
+    }
+    connectedWalletAddress = address;
+    statusEl.textContent = "Wallet connected: " + address;
+    btn.textContent = "Klever Wallet Connected";
+    loadBalances(address).then((note) => {
+      if (note && connectedWalletAddress === address) statusEl.textContent = "Wallet connected: " + address + " · " + note;
+    }, (balanceError) => {
+      if (connectedWalletAddress !== address) return;
+      setBalancesUnavailable("Unavailable");
+      const reason = balanceError && balanceError.message ? balanceError.message.replace("Balance API returned ", "") : "network error";
+      statusEl.textContent = "Wallet connected: " + address + " · Balance lookup failed (" + reason + ")";
+      console.error("SAVO LEGENDS balance lookup:", balanceError);
+    });
+    started = true;
+    await finishSignIn(saved.token, address, true);
+  } catch (error) {
+    console.warn("SAVO LEGENDS session restore:", error);
+    if (started && authenticatedWallet !== connectedWalletAddress) {
+      // The wallet stays connected; only the sign-in has to be done again.
+      try { window.savoEndWalletSession(); } catch (e) { clearStoredSession(); }
+      authenticatedWallet = null;
+      signInBtn.textContent = "Sign in with Klever Wallet";
+      authStatusEl.textContent = "Your previous sign-in has ended. Sign in again to load your progress.";
+    } else if (!started) {
+      clearStoredSession();
+      setBalancesUnavailable("Not loaded");
+      btn.textContent = "Connect Klever Wallet";
+      statusEl.textContent = "Not connected · wallet balance unavailable";
+      authStatusEl.textContent = error?.message && /different account/.test(error.message)
+        ? error.message
+        : "Connect your wallet, then sign a one-time login message to access your player account.";
+    }
+  } finally {
+    btn.disabled = false;
+    signInBtn.disabled = !connectedWalletAddress || authenticatedWallet === connectedWalletAddress;
+  }
+}
+restoreSession();
 
 
 // ---- SAVO LEGENDS: local progress backups (download only) ----
