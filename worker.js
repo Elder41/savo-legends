@@ -454,22 +454,65 @@ function base64UrlEncode(bytes) {
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-function decodeSignature(value) {
-  if (typeof value !== "string") return null;
-  const v = value.trim();
-  if (/^(0x)?[0-9a-fA-F]{128}$/.test(v)) {
-    const hex = v.replace(/^0x/, "");
-    const bytes = new Uint8Array(64);
-    for (let i = 0; i < 64; i++) bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
-    return bytes;
-  }
-  if (!/^[A-Za-z0-9+/_-]+=*$/.test(v)) return null;
-  try {
-    const bytes = decodeBase64Url(v.replace(/=+$/, ""));
-    return bytes.length === 64 ? bytes : null;
-  } catch {
-    return null;
-  }
+// Klever Wallet versions write the sign-in signature in different ways (hex, base64, base64url, with spaces or line breaks,
+// inside JSON, or with the 32-byte public key next to the 64-byte signature). Each reading is only a candidate:
+// a candidate counts only when the Ed25519 check against the wallet's own public key passes, so accepting more
+// ways to write it does not accept anything that is not a real signature by that wallet.
+const SIGNATURE_MAX_CANDIDATES = 8;
+function hexToBytes(hex) {
+  const bytes = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  return bytes;
+}
+function signatureCandidates(value) {
+  const out = [], seen = new Set();
+  const add = bytes => {
+    if (!bytes) return;
+    const list = bytes.length === 64 ? [bytes] : bytes.length === 96 ? [bytes.slice(0, 64), bytes.slice(32)] : [];
+    for (const b of list) {
+      const key = Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
+      if (!seen.has(key) && out.length < SIGNATURE_MAX_CANDIDATES) { seen.add(key); out.push(b); }
+    }
+  };
+  const fromText = (text, depth) => {
+    if (text.length > 1024) return;
+    const trimmed = text.trim();
+    if (depth < 3 && (trimmed.startsWith("{") || trimmed.startsWith("\""))) {
+      try { fromValue(JSON.parse(trimmed), depth + 1); } catch {}
+    }
+    const v = trimmed.replace(/\s+/g, "");
+    const hex = v.replace(/^0x/i, "");
+    if (/^[0-9a-fA-F]+$/.test(hex) && hex.length % 2 === 0) add(hexToBytes(hex));
+    if (/^[A-Za-z0-9+/_-]+=*$/.test(v)) { try { add(decodeBase64Url(v.replace(/=+$/, ""))); } catch {} }
+  };
+  const fromValue = (x, depth) => {
+    if (typeof x === "string") return fromText(x, depth);
+    if (Array.isArray(x)) {
+      if ((x.length === 64 || x.length === 96) && x.every(n => Number.isInteger(n) && n >= 0 && n < 256)) add(Uint8Array.from(x));
+      return;
+    }
+    if (x && typeof x === "object" && depth < 3) {
+      for (const k of ["signature", "sig", "signedMessage", "data", "result"]) if (k in x) fromValue(x[k], depth + 1);
+    }
+  };
+  fromValue(value, 0);
+  return out;
+}
+// A description of a signature the server could not read, for the logs: its type, length and kinds of characters,
+// never the signature itself.
+function signatureShape(value) {
+  if (typeof value !== "string") return { type: Array.isArray(value) ? "array" : value === null ? "null" : typeof value, length: Array.isArray(value) ? value.length : 0 };
+  const kinds = [];
+  if (/[0-9]/.test(value)) kinds.push("digits");
+  if (/[a-f]/.test(value)) kinds.push("a-f");
+  if (/[g-z]/.test(value)) kinds.push("g-z");
+  if (/[A-Z]/.test(value)) kinds.push("A-Z");
+  if (/[+/=]/.test(value)) kinds.push("+/=");
+  if (/[-_]/.test(value)) kinds.push("-_");
+  if (/\s/.test(value)) kinds.push("spaces");
+  if (/[{}":,\[\]]/.test(value)) kinds.push("json-like");
+  if (/[^\x20-\x7e\s]/.test(value)) kinds.push("other");
+  return { type: "string", length: value.length, kinds, prefix0x: /^\s*0x/i.test(value) };
 }
 
 async function signPlayerSession(env, walletAddress) {
@@ -549,11 +592,12 @@ async function handleAuthVerify(request, env) {
   const wallet = String(parsed.body.walletAddress || "").trim();
   const nonce = String(parsed.body.nonce || "").trim();
   const publicKey = decodeKleverAddress(wallet);
-  const signature = decodeSignature(parsed.body.signature);
+  const signatures = signatureCandidates(parsed.body.signature);
   if (!publicKey || !/^[a-f0-9]{32}$/.test(nonce)) {
     return json(request, { ok: false, error: "Invalid sign-in request." }, 400);
   }
-  if (!signature) {
+  if (!signatures.length) {
+    console.warn("SAVO LEGENDS sign-in: signature format not recognized", JSON.stringify(signatureShape(parsed.body.signature)));
     return json(request, { ok: false, error: "Signature format not recognized." }, 400);
   }
 
@@ -570,16 +614,19 @@ async function handleAuthVerify(request, env) {
     const key = await crypto.subtle.importKey("raw", publicKey, { name: "Ed25519" }, false, ["verify"]);
     const messageBytes = new TextEncoder().encode(row.message);
     const candidates = [kleverMessageDigest(messageBytes), messageBytes];
-    for (const candidate of candidates) {
-      if (await crypto.subtle.verify({ name: "Ed25519" }, key, signature, candidate)) {
-        valid = true;
-        break;
+    check: for (const signature of signatures) {
+      for (const candidate of candidates) {
+        if (await crypto.subtle.verify({ name: "Ed25519" }, key, signature, candidate)) {
+          valid = true;
+          break check;
+        }
       }
     }
   } catch (error) {
     console.error("SAVO LEGENDS signature check error:", error);
   }
   if (!valid) {
+    console.warn("SAVO LEGENDS sign-in: signature not verified", JSON.stringify(signatureShape(parsed.body.signature)));
     return json(request, { ok: false, error: "Wallet signature could not be verified." }, 401);
   }
 
