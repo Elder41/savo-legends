@@ -12,7 +12,7 @@ practice coins on upgrades, then plays the level with aiming noise that depends 
 Goals for a fun, fair campaign:
   - skilled: clears every level, almost always on the first try
   - average (about 63% accuracy, like the owner's test): wins 50-75% of new levels on the first
-    try and finishes world 1 without getting stuck (at most a few retries per level)
+    try and finishes all worlds without getting stuck (at most 12 tries per level)
   - beginner: keeps progressing by replaying levels and buying upgrades (past the level-20 boss)
 Every bot taps the shield when the cabin is below 60% and something is biting it.
   - a boss appears on every 10th level and the level-clear card shows after 3 waves
@@ -28,7 +28,7 @@ LEVELS = {
     "average":  dict(noise=58, idle=0.25, react=4, items=True,  shotgun=True),
     "beginner": dict(noise=70, idle=0.40, react=6, items=False, shotgun=False),
 }
-MAX_TRIES = 6
+MAX_TRIES = int(os.environ.get("SD_TRIES", "12"))   # attempts per level before a bot counts as stuck (owner decision 2026-12-15: 12, a player keeps replaying and upgrading)
 TOP = int(os.environ.get("SD_TOP", "150"))   # last level the bots play (worlds 1-3)
 
 BOT = """
@@ -87,8 +87,11 @@ PLAY = """
 """
 
 SEED = int(os.environ.get("SWAMP_SEED", "1"))
-# Seeded Math.random (mulberry32) for this page only, set before the game code runs.
+# Seeded Math.random (mulberry32) for this page only, set before the game code runs. The other parts of the
+# kingdom page also use Math.random on timers, so the seed is set again at the start of every level attempt
+# (one attempt runs in one go, nothing else runs in between): every attempt plays the same game each run.
 SEEDED = """(() => { let a = %d >>> 0;
+  window.__seed = (n) => { a = n >>> 0; };
   Math.random = function () { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();"""
 results = {}
 print(f"seed {SEED}")
@@ -97,7 +100,8 @@ with sync_playwright() as p:
     for name in WANT:
         lv = LEVELS[name]
         pg = b.new_page(viewport={"width": 844, "height": 390})
-        pg.add_init_script(SEEDED % (SEED + 1000 * list(LEVELS).index(name)))
+        pg.add_init_script(SEEDED % SEED)
+        bot_no = list(LEVELS).index(name)
         pg.goto((ROOT / "index.html").as_uri()); pg.wait_for_timeout(800)
         pg.evaluate("() => { localStorage.removeItem('savoSwampDefense.v1'); SwampDefense.open(); SwampDefense.debug.speed(0); }")
         rows = []; stuck = None
@@ -105,6 +109,7 @@ with sync_playwright() as p:
             tries, first = 0, None
             while True:
                 tries += 1
+                pg.evaluate("n => window.__seed(n)", (SEED * 1000003 + bot_no * 100003 + L * 101 + tries) % 4294967296)
                 r = pg.evaluate(PLAY, [lv, L])
                 if first is None: first = r["state"] == "won"
                 if r["state"] == "won":
