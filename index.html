@@ -862,12 +862,12 @@ body.kgOn .kgHome{display:none}
       <div class="log" id="dmStatus" role="status"></div>
     </div>
     <div class="grid">
-      <div class="item"><div class="emoji">💜</div><b>SAVO</b><span class="muted">Daily rewards: Lucky Wheel prizes, paid automatically (final testing)</span></div>
+      <div class="item"><div class="emoji">💜</div><b>SAVO</b><span class="muted">Daily rewards: Lucky Wheel prizes, paid automatically</span></div>
       <div class="item"><div class="emoji">🟢</div><b>KLV</b><span class="muted">Sell materials in the Marketplace: KLV goes straight to your wallet. Tournament prizes coming soon</span></div>
     </div>
     <p class="muted">Reward rules: SAVO is intended for daily missions, battles, chests, achievements and regular gameplay. KLV is reserved for tournaments, competitions, special events and rankings.</p>
-    <p class="notice">Daily missions, mining cycles and chests give game items. Token prizes (SAVO, KLV) are decided by the game server and paid only through verified blockchain transactions. Lucky Wheel SAVO prizes are paid automatically to the winner's Klever Wallet; they are in final testing and open to everyone soon.</p>
-    <div class="log" id="rewardLog">Lucky Wheel SAVO prizes: final testing, opening soon. KLV you earn by selling materials in the Marketplace goes straight to your Klever Wallet.</div>
+    <p class="notice">Daily missions, mining cycles and chests give game items. Token prizes (SAVO, KLV) are decided by the game server and paid only through verified blockchain transactions. Lucky Wheel SAVO prizes are paid automatically to the winner's Klever Wallet. To win SAVO, a wallet needs 50 active mining actions on 3 different days (this protects the prizes from fake wallets); before that, the wheel gives game prizes.</p>
+    <div class="log" id="rewardLog">Lucky Wheel: one free spin every 24 hours. KLV you earn by selling materials in the Marketplace goes straight to your Klever Wallet.</div>
     <h3 class="title" style="margin-top:18px">🏆 Tournaments</h3>
     <p class="muted">Official tournaments and KLV prize information from the SAVO LEGENDS server.</p>
     <div class="log" id="tournamentStatus" role="status">Loading tournaments...</div>
@@ -3775,7 +3775,7 @@ restoreSession();
     else if (!me.synced) { btn.disabled = true; btn.textContent = "Sync first"; note = "Sync your progress first, then spin."; }
     else if (!me.canSpin) { btn.disabled = true; btn.textContent = "Come back tomorrow"; note = "Next free spin in " + countdown(me.nextSpinAt); }
     else { btn.disabled = false; btn.textContent = "SPIN · free"; btn.classList.add("go"); note = "1 free spin today · no purchase needed"; }
-    if (me && !me.onchainPrizesUnlocked) note += (note ? " · " : "") + "SAVO, KLV and NFT prizes unlock after " + st.rules.minMineActions + " mining actions (you: " + me.mineActions + ").";
+    if (me && !me.onchainPrizesUnlocked) note += (note ? " · " : "") + "SAVO, KLV and NFT prizes unlock after " + st.rules.minMineActions + " mining actions" + (st.rules.minMineDays ? " on " + st.rules.minMineDays + " different days" : "") + " (you: " + me.mineActions + (st.rules.minMineDays ? " actions, " + (me.mineDays || 0) + ((me.mineDays || 0) === 1 ? " day" : " days") : "") + ").";
     if (!$("lwNote").dataset.msg) $("lwNote").textContent = note;
 
     const hist = me ? me.history : [];
@@ -4029,7 +4029,7 @@ restoreSession();
     [1, "shop", "🛒", "Shop", "Pickaxe packs paid in KLV. More pickaxes give a mining bonus, up to a limit. You can also earn pickaxes by playing.", "Paquetes de picos pagados con KLV. Más picos dan un bonus de minería, hasta un límite. También se ganan picos jugando."],
     [2, "chests", "🎁", "Chests", "Earn chests by playing. They give game items, not tokens.", "Gana cofres jugando. Dan objetos del juego, no tokens."],
     [2, "tournaments", "🏅", "Tournaments", "Official tournaments and their prize information.", "Torneos oficiales e información de sus premios."],
-    [2, "wheel", "🎡", "Lucky Wheel", "Daily spins. Opening for all players soon.", "Giros diarios. Se abre pronto para todos los jugadores."],
+    [2, "wheel", "🎡", "Lucky Wheel", "One free spin every 24 hours. SAVO prizes after 50 mining actions on 3 days.", "Un giro gratis cada 24 horas. Premios en SAVO tras 50 acciones de minería en 3 días."],
     [3, "craft", "⚒️", "Crafting (Forge)", "Craft and upgrade pickaxes with your materials.", "Fabrica y mejora picos con tus materiales."],
     [3, "upgrades", "⭐", "Upgrades", "Train your hero.", "Entrena a tu héroe."],
     [3, "trade", "🤝", "Trade (Players)", "Opens the Market to trade with other players.", "Abre el Market para intercambiar con otros jugadores."],
@@ -4078,7 +4078,7 @@ restoreSession();
     wheel: () => {
       const entry = $("lwEntry"), btn = $("lwOpen");
       if (entry && !entry.classList.contains("hidden") && btn) btn.click();
-      else toast("The SAVO Lucky Wheel opens for all players soon.");
+      else toast("The Lucky Wheel is loading. Try again in a moment.");
     },
     craft: () => openTab("miners", "forgeButton"),
     upgrades: () => openTab("heroes", "upgradeHero"),
