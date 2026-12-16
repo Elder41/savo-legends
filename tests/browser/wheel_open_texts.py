@@ -26,6 +26,7 @@ with sync_playwright() as p:
         ok(f"no wheel text says {bad!r}", bad not in html)
     notice = pg.evaluate("[...document.querySelectorAll('.notice')].map(e => e.textContent).join(' ')")
     ok("rewards notice: SAVO paid automatically, needs 50 mining actions on 3 different days", "paid automatically" in notice and "50 active mining actions on 3 different days" in notice)
+    ok("wheel title and City card say «1 free spin every 24 hours», never «every day»", "free spin every day" not in html and html.count("1 free spin every 24 hours") == 2)
     ok("reward log: one free spin every 24 hours", "one free spin every 24 hours" in pg.evaluate("document.getElementById('rewardLog').textContent"))
     for lang, want in (("en", "One free spin every 24 hours. SAVO prizes after 50 mining actions on 3 days."),
                        ("es", "Un giro gratis cada 24 horas. Premios en SAVO tras 50 acciones de minería en 3 días.")):
