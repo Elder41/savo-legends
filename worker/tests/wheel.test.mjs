@@ -637,3 +637,46 @@ test("a mining requirement of 0 works only in test mode; open to everyone, the d
     assert.equal((await t.status(ok)).data.me.onchainPrizesUnlocked, true);
   } finally { t.restore(); }
 });
+
+// ---------- the real wrangler.toml ----------
+// Reads the [vars] of this branch's wrangler.toml (what Workers Builds deploys from main) and checks how
+// the wheel behaves with exactly those settings. Only the rewards wallet is swapped for the simulated one.
+function wranglerVars() {
+  const text = readFileSync(path.join(here, "..", "..", "wrangler.toml"), "utf8");
+  const vars = {}; let inVars = false;
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    if (line.startsWith("[")) { inVars = line === "[vars]"; continue; }
+    if (!inVars || !line || line.startsWith("#")) continue;
+    const m = line.match(/^([A-Z0-9_]+)\s*=\s*(?:"([^"]*)"|'([^']*)')\s*$/);
+    if (m) vars[m[1]] = m[2] ?? m[3];
+  }
+  return vars;
+}
+
+test("wrangler.toml: the wheel is open to every player, with the anti multi-wallet mining requirement", async () => {
+  const vars = wranglerVars();
+  assert.equal(vars.WHEEL_ENABLED, "true");
+  assert.equal(vars.WHEEL_PAYOUTS_ENABLED, "true");
+  assert.equal("WHEEL_MIN_MINE_ACTIONS" in vars, false, "test-only 0 must be removed when the wheel opens");
+  assert.equal("WHEEL_MIN_MINE_DAYS" in vars, false, "test-only 0 must be removed when the wheel opens");
+  assert.equal("WHEEL_SAVO_DAILY_POOL_UNITS" in vars, false, "daily SAVO pool stays at the 1,000 SAVO default");
+  const keep = {};
+  for (const k of Object.keys(vars)) if (k.startsWith("WHEEL_") && k !== "WHEEL_REWARDS_WALLET") keep[k] = vars[k];
+  const t = await setup({ WHEEL_ENABLED: undefined, WHEEL_PAYOUTS_ENABLED: undefined, ...keep });
+  try {
+    const anyone = t.player();
+    const s = (await t.status(anyone)).data;
+    assert.equal(s.open, true);
+    assert.notEqual(s.testMode, true);
+    assert.equal((await t.spin(anyone)).status, 200);
+    // a new wallet cannot win SAVO yet; after 50 mining actions on 3 different days it can
+    const fresh = randomAddress(); seed(t.db, fresh, 10, 1);
+    assert.equal((await t.status(fresh)).data.me.onchainPrizesUnlocked, false);
+    const miner = randomAddress(); seed(t.db, miner, 50, 3);
+    assert.equal((await t.status(miner)).data.me.onchainPrizesUnlocked, true);
+    // the owner's test wallet now follows the same rule as every player
+    const tester = vars.WHEEL_TEST_WALLETS.split(",")[0].trim(); seed(t.db, tester, 0, 0);
+    assert.equal((await t.status(tester)).data.me.onchainPrizesUnlocked, false);
+  } finally { t.restore(); }
+});
