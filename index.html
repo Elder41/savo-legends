@@ -4106,7 +4106,7 @@ restoreSession();
     const k = b ? b.dataset.pick : "close";
     if (k === "hero") heroBattle(); else if (k === "swamp") swampDefense();
     else if (k === "fighting") location.href = "fighting.html";   // separate page: free, no rewards, no wallet
-    else if (k === "arena") location.href = "assets/arena/index.html";   // Pixel Arena: separate page (in assets/, which the Pages build copies whole), free, no rewards, no wallet
+    else if (k === "arena") location.href = "assets/fighting/pixel-arena.html";   // Pixel Arena: separate page (in assets/fighting, a folder the Pages build publishes), free, no rewards, no wallet
   });
   K.addEventListener("click", (e) => {
     if (e.target.closest("#kgPick")) return;
