@@ -369,6 +369,8 @@ body.kgOn{overflow:hidden}
 .kgPickBtn.fl{background:linear-gradient(#a8323e,#4a1240);border-color:#f3c96b}
 .hArt{display:block;width:100%;height:auto;border-radius:10px;margin-bottom:8px}
 #hbStage{display:block;width:100%;height:auto;image-rendering:pixelated;border-radius:14px;border:1px solid var(--line);margin-bottom:10px;background:#2a1a4c}
+.hbArena{display:block;margin-top:12px;padding:12px 14px;border:2px solid #ffd36a;border-radius:14px;background:linear-gradient(#b5701e,#5a2a5e);color:#fff;text-decoration:none;text-align:center}
+.hbArena b{display:block;font-size:18px}.hbArena small{font-size:13px;color:#ffeccb}
 .kgPickBtn.pa{background:linear-gradient(#b5701e,#5a2a5e);border-color:#ffd36a}
 .kgPickX{border:0;background:none;color:#f3c96b;font-weight:800;font-size:14px;padding:6px}
 /* owner 2026-12-15: "?" Guide in the top bar: what each part of the kingdom is, in English or Spanish; a row opens that part */
@@ -711,7 +713,7 @@ body.kgOn .kgHome{display:none}
     <b class="kgPickT">Choose a battle</b>
     <button type="button" class="kgPickBtn" data-pick="hero"><span>Hero Battle</span><small>Fight with your hero</small></button>
     <button type="button" class="kgPickBtn fl" data-pick="fighting"><span>SAVO Fighting Legends</span><small>New · martial-arts team fights · free to play, no rewards</small></button>
-    <button type="button" class="kgPickBtn pa" data-pick="arena"><span>Pixel Arena</span><small>New · six heroes against three rivals · free to play, no rewards</small></button>
+    <button type="button" class="kgPickBtn pa" data-pick="arena"><span>Pixel Arena</span><small>New · beat three rivals · daily prizes: XP, crystals and a chest</small></button>
     <button type="button" class="kgPickBtn sd" data-pick="swamp"><span>Swamp Defense</span><small>New · defend the cabin from the crocodiles (practice prototype)</small></button>
     <button type="button" class="kgPickX" data-pick="close" aria-label="Close">Close</button>
   </div></div>
@@ -836,7 +838,7 @@ body.kgOn .kgHome{display:none}
   </section>
 
   <section id="battle" class="panel hidden">
-    <h2 class="title">Practice Battle Arena</h2>
+    <h2 class="title">Hero Battle</h2>
     <canvas id="hbStage" width="320" height="150" role="img" aria-label="Your hero facing the Shadow Guardian"></canvas>
     <div class="grid">
       <div class="card" style="text-align:center"><div class="emoji" id="playerEmoji" hidden>🔥</div><b id="playerName">Zarion</b><div class="muted">Your hero</div><div id="playerHp">1000 HP</div></div>
@@ -845,6 +847,7 @@ body.kgOn .kgHome{display:none}
     <div class="row" style="margin-top:12px"><button class="btn primary" data-move="attack">⚔️ Attack</button><button class="btn" data-move="defend">🛡️ Defend</button><button class="btn" data-move="skill">✨ Special Skill</button><button class="btn" data-move="reset">↻ Restart</button></div>
     <div class="log" id="battleLog">Choose a move to begin.</div>
     <p class="notice">Practice only. Battles do not transfer tokens or issue blockchain rewards.</p>
+    <a class="hbArena" href="assets/fighting/pixel-arena.html"><b>Play Pixel Arena</b><small>Three new rivals and daily prizes</small></a>
   </section>
 
   <section id="chests" class="panel hidden">
