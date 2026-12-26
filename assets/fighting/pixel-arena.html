@@ -583,7 +583,7 @@ function arenaFight(heroName, rival, seed) {
 
 /* ---------- Premios: el servidor da la semilla y repite la pelea; esta página nunca decide un premio ---------- */
 const API="https://savo-legends-chat.elderdoni.workers.dev";
-let Eng=null,moves="",ticket=null,prizesOpen=false;
+let Eng=null,moves="",ticket=null,statusAsked=null;
 function session(){try{const t=localStorage.getItem("savoPlayerSession")||sessionStorage.getItem("savoPlayerSession");if(!t)return null;const q=t.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"),c=JSON.parse(atob(q+"===".slice((q.length+3)%4)));return c.exp*1000>Date.now()+60000?t:null}catch{return null}}
 async function api(path,body){const c=new AbortController(),t=setTimeout(()=>c.abort(),6000);try{const tk=session(),r=await fetch(API+path,{method:body?"POST":"GET",cache:"no-store",signal:c.signal,headers:{"Accept":"application/json",...(body?{"Content-Type":"application/json"}:{}),...(tk?{"Authorization":"Bearer "+tk}:{})},body:body&&JSON.stringify(body)});return{status:r.status,data:await r.json().catch(()=>({}))}}catch{return{status:0,data:{}}}finally{clearTimeout(t)}}
 const prizeText=z=>`${z.xp} XP, ${z.crystals} crystals${z.commonChests?" and a common chest":""}`;
@@ -592,7 +592,7 @@ async function openFight(){ticket=null;moves="";let seed=crypto.getRandomValues(
   if(r.status===200&&r.data.ok){ticket=r.data.result;seed=ticket.seed;note=ticket.prize?"Prize for this fight: "+prizeText(ticket.prize)+".":"You already won this prize today. It returns tomorrow (UTC)."}
   else if(r.status===409)note=/previous rival/.test(r.data.error||"")?"No prize for this fight: start again from Gorrak.":"No prize for this fight: open SAVO LEGENDS once to load your progress.";
   else if(r.status!==403&&r.status!==404)note="Prizes are not available right now. You can still play."}
- else if(prizesOpen)note="Sign in with Klever Wallet in SAVO LEGENDS to win prizes.";
+ else if((await(statusAsked??=api("/api/arena/status"))).data.open)note="Sign in with Klever Wallet in SAVO LEGENDS to win prizes.";
  Eng=arenaFight(H.n,rd,seed);$('prize').textContent=note}
 async function claim(){if(!ticket)return"";const mine=moves;
  for(let i=0;i<3;i++){const r=await api("/api/player/arena/finish",{moves:mine});
@@ -661,7 +661,6 @@ const pickDraw=()=>{};
 function enter(k,d,n=0){H=HERO[k];rd=n;playing=true;$('pick').hidden=$('logo').hidden=true;$('fight').hidden=false;round(d);scrollTo(0,0)}
 function leave(){if(S.busy)return;playing=false;$('fight').hidden=true;$('pick').hidden=$('logo').hidden=false;$('ttl').textContent='Hero roster';scrollTo(0,0)}
 $('pick').onclick=e=>{const b=e.target.closest('button');if(b)enter(b.dataset.h)};$('back').onclick=$('other').onclick=leave;
-api("/api/arena/status").then(r=>{prizesOpen=!!r.data.open});
 {const q=(new URLSearchParams(location.search).get('hero')||'').toLowerCase();if(Object.hasOwn(HERO,q))enter(q);requestAnimationFrame(frame)}
 }
 </script></body></html>
