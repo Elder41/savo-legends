@@ -52,6 +52,11 @@ DAILY_MISSIONS_ENABLED = "true"
 # To turn off again: remove this line.
 NEW_MATERIALS_ENABLED = "true"
 
+# Pixel Arena prizes (game items only, never SAVO or KLV; each rival once per wallet per UTC day):
+# TEST MODE: only the wallets in ARENA_TEST_WALLETS can win prizes. Everyone plays for free without prizes.
+# To open them to every signed-in player (owner decision): add ARENA_REWARDS_ENABLED = "true".
+ARENA_TEST_WALLETS = "klv1egf0ls9utkgxxn2avnuvq5nzau5jzdd483340eaq3zkjgxvdjrvqxvc4zg"
+
 # Swamp Defense weapon shop (KLV only, one of each weapon per wallet): OPEN to every signed-in player
 # (owner's approval on 2026-12-13, after a successful real test purchase of the Swamp SMG for 25 KLV).
 # Weapons play differently but are not stronger than the free rifle, so every level stays beatable for free.

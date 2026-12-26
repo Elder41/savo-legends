@@ -718,6 +718,9 @@ function sanitizeProgress(raw) {
     day: typeof bd.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(bd.day) ? bd.day : "",
     rewarded: progressInt(bd.rewarded, big)
   };
+  // Pixel Arena (server-only): today's prizes already given (one bit per rival), rivals beaten in the
+  // current run, and the open fight, if any.
+  out.arena = sanitizeArena(raw.arena);
   // Starter items (server-only): what a brand-new wallet received on its first upload. They can be
   // played with, but never offered, paid or transferred on any market. Never more than the player holds.
   const lk = raw.locked || {};
@@ -820,6 +823,7 @@ function enforceServerAuthority(next, prev) {
   next.battleStartedAt = prev.battleStartedAt;
   next.daily = { ...prev.daily };
   next.battleDaily = { ...prev.battleDaily };
+  next.arena = sanitizeArena(prev.arena);
   // Starter locks only change through server actions; an upload that spends items shrinks them.
   next.locked = { ...prev.locked, chests: { ...prev.locked.chests } };
   clampLocks(next);
@@ -857,6 +861,7 @@ function capInitialProgress(next) {
   next.marketOffers = [];
   next.daily = { day: "", mineActions: 0, mineXp: 0 };
   next.battleDaily = { day: "", rewarded: 0 };
+  next.arena = sanitizeArena(null);
   // Everything a new wallet starts with is a starter item: usable in the game, never tradeable.
   next.locked = { chests: {} };
   for (const k of LOCKABLE_MATERIALS) next.locked[k] = next.miners[k];
@@ -1051,7 +1056,134 @@ function heroTrainingCostFor(level) {
   return { stone: 20 * next, copper: 10 * next, iron: next >= 3 ? 5 * (next - 2) : 0, crystal: next >= 5 ? next - 4 : 0 };
 }
 
+// ---- Pixel Arena prizes ---------------------------------------------------------------------------
+// CLOSED unless ARENA_REWARDS_ENABLED is "true"; while closed, only the wallets in ARENA_TEST_WALLETS can
+// win prizes. Everyone can still play for free without prizes. Game items only: never SAVO or KLV.
+// The page never says "I won": it sends its moves, and the server replays the fight with its own seed.
+// Each rival gives its prize once per wallet per UTC day.
+// Pixel Arena rules. This block is IDENTICAL in worker.js and in assets/fighting/pixel-arena.html:
+// the page plays the fight with it, and the server replays the same moves with the same seed.
+const ARENA_HEROES = {
+  Zarion: { hp: 180, d: [31, 39], sd: [90, 110] },
+  Aquaria: { hp: 170, d: [17, 23], sd: [92, 104], heal: 6, sheal: 30 },
+  Terrak: { hp: 240, d: [17, 23], sd: [84, 98], stun: 1 },
+  Zephir: { hp: 155, d: [22, 28], sd: [20, 24], hits: [1, 0.6], multi: 4 },
+  Solarius: { hp: 150, d: [17, 23], sd: [76, 88], burn: 5, sburn: 8 },
+  Noctaris: { hp: 145, d: [26, 34], sd: [92, 108], crit: 0.3 }
+};
+const ARENA_RIVALS = [
+  { name: "Gorrak", hp: 320, d: [21, 29], h: [52, 62] },
+  { name: "Mordak", hp: 370, d: [28, 37], h: [64, 78] },
+  { name: "Vorgath", hp: 450, d: [36, 46], h: [84, 100] }
+];
+function arenaFight(heroName, rival, seed) {
+  const H = ARENA_HEROES[heroName], E = ARENA_RIVALS[rival], power = 1 + rival * 0.2;
+  const max = Math.round(H.hp * (1 + rival * 0.25));
+  const s = { p: max, e: E.hp, max, fire: 0, turn: 0, burn: 0, charge: false, over: "" };
+  let a = seed >>> 0;
+  const rnd = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const roll = ([lo, hi]) => lo + Math.floor(rnd() * (hi - lo + 1));
+  // move: "a" attack, "d" defend, "k" special (needs 3 energy). Returns what happened, or null if not allowed.
+  s.step = move => {
+    if (s.over || !["a", "d", "k"].includes(move) || (move === "k" && s.fire < 3)) return null;
+    const ev = { hits: [], heal: 0, burn: 0, foe: "", foeDmg: 0 };
+    s.turn++;
+    const heal = n => { const got = Math.min(Math.round((n || 0) * power), s.max - s.p); s.p += got; ev.heal = got; };
+    if (move === "d") s.fire = Math.min(3, s.fire + 1);
+    else {
+      const special = move === "k", parts = special ? Array(H.multi || 1).fill(1) : H.hits || [1];
+      for (const part of parts) {
+        if (s.e <= 0) break;
+        const crit = !special && !!H.crit && rnd() < H.crit;
+        const n = Math.round(roll(special ? H.sd : H.d) * part * (crit ? 2 : 1) * power);
+        s.e = Math.max(0, s.e - n);
+        ev.hits.push({ n, crit });
+      }
+      heal(special ? H.sheal : H.heal);
+      s.burn += Math.round(((special ? H.sburn : H.burn) || 0) * power);
+      s.fire = special ? 0 : Math.min(3, s.fire + 1);
+    }
+    if (s.e <= 0) { s.over = "win"; return ev; }
+    if (s.burn) { ev.burn = s.burn; s.e = Math.max(0, s.e - s.burn); if (s.e <= 0) { s.over = "win"; return ev; } }
+    const guard = move === "d";
+    if (move === "k" && H.stun) { s.charge = false; ev.foe = "stun"; }
+    else if (s.charge) { s.charge = false; ev.foe = "heavy"; const n = roll(E.h); ev.foeDmg = guard ? Math.round(n * 0.25) : n; }
+    else if (s.turn % 4 === 3) { s.charge = true; ev.foe = "charge"; }
+    else { ev.foe = "hit"; const n = roll(E.d); ev.foeDmg = guard ? Math.round(n * 0.4) : n; }
+    s.p = Math.max(0, s.p - ev.foeDmg);
+    if (s.p <= 0) s.over = "lose";
+    return ev;
+  };
+  return s;
+}
+// End of the shared Pixel Arena rules.
+const ARENA_REWARDS = [
+  { xp: 20, crystals: 3, commonChests: 0 },
+  { xp: 30, crystals: 5, commonChests: 0 },
+  { xp: 50, crystals: 10, commonChests: 1 }
+];
+const ARENA_MIN_TURN_MS = 1500;               // the page needs longer than this to show one turn
+const ARENA_MAX_FIGHT_MS = 60 * 60 * 1000;
+function arenaOpenFor(env, wallet) {
+  if (env.ARENA_REWARDS_ENABLED === "true") return true;
+  const list = (typeof env.ARENA_TEST_WALLETS === "string" ? env.ARENA_TEST_WALLETS : "").split(",").map(w => w.trim());
+  return !!wallet && !!decodeKleverAddress(wallet) && list.includes(wallet);
+}
+function sanitizeArena(raw) {
+  const r = raw && typeof raw === "object" ? raw : {}, f = r.fight;
+  const ok = f && typeof f === "object" && Object.prototype.hasOwnProperty.call(ARENA_HEROES, f.hero) &&
+    Number.isInteger(f.rival) && f.rival >= 0 && f.rival < ARENA_RIVALS.length &&
+    Number.isInteger(f.seed) && f.seed >= 0 && f.seed <= 0xffffffff && Number.isSafeInteger(f.startedAt);
+  return {
+    day: typeof r.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.day) ? r.day : "",
+    done: progressInt(r.done, 7),
+    run: progressInt(r.run, ARENA_RIVALS.length),
+    fight: ok ? { hero: f.hero, rival: f.rival, seed: f.seed, startedAt: f.startedAt } : null
+  };
+}
+function arenaToday(progress, now) {
+  const day = utcDay(now);
+  if (progress.arena.day !== day) { progress.arena.day = day; progress.arena.done = 0; }
+}
+
 const ACTIONS = {
+  "arena/start": (progress, body, now, env, wallet) => {
+    if (!arenaOpenFor(env, wallet)) return { error: "Pixel Arena prizes are not open yet.", status: 403 };
+    const hero = body && body.hero, rival = body && body.rival;
+    if (typeof hero !== "string" || !Object.prototype.hasOwnProperty.call(ARENA_HEROES, hero)) return { error: "Unknown hero.", status: 400 };
+    if (!Number.isInteger(rival) || rival < 0 || rival >= ARENA_RIVALS.length) return { error: "Unknown rival.", status: 400 };
+    // Rivals come in order: each one opens after beating the one before it in this run.
+    if (rival > progress.arena.run) return { error: "Beat the previous rival first.", status: 409 };
+    arenaToday(progress, now);
+    progress.arena.run = rival;
+    const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+    progress.arena.fight = { hero, rival, seed, startedAt: now };
+    return { result: { seed, hero, rival, prize: progress.arena.done & (1 << rival) ? null : ARENA_REWARDS[rival] } };
+  },
+  "arena/finish": (progress, body, now, env, wallet) => {
+    if (!arenaOpenFor(env, wallet)) return { error: "Pixel Arena prizes are not open yet.", status: 403 };
+    const fight = progress.arena.fight, moves = body && body.moves;
+    if (!fight) return { error: "No arena fight in progress.", status: 409 };
+    if (typeof moves !== "string" || !/^[adk]{1,200}$/.test(moves)) return { error: "Invalid moves.", status: 400 };
+    const age = now - fight.startedAt;
+    if (age < 0 || age > ARENA_MAX_FIGHT_MS) return { error: "That fight has expired.", status: 409 };
+    if (age < moves.length * ARENA_MIN_TURN_MS) return { error: "That fight was too short to count.", status: 409 };
+    const replay = arenaFight(fight.hero, fight.rival, fight.seed);
+    for (const move of moves) if (!replay.step(move)) return { error: "Those moves are not possible.", status: 409 };
+    if (replay.over !== "win") return { error: "That fight was not won.", status: 409 };
+    progress.arena.fight = null;
+    progress.arena.run = fight.rival + 1;
+    arenaToday(progress, now);
+    const bit = 1 << fight.rival;
+    if (progress.arena.done & bit) return { result: { win: true, prize: null, alreadyToday: true } };
+    progress.arena.done |= bit;
+    const prize = ARENA_REWARDS[fight.rival];
+    progress.xp += prize.xp;
+    while (progress.xp >= 100) { progress.xp -= 100; progress.level += 1; }
+    addCrystalsTo(progress, prize.crystals);
+    progress.chests.common += prize.commonChests;
+    return { result: { win: true, prize } };
+  },
   "chest/open": (progress, body) => {
     const type = body && body.type;
     if (!Object.prototype.hasOwnProperty.call(CHEST_TABLE, type)) return { error: "Unknown chest.", status: 400 };
@@ -1143,7 +1275,7 @@ async function handlePlayerAction(request, env, action) {
     try { progress = row ? sanitizeProgress(JSON.parse(row.progress_json)) : null; } catch {}
     if (!progress) return json(request, { ok: false, error: "Sync your progress first." }, 409);
 
-    const outcome = ACTIONS[action](progress, body, Date.now(), env);
+    const outcome = ACTIONS[action](progress, body, Date.now(), env, wallet);
     if (outcome.error) return json(request, { ok: false, error: outcome.error }, outcome.status || 400);
 
     const result = await env.DB.prepare(
@@ -2931,6 +3063,10 @@ export default {
       }
       if (url.pathname === "/api/player/mine" && request.method === "POST") {
         return await handlePlayerMine(request, env);
+      }
+      // Public: tells the arena page whether prizes are open to everyone.
+      if (url.pathname === "/api/arena/status" && request.method === "GET") {
+        return json(request, { ok: true, open: arenaOpenFor(env, null), prizes: ARENA_REWARDS });
       }
       if (url.pathname === "/api/rankings/miners" && request.method === "GET") {
         return await handleMinerRankings(request, env);

@@ -71,3 +71,15 @@ SELECT wallet, kind, COUNT(*) AS n FROM risk_events
 WHERE kind IN ('starter_items_blocked', 'market_not_eligible')
 GROUP BY wallet, kind ORDER BY n DESC LIMIT 50;
 ```
+
+## Pixel Arena prizes
+
+Game items only (XP, crystals, common chests), never SAVO or KLV. Each rival gives its prize once per wallet per UTC day:
+Gorrak 20 XP + 3 crystals, Mordak 30 XP + 5 crystals, Vorgath 50 XP + 10 crystals + 1 common chest.
+
+- `POST /api/player/arena/start` `{hero, rival}`: opens a fight and returns its random seed.
+- `POST /api/player/arena/finish` `{moves}`: the server replays the moves with that seed; only a real win pays.
+- `GET /api/arena/status`: tells the page whether prizes are open to everyone.
+- The fight rules (`arenaFight`) are identical in `worker.js` and `assets/fighting/pixel-arena.html`; change both together.
+- Test mode: only `ARENA_TEST_WALLETS`. Open to everyone: `ARENA_REWARDS_ENABLED = "true"`. No migration needed.
+- Tests: `node --test worker/tests/pixel-arena.test.mjs`

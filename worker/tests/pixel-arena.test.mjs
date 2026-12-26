@@ -1,0 +1,177 @@
+// Pixel Arena prizes: the server replays every fight, one prize per rival per day, test mode, no uploads.
+//   node --test worker/tests/pixel-arena.test.mjs
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { pathToFileURL, fileURLToPath } from "node:url";
+import path from "node:path";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const WORKER_PATH = path.resolve(process.env.WORKER_PATH || path.join(here, "..", "..", "worker.js"));
+const worker = (await import(pathToFileURL(WORKER_PATH).href)).default;
+const SECRET = "test-secret-not-used-in-production";
+const MIGRATION_0007 = (await import("node:fs")).readFileSync(path.join(here, "..", "migrations", "0007_risk_events.sql"), "utf8");
+const FEE = "klv1ltm53p8dx0v0wa9akl6xtfzl2l65j50lzx4aram4yvcnsc7nz4ks5etfxr";
+const MAIN = "klv1mainmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm";
+const alt = (i) => "klv1alt" + String(i).padStart(55, "a");
+
+function makeDb({ riskTable = true } = {}) {
+  const sqlite = new DatabaseSync(":memory:");
+  if (riskTable) sqlite.exec(MIGRATION_0007);
+  sqlite.exec(`CREATE TABLE player_progress (wallet_address TEXT PRIMARY KEY, progress_json TEXT NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`);
+  const tick = () => new Promise(r => setImmediate(r));
+  const stmt = (sql) => {
+    let params = [];
+    const st = {
+      sql, get params() { return params; },
+      bind(...a) { params = a; return st; },
+      async first() { await tick(); return sqlite.prepare(sql).get(...params) ?? null; },
+      async all() { await tick(); return { results: sqlite.prepare(sql).all(...params) }; },
+      async run() { await tick(); const i = sqlite.prepare(sql).run(...params); return { meta: { changes: Number(i.changes), last_row_id: Number(i.lastInsertRowid) } }; }
+    };
+    return st;
+  };
+  return {
+    sqlite,
+    prepare: stmt,
+    // Like D1: all statements in one transaction; any error rolls everything back.
+    async batch(statements) {
+      await tick();
+      sqlite.exec("BEGIN");
+      try {
+        const out = statements.map(s => { const i = sqlite.prepare(s.sql).run(...s.params); return { meta: { changes: Number(i.changes), last_row_id: Number(i.lastInsertRowid) } }; });
+        sqlite.exec("COMMIT");
+        return out;
+      } catch (e) { sqlite.exec("ROLLBACK"); throw e; }
+    }
+  };
+}
+
+// ---- helpers ----
+function P({ miners = {}, chests = {}, days = 0, actions = 0, locked } = {}) {
+  const p = { level: 1, xp: 0, wins: 0, crystals: miners.crystal || 0, potions: 0, materials: 0, shards: 0, relics: 0,
+    chests: { common: 0, rare: 0, epic: 0, legendary: 0, ...chests },
+    heroLevels: { Zarion: 1, Aquaria: 1, Terrak: 1, Zephir: 1, Solarius: 1, Noctaris: 1 },
+    miners: { stone: 0, copper: 0, iron: 0, crystal: 0, pickaxe: 1, pickaxeCount: 0, ...miners },
+    miningStats: { actions, total: 0, days }, battleStartedAt: 0, marketOffers: [] };
+  if (locked) p.locked = locked;
+  return p;
+}
+const STARTER = { miners: { stone: 300, copper: 200, iron: 100, crystal: 100 }, chests: { common: 5, rare: 5 } };
+function seed(db, wallet, opts) {
+  db.sqlite.prepare("INSERT INTO player_progress (wallet_address, progress_json, version) VALUES (?, ?, 1)").run(wallet, JSON.stringify(P(opts)));
+}
+const prog = (db, w) => JSON.parse(db.sqlite.prepare("SELECT progress_json FROM player_progress WHERE wallet_address = ?").get(w).progress_json);
+const ver = (db, w) => db.sqlite.prepare("SELECT version FROM player_progress WHERE wallet_address = ?").get(w).version;
+const risks = (db, kind) => db.sqlite.prepare("SELECT * FROM risk_events WHERE kind = ? ORDER BY id").all(kind);
+const b64url = b => Buffer.from(b).toString("base64url");
+async function token(wallet) {
+  const e = new TextEncoder(), n = Math.floor(Date.now() / 1000);
+  const h = b64url(e.encode(JSON.stringify({ alg: "HS256", typ: "JWT" })));
+  const p = b64url(e.encode(JSON.stringify({ iss: "savo-legends", aud: "savo-legends-player", sub: wallet, iat: n, exp: n + 3600 })));
+  const k = await crypto.subtle.importKey("raw", e.encode(SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return h + "." + p + "." + b64url(new Uint8Array(await crypto.subtle.sign("HMAC", k, e.encode(h + "." + p))));
+}
+let clock = 0;
+const realNow = Date.now;
+Date.now = () => realNow() + clock;
+// Daily counters follow UTC days: start a test at 12:00 UTC so it never crosses midnight by accident.
+function atNoonUtc() { const d = new Date(realNow()); clock = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1, 12) - realNow(); }
+let ip = 0;
+async function call(db, wallet, method, pathname, body, extraEnv = {}, fixedIp) {
+  const headers = { "Content-Type": "application/json", "CF-Connecting-IP": fixedIp || ("10.7." + (++ip % 250) + "." + ((ip >> 8) % 250)) };
+  if (wallet) headers.Authorization = "Bearer " + await token(wallet);
+  const env = { DB: db, PLAYER_SESSION_SECRET: SECRET, KLV_FEE_WALLET: FEE, KLV_MIN_PRICE_UNITS: "10000000", ...extraEnv };
+  const r = await worker.fetch(new Request("https://w.test" + pathname, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }), env);
+  return { status: r.status, data: await r.json() };
+}
+
+// ---- tests ----
+const TEST = "klv1egf0ls9utkgxxn2avnuvq5nzau5jzdd483340eaq3zkjgxvdjrvqxvc4zg";
+const OPEN = { ARENA_REWARDS_ENABLED: "true" };
+const TEXT = (await import("node:fs")).readFileSync(WORKER_PATH, "utf8");
+const block = TEXT.slice(TEXT.indexOf("// Pixel Arena rules."), TEXT.indexOf("// End of the shared Pixel Arena rules."));
+const { arenaFight, ARENA_HEROES } = new Function(block + "; return { arenaFight, ARENA_HEROES };")();
+// Plays like a careful player: defend when the rival charges, special when ready.
+function play(hero, rival, seed) {
+  const f = arenaFight(hero, rival, seed); let moves = "";
+  while (!f.over) { const m = f.charge ? "d" : f.fire === 3 ? "k" : "a"; f.step(m); moves += m; }
+  return { moves, over: f.over };
+}
+const start = (db, w, hero, rival, env = OPEN) => call(db, w, "POST", "/api/player/arena/start", { hero, rival }, env);
+const finish = (db, w, moves, env = OPEN) => call(db, w, "POST", "/api/player/arena/finish", { moves }, env);
+async function win(db, w, hero, rival, env = OPEN) {
+  for (;;) {
+    const s = await start(db, w, hero, rival, env); assert.equal(s.status, 200, JSON.stringify(s.data));
+    const g = play(hero, rival, s.data.result.seed); if (g.over !== "win") continue;
+    clock += g.moves.length * 2500;
+    return finish(db, w, g.moves, env);
+  }
+}
+test("beating the three rivals gives each prize once per day", async () => {
+  atNoonUtc(); const db = makeDb(); seed(db, MAIN, { miners: { crystal: 10 } });
+  const want = [[20, 3, 0], [30, 5, 0], [50, 10, 1]];
+  for (let r = 0; r < 3; r++) {
+    const f = await win(db, MAIN, "Zarion", r); assert.equal(f.status, 200);
+    assert.deepEqual(f.data.result.prize, { xp: want[r][0], crystals: want[r][1], commonChests: want[r][2] });
+  }
+  let p = prog(db, MAIN);
+  assert.equal(p.level, 2); assert.equal(p.xp, 0); assert.equal(p.miners.crystal, 28); assert.equal(p.crystals, 28); assert.equal(p.chests.common, 1);
+  const again = await win(db, MAIN, "Terrak", 0); assert.equal(again.data.result.prize, null); assert.equal(again.data.result.alreadyToday, true);
+  assert.equal(prog(db, MAIN).miners.crystal, 28);
+  clock += 24 * 3600 * 1000;
+  assert.equal((await win(db, MAIN, "Terrak", 0)).data.result.prize.xp, 20);
+  assert.equal(prog(db, MAIN).miners.crystal, 31);
+});
+test("every hero can win every rival and the replay agrees", async () => {
+  atNoonUtc();
+  for (const hero of Object.keys(ARENA_HEROES)) {
+    const db = makeDb(); seed(db, MAIN, {});
+    for (let r = 0; r < 3; r++) assert.equal((await win(db, MAIN, hero, r)).data.result.win, true, hero + r);
+  }
+});
+test("cheating gives nothing", async () => {
+  atNoonUtc(); const db = makeDb(); seed(db, MAIN, {});
+  assert.equal((await finish(db, MAIN, "aaaa")).status, 409);                       // no fight
+  assert.equal((await start(db, MAIN, "Zarion", 2)).status, 409);                   // skipping rivals
+  assert.equal((await start(db, MAIN, "__proto__", 0)).status, 400);
+  assert.equal((await start(db, MAIN, "Zarion", 0.5)).status, 400);
+  const s = await start(db, MAIN, "Zarion", 0);
+  const g = play("Zarion", 0, s.data.result.seed);
+  assert.equal((await finish(db, MAIN, g.moves)).status, 409);                      // too fast
+  clock += 60000;
+  for (const bad of ["k", "a", "x", "", "a".repeat(201), g.moves + "a", g.moves.slice(0, -1)]) assert.notEqual((await finish(db, MAIN, bad)).status, 200, bad);
+  assert.equal((await call(db, MAIN, "POST", "/api/player/arena/finish", { win: true, prize: { xp: 9999 } }, OPEN)).status, 400);
+  assert.equal(prog(db, MAIN).xp, 0);
+  assert.equal((await finish(db, MAIN, g.moves)).status, g.over === "win" ? 200 : 409);
+  assert.notEqual((await finish(db, MAIN, g.moves)).status, 200);                   // replaying the same win
+  clock += 1000; await start(db, MAIN, "Zarion", 0); clock += 61 * 60 * 1000;
+  assert.equal((await finish(db, MAIN, "a")).status, 409);                          // expired
+});
+test("two finish requests at the same time pay once", async () => {
+  atNoonUtc(); const db = makeDb(); seed(db, MAIN, {}); let g;
+  do { const s = await start(db, MAIN, "Zarion", 0); g = play("Zarion", 0, s.data.result.seed); } while (g.over !== "win");
+  clock += 60000;
+  const out = await Promise.all([1, 2, 3, 4].map(() => finish(db, MAIN, g.moves)));
+  assert.equal(out.filter(o => o.status === 200).length, 1); assert.equal(prog(db, MAIN).xp, 20); assert.equal(prog(db, MAIN).miners.crystal, 3);
+});
+test("a progress upload cannot reset or forge arena state", async () => {
+  atNoonUtc(); const db = makeDb(); seed(db, MAIN, {}); await win(db, MAIN, "Zarion", 0);
+  const before = prog(db, MAIN);
+  const r = await call(db, MAIN, "PUT", "/api/player/progress", { baseVersion: ver(db, MAIN), progress: { ...before, arena: { day: "", done: 0, run: 3, fight: { hero: "Zarion", rival: 2, seed: 1, startedAt: 1 } } } }, OPEN);
+  assert.equal(r.status, 200); assert.deepEqual(prog(db, MAIN).arena, before.arena);
+  const old = { ...before }; delete old.arena;                                       // a page that does not know the arena
+  await call(db, MAIN, "PUT", "/api/player/progress", { baseVersion: ver(db, MAIN), progress: old }, OPEN);
+  assert.deepEqual(prog(db, MAIN).arena, before.arena);
+});
+test("test mode: only the test wallet, and closed without settings", async () => {
+  atNoonUtc(); const db = makeDb(); seed(db, MAIN, {}); seed(db, TEST, {});
+  const env = { ARENA_TEST_WALLETS: TEST };
+  assert.equal((await start(db, MAIN, "Zarion", 0, env)).status, 403);
+  assert.equal((await start(db, TEST, "Zarion", 0, {})).status, 403);
+  assert.equal((await win(db, TEST, "Zarion", 0, env)).data.result.prize.xp, 20);
+  assert.equal((await start(db, null, "Zarion", 0, OPEN)).status, 401);
+  assert.equal((await call(db, null, "GET", "/api/arena/status", undefined, env)).data.open, false);
+  assert.equal((await call(db, null, "GET", "/api/arena/status", undefined, OPEN)).data.open, true);
+});
