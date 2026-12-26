@@ -367,6 +367,8 @@ body.kgOn{overflow:hidden}
 .kgPickBtn small{display:block;font-size:12px;color:#e8dcff;margin-top:2px}
 .kgPickBtn.sd{background:linear-gradient(#3f8a5a,#1f4f3a)}
 .kgPickBtn.fl{background:linear-gradient(#a8323e,#4a1240);border-color:#f3c96b}
+.hArt{display:block;width:100%;height:auto;border-radius:10px;margin-bottom:8px}
+#hbStage{display:block;width:100%;height:auto;image-rendering:pixelated;border-radius:14px;border:1px solid var(--line);margin-bottom:10px;background:#2a1a4c}
 .kgPickBtn.pa{background:linear-gradient(#b5701e,#5a2a5e);border-color:#ffd36a}
 .kgPickX{border:0;background:none;color:#f3c96b;font-weight:800;font-size:14px;padding:6px}
 /* owner 2026-12-15: "?" Guide in the top bar: what each part of the kingdom is, in English or Spanish; a row opens that part */
@@ -835,9 +837,10 @@ body.kgOn .kgHome{display:none}
 
   <section id="battle" class="panel hidden">
     <h2 class="title">Practice Battle Arena</h2>
+    <canvas id="hbStage" width="320" height="150" role="img" aria-label="Your hero facing the Shadow Guardian"></canvas>
     <div class="grid">
-      <div class="card" style="text-align:center"><div class="emoji" id="playerEmoji">🔥</div><b id="playerName">Zarion</b><div class="muted">Your hero</div><div id="playerHp">1000 HP</div></div>
-      <div class="card" style="text-align:center"><div class="emoji">👹</div><b>Shadow Guardian</b><div class="muted">Practice opponent</div><div id="enemyHp">850 HP</div></div>
+      <div class="card" style="text-align:center"><div class="emoji" id="playerEmoji" hidden>🔥</div><b id="playerName">Zarion</b><div class="muted">Your hero</div><div id="playerHp">1000 HP</div></div>
+      <div class="card" style="text-align:center"><b>Shadow Guardian</b><div class="muted">Practice opponent</div><div id="enemyHp">850 HP</div></div>
     </div>
     <div class="row" style="margin-top:12px"><button class="btn primary" data-move="attack">⚔️ Attack</button><button class="btn" data-move="defend">🛡️ Defend</button><button class="btn" data-move="skill">✨ Special Skill</button><button class="btn" data-move="reset">↻ Restart</button></div>
     <div class="log" id="battleLog">Choose a move to begin.</div>
@@ -2073,7 +2076,7 @@ setTimeout(loadShop,0);
 document.querySelectorAll('[data-tab="market"],[data-go="market"]').forEach(b=>b.addEventListener("click",()=>loadKlvBoard()));
 document.querySelectorAll('[data-tab="market"],[data-go="market"]').forEach(b=>b.addEventListener("click",()=>loadMarketBoard()));
 function addXP(n){state.xp+=n;while(state.xp>=100){state.xp-=100;state.level++}}
-function renderHeroes(){$("heroGrid").innerHTML=heroes.map((h,i)=>`<button class="hero" data-hero="${i}"><div class="emoji">${h.emoji}</div><b>${h.name}</b><span class="rarity ${h.rarity.toLowerCase()}">${h.rarity}</span><p class="muted">${h.element} · ATK ${h.attack}</p></button>`).join("");document.querySelectorAll("[data-hero]").forEach(b=>b.onclick=()=>{selected=Number(b.dataset.hero);showHero();document.querySelectorAll("[data-hero]").forEach((x,i)=>x.style.outline=i===selected?"2px solid var(--gold)":"none")});showHero()}
+function renderHeroes(){$("heroGrid").innerHTML=heroes.map((h,i)=>`<button class="hero" data-hero="${i}"><img class="hArt" src="assets/fighting/arena_${h.name.toLowerCase()}_card.webp" alt="" width="534" height="310" loading="lazy"><b>${h.name}</b><span class="rarity ${h.rarity.toLowerCase()}">${h.rarity}</span><p class="muted">${h.element} · ATK ${h.attack}</p></button>`).join("");document.querySelectorAll("[data-hero]").forEach(b=>b.onclick=()=>{selected=Number(b.dataset.hero);showHero();document.querySelectorAll("[data-hero]").forEach((x,i)=>x.style.outline=i===selected?"2px solid var(--gold)":"none")});showHero()}
 function heroTrainingCost(level){
   const next=level+1;
   return {stone:20*next,copper:10*next,iron:next>=3?5*(next-2):0,crystal:next>=5?next-4:0};
@@ -2107,6 +2110,52 @@ $("toBattle").onclick=()=>{tab("battle");showHero()};
 function reset(){pHp=1000+((state.heroLevels[heroes[selected].name]||1)-1)*100;eHp=850;finished=false;defending=false;skillUsed=false;$("playerHp").textContent=pHp+" HP";$("enemyHp").textContent=eHp+" HP";$("battleLog").textContent="Battle restarted."}
 function win(){if(finished)return;finished=true;if(window.savoServer){window.savoServer.battleWin();return;}state.wins++;addXP(30);addCrystals(5);state.chests.common++;save();update();updateMiner();$("battleLog").textContent="Victory! +30 practice XP, +5 crystals and +1 common chest. No tokens paid."}
 document.querySelectorAll("[data-move]").forEach(b=>b.onclick=()=>{const m=b.dataset.move;if(m==="reset"){reset();return}if(window.savoServer)window.savoServer.battleStart();if(finished)return;let msg="";if(m==="attack"){eHp=Math.max(0,eHp-(90+(heroes[selected].attack+(state.heroLevels[heroes[selected].name]-1)*5)*2));msg="Your hero attacks."}if(m==="defend"){defending=true;msg="Your hero prepares to defend."}if(m==="skill"){if(skillUsed){$("battleLog").textContent="Special skill already used this battle.";return}skillUsed=true;eHp=Math.max(0,eHp-180);if(selected===1||selected===4||selected===5)pHp=Math.min(1000,pHp+100);msg=heroes[selected].skill+" activated."}if(eHp<=0){$("enemyHp").textContent="0 HP";$("playerHp").textContent=pHp+" HP";win();return}let hit=defending?25:65;pHp=Math.max(0,pHp-hit);defending=false;$("playerHp").textContent=pHp+" HP";$("enemyHp").textContent=eHp+" HP";$("battleLog").textContent=msg+" Enemy counterattack: "+hit+" damage.";if(pHp<=0){finished=true;$("battleLog").textContent+=" Defeat. Restart to try again."}});
+// Hero Battle stage: draws the pixel-art heroes over the same battle rules (it only reads the HP on screen).
+(function(){
+  const c=$("hbStage"),g=c.getContext("2d"),img={},calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
+  const load=n=>img[n]||(img[n]=Object.assign(new Image(),{src:"assets/fighting/arena_"+n+".png"}));
+  // row of each animation in the sprite sheets: [row, frames, ms per frame, loops]
+  const HERO={guard:[0,8,125,1],attack:[2,8,95],special:[3,12,115],hurt:[4,4,105],victory:[5,8,125,1],defeat:[6,8,130],defend:[7,4,125,1]};
+  const FOE={guard:[0,8,135,1],attack:[2,8,105],hurt:[5,4,105],defeat:[6,8,130]};
+  let me={a:"guard",t:0},foe={a:"guard",t:0},queue=[],hp=null,last=0;
+  const num=id=>parseInt($(id).textContent,10)||0;
+  const set=(f,a)=>{f.a=a;f.t=performance.now()};
+  const later=(ms,fn)=>queue.push([performance.now()+ms,fn]);
+  function draw(name,table,f,x,dir,now){
+    const s=load(name);if(!s.complete||!s.naturalWidth)return;
+    const [row,n,ms,loop]=table[f.a];let k=Math.floor((now-f.t)/ms);
+    if(loop)k=calm?0:k%n;else if(k>=n){if(f.a==="defeat")k=n-1;else{set(f,"guard");return draw(name,table,f,x,dir,now)}}
+    g.save();g.translate(x,142);g.scale(dir,1);g.drawImage(s,k*192,row*160,192,160,-80,-150,192,160);g.restore();
+  }
+  function frame(now){
+    requestAnimationFrame(frame);
+    if(now-last<33||!c.offsetParent)return;last=now;
+    queue=queue.filter(([t,fn])=>t>now||(fn(),false));
+    g.imageSmoothingEnabled=false;
+    ["#2a1a4c","#38205c","#4d2869","#6b3272","#933f70","#bf5566"].forEach((x,i)=>{g.fillStyle=x;g.fillRect(0,i*20,320,21)});
+    g.fillStyle="#ffd88a";g.beginPath();g.arc(160,72,30,0,7);g.fill();
+    g.fillStyle="#43215a";g.fillRect(130,78,60,40);[[122,66],[180,66],[151,50]].forEach(([x,y])=>g.fillRect(x,y,18,60));
+    g.fillStyle="#54396b";g.fillRect(0,116,320,34);g.fillStyle="#7f5a8f";g.fillRect(0,116,320,2);
+    const mt=now-me.t,near=me.a==="attack"?Math.sin(Math.min(1,mt/760)*Math.PI)*70:me.a==="special"?70*Math.min(1,Math.max(0,(mt-450)/300))*Math.min(1,Math.max(0,(1380-mt)/200)):0,close=foe.a==="attack"?Math.sin(Math.min(1,(now-foe.t)/840)*Math.PI)*70:0;
+    const hero=heroes[selected].name.toLowerCase();
+    if(close)draw(hero,HERO,me,84+near,1,now);
+    draw("vorgath",FOE,foe,236-close,-1,now);
+    if(!close)draw(hero,HERO,me,84+near,1,now);
+  }
+  document.querySelectorAll("[data-move]").forEach(b=>b.addEventListener("click",()=>{
+    const m=b.dataset.move,now={p:num("playerHp"),e:num("enemyHp")},was=hp||{p:Infinity,e:Infinity};hp=now;
+    if(m==="reset"){queue=[];set(me,"guard");set(foe,"guard");return}
+    if(was.p===now.p&&was.e===now.e&&m!=="defend")return;
+    const hit=now.e<was.e;queue=[];set(foe,"guard");set(me,m==="attack"?"attack":m==="skill"?"special":"defend");
+    const at=m==="skill"?900:420;
+    if(now.e<=0){later(at,()=>set(foe,"defeat"));later(at+500,()=>set(me,"victory"));return}
+    if(hit)later(at,()=>set(foe,"hurt"));
+    if(now.p<was.p){later(at+600,()=>set(foe,"attack"));later(at+1000,()=>set(me,now.p<=0?"defeat":m==="defend"?"defend":"hurt"));if(m==="defend")later(at+1500,()=>set(me,"guard"))}
+    else if(m==="defend")later(1200,()=>set(me,"guard"));
+  }));
+  const start=()=>{queue=[];set(me,"guard");set(foe,"guard");hp={p:num("playerHp"),e:num("enemyHp")}};
+  window.savoStageReset=start;start();requestAnimationFrame(frame);
+})();
 const randomInt=(min,max)=>Math.floor(Math.random()*(max-min+1))+min;
 function openChest(type){
   if(window.savoServer){window.savoServer.openChest(type);return;}
