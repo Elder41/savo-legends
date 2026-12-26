@@ -28,7 +28,7 @@ h1,h2,.hp b,.act button,#again,#other{font-family:var(--ser)}h1{font-size:25px;l
 #eBar i+i{background:#a66bff}
 #eBar{transform:scaleX(-1)}
 </style>
-<header><h1 id="ttl">Hero roster</h1><button id="snd" aria-pressed="false">Sound: off</button></header>
+<header><a id="home" href="../../index.html">← Home</a><h1 id="ttl">Hero roster</h1><button id="snd" aria-pressed="false">Sound: off</button></header>
 <style>
 #pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(156px,1fr));gap:12px;margin:0 -6px}
 #pick[hidden],#fight[hidden],#logo[hidden]{display:none}
@@ -45,12 +45,17 @@ h1,h2,.hp b,.act button,#again,#other{font-family:var(--ser)}h1{font-size:25px;l
 #pick p+p{gap:14px;margin-top:3px}#pick p span{display:flex;align-items:center;gap:4px}#pick p b{color:#fff}
 #pick svg{width:18px;height:18px;flex:none}
 #pick small{display:grid;place-content:center;min-height:40px;margin:9px 10px 0;padding:4px 6px;font-size:16px;line-height:1.1;color:#f3e9ff;box-shadow:inset 0 0 0 1px var(--line)}
-#home{position:sticky;top:max(8px,env(safe-area-inset-top,0px));z-index:9;align-self:flex-start;display:grid;place-content:center;min-height:46px;padding:0 18px;background:var(--gold);color:#2a1604;font-weight:700;font-size:18px;text-decoration:none;box-shadow:inset 0 -4px #b87a22,0 4px 14px #0009}
+header{position:sticky;top:0;z-index:9;background:var(--bg);margin:-12px -16px 0;padding:8px 16px;box-shadow:0 2px 0 var(--line)}
+header h1{flex:1;text-align:center;font-size:21px}
+#home{flex:none;display:grid;place-content:center;min-height:44px;padding:0 14px;background:var(--gold);color:#2a1604;font-weight:700;font-size:17px;text-decoration:none;box-shadow:inset 0 -4px #b87a22}
+/* the sky slides under the health bars, so the whole fight fits on a phone */
+#fight .hp{position:relative;z-index:2;background:var(--bg);margin:0 -16px;padding:0 16px 8px}
+#fight #arena{margin-top:-50px}
+@media(max-height:760px){#fight{gap:6px}#fight canvas{margin-bottom:-34px}#lv,#prize{font-size:15px;line-height:1.2}#fight #msg{min-height:42px;font-size:17px}#fight .act{gap:8px}#fight .act button{min-height:56px;padding:5px 8px 9px;font-size:20px}}
 #fight{display:flex;flex-direction:column;gap:10px}
 #back{min-height:44px;background:var(--panel);font-size:16px}#end div{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
 #other{min-height:52px;padding:0 20px;background:var(--panel);font-size:18px;box-shadow:inset 0 -5px var(--line)}
 </style>
-<a id="home" href="../../index.html">← Home</a>
 <div id="logo"><b>SAVO</b><span>LEGENDS</span></div>
 <section id="pick" aria-label="Heroes"></section>
 <section id="fight" hidden>
