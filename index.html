@@ -2113,7 +2113,7 @@ document.querySelectorAll("[data-move]").forEach(b=>b.onclick=()=>{const m=b.dat
 // Hero Battle stage: draws the pixel-art heroes over the same battle rules (it only reads the HP on screen).
 (function(){
   const c=$("hbStage"),g=c.getContext("2d"),img={},calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
-  const load=n=>img[n]||(img[n]=Object.assign(new Image(),{src:"assets/fighting/arena_"+n+".png"}));
+  const load=n=>img[n]||(img[n]=Object.assign(new Image(),{src:"assets/fighting/arena_"+n+".png?v=2"}));
   // row of each animation in the sprite sheets: [row, frames, ms per frame, loops]
   const HERO={guard:[0,8,125,1],attack:[2,8,95],special:[3,12,115],hurt:[4,4,105],victory:[5,8,125,1],defeat:[6,8,130],defend:[7,4,125,1]};
   const FOE={guard:[0,8,135,1],attack:[2,8,105],hurt:[5,4,105],defeat:[6,8,130]};
