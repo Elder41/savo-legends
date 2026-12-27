@@ -58,6 +58,8 @@ NEW_MATERIALS_ENABLED = "true"
 ARENA_REWARDS_ENABLED = "true"
 # Hero Training Grounds levels count in the arena for everyone (owner's approval on 2026-12-26, after a real test).
 ARENA_TRAINING_ENABLED = "true"
+# Sylvara and Pyrax open to every signed-in player (approved by the owner, 2026-12-26). Remove to go back to test wallets only.
+ARENA_NEW_RIVALS_ENABLED = "true"
 ARENA_TEST_WALLETS = "klv1egf0ls9utkgxxn2avnuvq5nzau5jzdd483340eaq3zkjgxvdjrvqxvc4zg"
 
 # Swamp Defense weapon shop (KLV only, one of each weapon per wallet): OPEN to every signed-in player
