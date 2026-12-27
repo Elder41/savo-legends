@@ -83,6 +83,6 @@ Gorrak 20 XP + 3 crystals, Mordak 30 XP + 5 crystals, Vorgath 50 XP + 10 crystal
 - The fight rules (`arenaFight`) are identical in `worker.js` and `assets/fighting/pixel-arena.html`; change both together.
 - Open to everyone since 2026-12-26 (`ARENA_REWARDS_ENABLED = "true"`). Without it, only `ARENA_TEST_WALLETS` can win. No migration needed.
 - Rivals 4 and 5: Sylvara (venom; 60 XP + 12 crystals + 1 common chest) and Pyrax (80 XP + 15 crystals + 1 common chest). Open to everyone since 2026-12-26 (`ARENA_NEW_RIVALS_ENABLED = "true"`); remove it to go back to `ARENA_TEST_WALLETS` only.
-- Weekly ranking (`GET /api/rankings/arena`): first win of the day per rival = 100 points x rival number + 1 to 100 for the health left; resets on Monday 00:00 UTC. No prizes. Test mode for `ARENA_TEST_WALLETS`; open to everyone: `ARENA_RANKING_ENABLED = "true"`. Points are counted for everybody meanwhile.
+- Weekly ranking (`GET /api/rankings/arena`): first win of the day per rival = 100 points x rival number + 1 to 100 for the health left; resets on Monday 00:00 UTC. No prizes. Open to everyone since 2026-12-26 (`ARENA_RANKING_ENABLED = "true"`); without it, only `ARENA_TEST_WALLETS` see it.
 - Hero training: each level above 1 gives +4% damage and health, and rivals +1.5%. Open to everyone since 2026-12-26 (`ARENA_TRAINING_ENABLED = "true"`); without it, only for `ARENA_TEST_WALLETS`.
 - Tests: `node --test worker/tests/pixel-arena.test.mjs`
