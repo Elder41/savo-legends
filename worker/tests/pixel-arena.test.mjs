@@ -307,3 +307,14 @@ test("KLV Cup prize: base plus a share of this week's delivered shop sales, with
   add(433000, "delivered", -1); d = await get({ ...env, ARENA_CUP_POOL: "10000,20" }); assert.equal(d.pool.total, 110000); assert.equal(d.example, false);
   assert.deepEqual(d.prizes, [33000, 22000, 15400, 11000, 8800, 3960, 3960, 3960, 3960, 3960]);
 });
+test("Adventure open to everyone: any signed-in wallet plays and is paid, visitors see it without prizes", async () => {
+  atNoonUtc(); const db = makeDb(); seed(db, MAIN, {}); const env = { ...OPEN, ARENA_TRAINING_ENABLED: "true", ARENA_TEST_WALLETS: TEST, ARENA_ADVENTURE_ENABLED: "true" };
+  const st = async w => (await call(db, w, "GET", "/api/arena/status", undefined, env)).data;
+  assert.deepEqual((await st(null)).adventure, { cleared: 0 }); assert.equal((await st(MAIN)).outfits, undefined);
+  for (;;) {
+    const s = await call(db, MAIN, "POST", "/api/player/arena/adventure-start", { hero: "Terrak", level: 1 }, env); assert.equal(s.status, 200);
+    const r = s.data.result, g = arenaStage(1), f = arenaFight("Terrak", g.rival, r.seed, r.training, g); let m = ""; while (!f.over) { const x = f.charge ? "d" : f.fire === 3 ? "k" : "a"; f.step(x); m += x; }
+    if (f.over !== "win") continue; clock += m.length * 2500; const e = await call(db, MAIN, "POST", "/api/player/arena/adventure-finish", { moves: m }, env); assert.deepEqual(e.data.result.prize, { xp: 5, crystals: 1, commonChests: 0 }); break;
+  }
+  assert.equal((await st(MAIN)).adventure.cleared, 1);
+});

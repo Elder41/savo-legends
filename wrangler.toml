@@ -62,6 +62,8 @@ ARENA_TRAINING_ENABLED = "true"
 ARENA_NEW_RIVALS_ENABLED = "true"
 # Weekly Pixel Arena ranking open to everyone (approved by the owner, 2026-12-26). No prizes. Remove to hide it again.
 ARENA_RANKING_ENABLED = "true"
+# Adventure (500 levels) open to every signed-in player (approved by the owner, 2026-12-27). Remove to go back to test wallets only.
+ARENA_ADVENTURE_ENABLED = "true"
 ARENA_TEST_WALLETS = "klv1egf0ls9utkgxxn2avnuvq5nzau5jzdd483340eaq3zkjgxvdjrvqxvc4zg"
 
 # Swamp Defense weapon shop (KLV only, one of each weapon per wallet): OPEN to every signed-in player
