@@ -69,7 +69,7 @@ with sync_playwright() as p:
     ok("reward shown and added", "+5 crystals" in T("dmStatus") and pg.evaluate("state.miners.crystal") == before + 5)
     ok("claimed mission shows Claimed", "Claimed ✓" in T("dmList"))
     if SHOTS: pg.screenshot(path=os.path.join(SHOTS, "daily_missions_2.png"))
-    pg.click('[data-tab="miners"]'); pg.wait_for_timeout(300)
+    pg.click('[data-tab="miners"]'); pg.click("#mineDetails > summary"); pg.wait_for_timeout(300)
     ok("pickaxe names: Silver for level 2", "Silver Pickaxe" in T("pickaxeLevel") and "Gold Pickaxe" in T("forgeRecipe"))
     ok("no page errors", not errs)
     if errs: print(errs)
