@@ -1228,13 +1228,13 @@ const CUP_DAY = /^\d{4}-\d{2}-\d{2}$/;
 function arenaCupOpenFor(env, wallet) {
   return env.ARENA_CUP_ENABLED === "true" || arenaOpenFor({ ARENA_TEST_WALLETS: env.ARENA_TEST_WALLETS }, wallet);
 }
-// The weekly prize: a guaranteed base plus a share of that week's delivered shop sales, up to a cap (whole KLV).
-// ARENA_CUP_POOL = "10000,20,50000" (base, percent, cap) makes it real; without it the page says it is only an example.
+// The weekly prize: a guaranteed base plus a share of that week's delivered shop sales, with no limit (whole KLV).
+// ARENA_CUP_POOL = "10000,20" (base, percent) makes it real; without it the page says it is only an example.
 const CUP_SPLIT = [30, 20, 14, 10, 8, 3.6, 3.6, 3.6, 3.6, 3.6];   // percent of the prize for places 1 to 10
 function cupPoolRules(env) {
   const v = (typeof env.ARENA_CUP_POOL === "string" ? env.ARENA_CUP_POOL : "").split(",").map(Number);
-  const set = v.length === 3 && v.every(n => Number.isSafeInteger(n) && n >= 0) && v[0] > 0 && v[1] <= 100 && v[2] >= v[0];
-  return { base: set ? v[0] : 10000, percent: set ? v[1] : 20, cap: set ? v[2] : 50000, example: !set };
+  const set = v.length === 2 && v.every(n => Number.isSafeInteger(n) && n >= 0) && v[0] > 0 && v[1] <= 100;
+  return { base: set ? v[0] : 10000, percent: set ? v[1] : 20, example: !set };
 }
 async function cupPool(env, week) {
   const rules = cupPoolRules(env), end = utcDay(Date.parse(week + "T00:00:00Z") + 7 * 86400000);
@@ -1244,8 +1244,8 @@ async function cupPool(env, week) {
       .bind(week + " 00:00:00", end + " 00:00:00").first();
     units = Number(row && row.units) || 0;
   } catch (error) { if (!/no such table/i.test(String(error && error.message))) throw error; }
-  const total = Math.min(rules.cap, rules.base + Math.floor(units / 1000000 * rules.percent / 100));
-  return { example: rules.example, pool: { total, base: rules.base, percent: rules.percent, cap: rules.cap }, prizes: CUP_SPLIT.map(p => Math.floor(total * p / 1000 + 1e-9) * 10) };
+  const total = rules.base + Math.floor(units / 1000000 * rules.percent / 100);
+  return { example: rules.example, pool: { total, base: rules.base, percent: rules.percent }, prizes: CUP_SPLIT.map(p => Math.floor(total * p / 1000 + 1e-9) * 10) };
 }
 function sanitizeCupWeek(raw) {
   const r = raw && typeof raw === "object" ? raw : {};
