@@ -1187,16 +1187,17 @@ function arenaOpenFor(env, wallet) {
   return !!wallet && !!decodeKleverAddress(wallet) && list.includes(wallet);
 }
 // Weekly ranking: the first win of the day against each rival gives 100 points per rival number, plus 1 to 100 for
-// the health left. Weeks start on Monday (UTC). Points come only from fights the server replayed.
-const ARENA_WEEK_MAX_POINTS = 7 * ARENA_RIVALS.reduce((n, _, i) => n + (i + 1) * 100 + 100, 0);
+// the health left. The first clear of each Adventure level gives 20, 100 (boss) or 300 (world boss). Weeks start on Monday (UTC). Points come only from fights the server replayed.
+const ARENA_DAILY_WEEK_MAX = 7 * ARENA_RIVALS.reduce((n, _, i) => n + (i + 1) * 100 + 100, 0);
+function arenaLevelPoints(level) { return level % ARENA_WORLD === 0 ? 300 : level % 10 === 0 ? 100 : 20; }
+const ARENA_WEEK_MAX_POINTS = ARENA_DAILY_WEEK_MAX + Array.from({ length: ARENA_LEVELS }, (_, i) => arenaLevelPoints(i + 1)).reduce((a, b) => a + b, 0);
 function arenaWeek(now) { const d = new Date(now); return utcDay(now - ((d.getUTCDay() + 6) % 7) * 86400000); }
 function arenaRankingOpenFor(env, wallet) {
   return env.ARENA_RANKING_ENABLED === "true" || arenaOpenFor({ ARENA_TEST_WALLETS: env.ARENA_TEST_WALLETS }, wallet);
 }
-function arenaAddPoints(progress, rival, replay, now) {
+function arenaAddPoints(progress, points, now) {
   const a = progress.arena, week = arenaWeek(now);
   if (a.week !== week) { a.week = week; a.points = 0; }
-  const points = (rival + 1) * 100 + Math.max(1, Math.round(100 * replay.p / replay.max));
   a.points = Math.min(ARENA_WEEK_MAX_POINTS, a.points + points); a.pointsAt = now;
   return points;
 }
@@ -1238,7 +1239,7 @@ function sanitizeArena(raw) {
 // Everyone plays at level 1, so nothing bought or trained helps. One run a day: one hero against every rival in order,
 // and the run ends with the first defeat. The server plays every turn: the page never learns the seed, so reloading
 // cannot undo a lost fight. This code never moves KLV: the owner reviews the winners and pays by hand.
-const CUP_WEEK_MAX = ARENA_WEEK_MAX_POINTS, CUP_MIN_DAYS = 5, CUP_MIN_LEVEL = 3;
+const CUP_WEEK_MAX = ARENA_DAILY_WEEK_MAX, CUP_MIN_DAYS = 5, CUP_MIN_LEVEL = 3;
 const CUP_DAY = /^\d{4}-\d{2}-\d{2}$/;
 function arenaCupOpenFor(env, wallet) {
   return env.ARENA_CUP_ENABLED === "true" || arenaOpenFor({ ARENA_TEST_WALLETS: env.ARENA_TEST_WALLETS }, wallet);
@@ -1355,7 +1356,8 @@ const ACTIONS = {
     while (progress.xp >= 100) { progress.xp -= 100; progress.level += 1; }
     addCrystalsTo(progress, prize.crystals);
     progress.chests.common += prize.commonChests;
-    return { result: { win: true, prize, cleared: adventure.cleared } };
+    const points = arenaAddPoints(progress, arenaLevelPoints(fight.level), now);
+    return { result: { win: true, prize, cleared: adventure.cleared, ...(arenaRankingOpenFor(env, wallet) ? { points, weekPoints: progress.arena.points } : {}) } };
   },
   // Starts today's run, opens the next rival after a win, or continues the fight in progress after a reload.
   "arena/cup-start": async (progress, body, now, env, wallet) => {
@@ -1419,7 +1421,7 @@ const ACTIONS = {
     while (progress.xp >= 100) { progress.xp -= 100; progress.level += 1; }
     addCrystalsTo(progress, prize.crystals);
     progress.chests.common += prize.commonChests;
-    const points = arenaAddPoints(progress, fight.rival, replay, now);
+    const points = arenaAddPoints(progress, (fight.rival + 1) * 100 + Math.max(1, Math.round(100 * replay.p / replay.max)), now);
     return { result: { win: true, prize, ...(arenaRankingOpenFor(env, wallet) ? { points, weekPoints: progress.arena.points } : {}) } };
   },
   "chest/open": (progress, body) => {

@@ -333,3 +333,19 @@ test("Adventure: five more rivals from world 2 on, each with its own rule", () =
   assert.ok(play(54, hit).every(x => x.ev.faded === (x.before.charge && x.move === "a")));
   assert.ok(play(55, hit).filter(x => x.ev.foe).every(x => x.ev.rage === (x.after.e < at(55).hp / 2)));
 });
+
+test("Adventure levels give ranking points once each: 20, boss 100, world boss 300", async () => {
+  atNoonUtc(); { const d = new Date(Date.now()); clock += ((8 - d.getUTCDay()) % 7) * 86400000; }   // a Monday
+  const db = makeDb(), env = { ...OPEN, ARENA_TRAINING_ENABLED: "true", ARENA_ADVENTURE_ENABLED: "true", ARENA_RANKING_ENABLED: "true" }; seed(db, MAIN, {});
+  const at = cleared => { const p = prog(db, MAIN); p.heroLevels = { ...p.heroLevels, Terrak: 10 }; p.arena = { ...(p.arena || {}), adventure: { cleared, fight: null } }; db.sqlite.prepare("UPDATE player_progress SET progress_json = ? WHERE wallet_address = ?").run(JSON.stringify(p), MAIN); };
+  const clear = async level => { for (;;) {
+    const s = await call(db, MAIN, "POST", "/api/player/arena/adventure-start", { hero: "Terrak", level }, env); assert.equal(s.status, 200);
+    const r = s.data.result, g = arenaStage(level), f = arenaFight("Terrak", g.rival, r.seed, r.training, g); let m = ""; while (!f.over) { const x = f.charge ? "d" : f.fire === 3 ? "k" : "a"; f.step(x); m += x; }
+    if (f.over !== "win") continue; clock += m.length * 2500; const e = await call(db, MAIN, "POST", "/api/player/arena/adventure-finish", { moves: m }, env); assert.equal(e.status, 200); return e.data.result;
+  } };
+  at(0); assert.equal((await clear(1)).points, 20); const again = await clear(1); assert.equal(again.points, undefined); assert.equal(prog(db, MAIN).arena.points, 20);
+  at(9); assert.deepEqual([(await clear(10)).weekPoints, prog(db, MAIN).arena.points], [120, 120]);
+  at(49); assert.equal((await clear(50)).points, 300);
+  let d = (await call(db, MAIN, "GET", "/api/rankings/arena", undefined, env)).data; assert.equal(d.me.rank, 1); assert.equal(d.top[0].points, 420);
+  clock += 7 * 86400000; at(50); assert.equal((await clear(51)).weekPoints, 20);                 // a new week starts from zero
+});
