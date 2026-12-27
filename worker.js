@@ -1223,7 +1223,7 @@ function sanitizeArena(raw) {
 // Everyone plays at level 1, so nothing bought or trained helps. One run a day: one hero against every rival in order,
 // and the run ends with the first defeat. The server plays every turn: the page never learns the seed, so reloading
 // cannot undo a lost fight. This code never moves KLV: the owner reviews the winners and pays by hand.
-const CUP_WEEK_MAX = ARENA_WEEK_MAX_POINTS, CUP_MIN_DAYS = 3, CUP_MIN_LEVEL = 3, CUP_EXAMPLE_PRIZES = [50, 30, 20];
+const CUP_WEEK_MAX = ARENA_WEEK_MAX_POINTS, CUP_MIN_DAYS = 5, CUP_MIN_LEVEL = 3, CUP_EXAMPLE_PRIZES = [15000, 10000, 7000, 5000, 4000, 1800, 1800, 1800, 1800, 1800];
 const CUP_DAY = /^\d{4}-\d{2}-\d{2}$/;
 function arenaCupOpenFor(env, wallet) {
   return env.ARENA_CUP_ENABLED === "true" || arenaOpenFor({ ARENA_TEST_WALLETS: env.ARENA_TEST_WALLETS }, wallet);

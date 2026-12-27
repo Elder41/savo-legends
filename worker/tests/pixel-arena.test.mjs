@@ -270,12 +270,12 @@ test("KLV Cup: level 1, one run a day, hidden seed, retries never play twice, ta
   while (v.over === "win") { v = (await A(MAIN, "start", {})).data.result; while (!v.over) { clock += 2000; v = (await A(MAIN, "move", { move: "a", turn: v.turn })).data.result; } }
   assert.equal(v.over, "lose"); assert.equal((await A(MAIN, "start", { hero: "Zarion" })).status, 409);   // no second run today
   const first = prog(db, MAIN).arena.cup.points;
-  for (let i = 0; i < 3; i++) await (async () => { await play(TEST); clock += 86400000; })();              // three days for TEST, one for MAIN
-  let d = (await table(MAIN)).data; assert.deepEqual(d.top.map(x => [x.rank, x.prize]), first ? [[1, 50], [2, 0]] : [[1, 50]]); assert.equal(d.example, true); assert.equal(d.review, undefined);
+  for (let i = 0; i < 5; i++) await (async () => { await play(TEST); clock += 86400000; })();              // five days for TEST, one for MAIN
+  let d = (await table(MAIN)).data; assert.deepEqual(d.top.map(x => [x.rank, x.prize]), first ? [[1, 15000], [2, 0]] : [[1, 15000]]); assert.equal(d.example, true); assert.equal(d.review, undefined);
   assert.ok(!JSON.stringify(d).includes(TEST) && !JSON.stringify(d).includes(MAIN));
   const up = prog(db, MAIN); up.arena.cup.points = 9000; await call(db, MAIN, "POST", "/api/player/progress", { baseVersion: ver(db, MAIN), progress: up }, open); assert.equal(prog(db, MAIN).arena.cup.points, first);
   clock += 7 * 86400000; await play(TEST, 1); d = (await table(TEST, { ...open, ARENA_CUP_PRIZES: "70,20" })).data;             // next week: last week's list, only for the owner
-  assert.equal(d.example, false); assert.deepEqual(d.prizes, [70, 20]); assert.equal(d.review.rows[0].wallet, TEST); assert.equal(d.review.rows[0].prize, 70); assert.equal(d.review.rows[0].days, 3);
+  assert.equal(d.example, false); assert.deepEqual(d.prizes, [70, 20]); assert.equal(d.review.rows[0].wallet, TEST); assert.equal(d.review.rows[0].prize, 70); assert.equal(d.review.rows[0].days, 5);
   assert.equal((await table(MAIN)).data.review, undefined);
 });
 test("outfits: the dressing room is offered only to test wallets", async () => {
