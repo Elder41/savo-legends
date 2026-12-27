@@ -1223,16 +1223,29 @@ function sanitizeArena(raw) {
 // Everyone plays at level 1, so nothing bought or trained helps. One run a day: one hero against every rival in order,
 // and the run ends with the first defeat. The server plays every turn: the page never learns the seed, so reloading
 // cannot undo a lost fight. This code never moves KLV: the owner reviews the winners and pays by hand.
-const CUP_WEEK_MAX = ARENA_WEEK_MAX_POINTS, CUP_MIN_DAYS = 5, CUP_MIN_LEVEL = 3, CUP_EXAMPLE_PRIZES = [15000, 10000, 7000, 5000, 4000, 1800, 1800, 1800, 1800, 1800];
+const CUP_WEEK_MAX = ARENA_WEEK_MAX_POINTS, CUP_MIN_DAYS = 5, CUP_MIN_LEVEL = 3;
 const CUP_DAY = /^\d{4}-\d{2}-\d{2}$/;
 function arenaCupOpenFor(env, wallet) {
   return env.ARENA_CUP_ENABLED === "true" || arenaOpenFor({ ARENA_TEST_WALLETS: env.ARENA_TEST_WALLETS }, wallet);
 }
-// ARENA_CUP_PRIZES = "50,30,20" sets the real prizes; without it the page says they are only an example.
-function arenaCupPrizes(env) {
-  const list = (typeof env.ARENA_CUP_PRIZES === "string" ? env.ARENA_CUP_PRIZES : "").split(",").map(Number);
-  const set = list.length > 0 && list.length <= 10 && list.every(n => Number.isSafeInteger(n) && n > 0);
-  return { prizes: set ? list : CUP_EXAMPLE_PRIZES, example: !set };
+// The weekly prize: a guaranteed base plus a share of that week's delivered shop sales, up to a cap (whole KLV).
+// ARENA_CUP_POOL = "10000,20,50000" (base, percent, cap) makes it real; without it the page says it is only an example.
+const CUP_SPLIT = [30, 20, 14, 10, 8, 3.6, 3.6, 3.6, 3.6, 3.6];   // percent of the prize for places 1 to 10
+function cupPoolRules(env) {
+  const v = (typeof env.ARENA_CUP_POOL === "string" ? env.ARENA_CUP_POOL : "").split(",").map(Number);
+  const set = v.length === 3 && v.every(n => Number.isSafeInteger(n) && n >= 0) && v[0] > 0 && v[1] <= 100 && v[2] >= v[0];
+  return { base: set ? v[0] : 10000, percent: set ? v[1] : 20, cap: set ? v[2] : 50000, example: !set };
+}
+async function cupPool(env, week) {
+  const rules = cupPoolRules(env), end = utcDay(Date.parse(week + "T00:00:00Z") + 7 * 86400000);
+  let units = 0;
+  try {
+    const row = await env.DB.prepare("SELECT COALESCE(SUM(CAST(price_units AS INTEGER)), 0) AS units FROM shop_orders WHERE status = 'delivered' AND delivered_at >= ? AND delivered_at < ?")
+      .bind(week + " 00:00:00", end + " 00:00:00").first();
+    units = Number(row && row.units) || 0;
+  } catch (error) { if (!/no such table/i.test(String(error && error.message))) throw error; }
+  const total = Math.min(rules.cap, rules.base + Math.floor(units / 1000000 * rules.percent / 100));
+  return { example: rules.example, pool: { total, base: rules.base, percent: rules.percent, cap: rules.cap }, prizes: CUP_SPLIT.map(p => Math.floor(total * p / 1000 + 1e-9) * 10) };
 }
 function sanitizeCupWeek(raw) {
   const r = raw && typeof raw === "object" ? raw : {};
@@ -2654,12 +2667,11 @@ async function handleArenaRanking(request, env) {
 
 // ---- KLV Cup table (read only) ----
 // Full wallets are shown only to the owner (ARENA_CUP_ADMIN_WALLETS, else ARENA_TEST_WALLETS), to review the winners.
-async function cupTable(env, week, limit) {
+async function cupTable(env, week, limit, prizes) {
   const C = f => "CASE WHEN json_extract(progress_json, '$.arena.cup.week') = ?1 THEN json_extract(progress_json, '$.arena.cup." + f + "') " +
     "WHEN json_extract(progress_json, '$.arena.cup.prev.week') = ?1 THEN json_extract(progress_json, '$.arena.cup.prev." + f + "') END";
   const rows = (await env.DB.prepare("SELECT * FROM (SELECT wallet_address AS wallet, " + C("points") + " AS points, " + C("days") + " AS days, " + C("at") + " AS at, " +
     "json_extract(progress_json, '$.level') AS level FROM player_progress) WHERE points > 0 ORDER BY points DESC, at ASC, wallet ASC LIMIT ?2").bind(week, limit).all()).results || [];
-  const { prizes } = arenaCupPrizes(env);
   let next = 0;
   return rows.map((r, i) => {
     const days = Number(r.days) || 0, level = Math.max(1, Number(r.level) || 1), eligible = days >= CUP_MIN_DAYS && level >= CUP_MIN_LEVEL;
@@ -2671,8 +2683,8 @@ async function handleCupRanking(request, env) {
   const session = env.PLAYER_SESSION_SECRET ? await verifyPlayerSession(request, env) : null;
   const viewer = session ? session.walletAddress : null;
   if (!arenaCupOpenFor(env, viewer)) return json(request, { ok: true, open: false });
-  const rows = await cupTable(env, week, 1000), mine = r => !!viewer && r.wallet === viewer;
-  const out = { ok: true, open: true, week, endsAt: Date.parse(week + "T00:00:00Z") + 7 * 86400000, ...arenaCupPrizes(env), minDays: CUP_MIN_DAYS, minLevel: CUP_MIN_LEVEL,
+  const prize = await cupPool(env, week), rows = await cupTable(env, week, 1000, prize.prizes), mine = r => !!viewer && r.wallet === viewer;
+  const out = { ok: true, open: true, week, endsAt: Date.parse(week + "T00:00:00Z") + 7 * 86400000, ...prize, minDays: CUP_MIN_DAYS, minLevel: CUP_MIN_LEVEL,
     top: rows.slice(0, RANK_LIMIT).map(r => ({ rank: r.rank, tag: walletTag(r.wallet), mine: mine(r), points: r.points, prize: r.prize })) };
   if (viewer) {
     const row = await readProgressRow(env.DB, viewer), at = rows.find(mine);
@@ -2682,15 +2694,15 @@ async function handleCupRanking(request, env) {
       today: run ? { hero: run.hero, rival: run.over === "win" && !done ? run.rival + 1 : run.rival, points: run.points, done } : null };
     const admins = (typeof env.ARENA_CUP_ADMIN_WALLETS === "string" ? env.ARENA_CUP_ADMIN_WALLETS : String(env.ARENA_TEST_WALLETS || "")).split(",").map(w => w.trim());
     if (admins.includes(viewer)) {
-      const last = arenaWeek(now - 7 * 86400000), review = [];
-      for (const r of await cupTable(env, last, 10)) {
+      const last = arenaWeek(now - 7 * 86400000), lastPrize = await cupPool(env, last), review = [];
+      for (const r of await cupTable(env, last, 20, lastPrize.prizes)) {
         let sameNetwork = 0;
         try {
           sameNetwork = Number((await env.DB.prepare("SELECT COUNT(DISTINCT b.wallet) AS n FROM risk_events a JOIN risk_events b ON a.ip_hash = b.ip_hash AND b.wallet <> a.wallet WHERE a.wallet = ?").bind(r.wallet).first()).n) || 0;
         } catch {}
         review.push({ ...r, sameNetwork });
       }
-      out.review = { week: last, rows: review };
+      out.review = { week: last, total: lastPrize.pool.total, rows: review };
     }
   }
   return json(request, out);

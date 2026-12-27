@@ -271,11 +271,11 @@ test("KLV Cup: level 1, one run a day, hidden seed, retries never play twice, ta
   assert.equal(v.over, "lose"); assert.equal((await A(MAIN, "start", { hero: "Zarion" })).status, 409);   // no second run today
   const first = prog(db, MAIN).arena.cup.points;
   for (let i = 0; i < 5; i++) await (async () => { await play(TEST); clock += 86400000; })();              // five days for TEST, one for MAIN
-  let d = (await table(MAIN)).data; assert.deepEqual(d.top.map(x => [x.rank, x.prize]), first ? [[1, 15000], [2, 0]] : [[1, 15000]]); assert.equal(d.example, true); assert.equal(d.review, undefined);
+  let d = (await table(MAIN)).data; assert.deepEqual(d.top.map(x => [x.rank, x.prize]), first ? [[1, 3000], [2, 0]] : [[1, 3000]]); assert.equal(d.example, true); assert.equal(d.review, undefined);
   assert.ok(!JSON.stringify(d).includes(TEST) && !JSON.stringify(d).includes(MAIN));
   const up = prog(db, MAIN); up.arena.cup.points = 9000; await call(db, MAIN, "POST", "/api/player/progress", { baseVersion: ver(db, MAIN), progress: up }, open); assert.equal(prog(db, MAIN).arena.cup.points, first);
-  clock += 7 * 86400000; await play(TEST, 1); d = (await table(TEST, { ...open, ARENA_CUP_PRIZES: "70,20" })).data;             // next week: last week's list, only for the owner
-  assert.equal(d.example, false); assert.deepEqual(d.prizes, [70, 20]); assert.equal(d.review.rows[0].wallet, TEST); assert.equal(d.review.rows[0].prize, 70); assert.equal(d.review.rows[0].days, 5);
+  clock += 7 * 86400000; await play(TEST, 1); d = (await table(TEST, { ...open, ARENA_CUP_POOL: "100,10,500" })).data;             // next week: last week's list, only for the owner
+  assert.equal(d.example, false); assert.equal(d.pool.total, 100); assert.equal(d.review.rows[0].wallet, TEST); assert.equal(d.review.rows[0].prize, 30); assert.equal(d.review.rows[0].days, 5);
   assert.equal((await table(MAIN)).data.review, undefined);
 });
 test("outfits: the dressing room is offered only to test wallets", async () => {
@@ -295,4 +295,15 @@ test("Adventure: gated, in order, replayed by the server, each level pays once",
   for (let n = 1; n <= 10; n++) assert.deepEqual((await clear(n)).prize, n === 10 ? { xp: 25, crystals: 5, commonChests: 0 } : { xp: 5, crystals: 1, commonChests: 0 });
   assert.equal(prog(db, TEST).miners.crystal, 14); assert.equal((await clear(3)).prize, null); assert.equal((await st(TEST)).data.adventure.cleared, 10);
   const up = prog(db, TEST); up.arena.adventure.cleared = 499; await call(db, TEST, "POST", "/api/player/progress", { baseVersion: ver(db, TEST), progress: up }, base); assert.equal(prog(db, TEST).arena.adventure.cleared, 10);
+});
+test("KLV Cup prize: base plus a share of this week's delivered shop sales, up to the cap", async () => {
+  atNoonUtc(); { const d = new Date(Date.now()); clock += ((10 - d.getUTCDay()) % 7) * 86400000; }   // a Wednesday
+  const db = makeDb(); seed(db, TEST, {}); const env = { ...OPEN, ARENA_CUP_ENABLED: "true" }, get = async e => (await call(db, null, "GET", "/api/rankings/cup", undefined, e || env)).data;
+  assert.deepEqual((await get()).pool, { total: 10000, base: 10000, percent: 20, cap: 50000 });          // no sales yet
+  let order = 0;
+  const day = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 19).replace("T", " "), add = (klv, status, n) => db.sqlite.prepare("INSERT INTO shop_orders (id, wallet, product, price_units, receiver, created_at, expires_at, status, delivered_at) VALUES (?, 'w', 'p', ?, 'r', 0, 0, ?, ?)").run("o" + ++order, klv * 1e6, status, n === null ? null : day(n));
+  add(67000, "delivered", 0); add(9000, "pending", null); add(9000, "delivered", -7); add(9000, "delivered", 7);
+  let d = await get(); assert.equal(d.pool.total, 23400); assert.deepEqual(d.prizes, [7020, 4680, 3270, 2340, 1870, 840, 840, 840, 840, 840]); assert.equal(d.example, true);
+  add(900000, "delivered", -1); d = await get({ ...env, ARENA_CUP_POOL: "10000,20,50000" }); assert.equal(d.pool.total, 50000); assert.equal(d.example, false);
+  assert.deepEqual(d.prizes, [15000, 10000, 7000, 5000, 4000, 1800, 1800, 1800, 1800, 1800]);
 });
