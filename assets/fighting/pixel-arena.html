@@ -51,6 +51,8 @@ main{max-width:560px;min-height:100%;margin:auto;padding:12px 16px 20px;display:
 #advGo{width:100%;min-height:54px;background:var(--gold);color:#2a1604;font-weight:700;font-size:21px;box-shadow:inset 0 -5px #b87a22}#advTest{display:flex;gap:6px;margin:0 0 8px}#advTest[hidden]{display:none}#advTest button{flex:1;min-height:44px;font-size:15px;padding:0 4px;background:var(--panel)}
 .ad{display:block;text-align:center;padding:14px 14px 16px;background:linear-gradient(#5b33a8,#34196b);border:3px solid var(--gold);color:#fff;font-weight:400}.ad .l{display:block;color:#fff;font-size:17px}.ad b{display:block;font:700 clamp(34px,11vw,46px)/1.05 var(--ser);color:#ffd460;margin:2px 0 10px}.ad .t{display:block;height:16px;background:#170c2b;border:2px solid #f6c453}.ad i{display:block;height:100%;width:0;background:#f6c453;transition:width .6s}.ad .g{margin-top:6px;font-weight:700;color:#ffe9a8}.ad .f{margin-top:6px;font-size:15px}.ad strong{display:block;margin-top:12px;padding:12px;background:#f6c453;color:#2a1604;font-size:19px}
 #cupB{display:block;width:100%;padding:0;margin:0 0 14px;background:none;box-shadow:none}#cup .ad{margin-top:10px}#cupB[hidden]{display:none}
+.who{display:inline-flex;align-items:center;gap:7px;color:#9dffb4;font-size:16px;line-height:1.2;text-decoration:none;font-variant-numeric:tabular-nums;white-space:nowrap}.who::before{content:"";flex:none;width:10px;height:10px;background:#3ddc6a}.who.no{color:#ffb3a8}.who.no::before{background:#ff4d3d}a.who:not(.no){pointer-events:none}
+#whoP{text-align:center;margin:0 0 12px}#whoP[hidden]{display:none}#whoP .who.no{min-height:44px;padding:0 14px;border:2px solid #ff4d3d}#prow{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;column-gap:10px}#prow .who,#adv .hd .who{font-size:15px}
 </style></head><body><main>
 <style>
 header{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -96,10 +98,10 @@ header h1{flex:1;text-align:center;font-size:21px}
 #other{min-height:52px;padding:0 20px;background:var(--panel);font-size:18px;box-shadow:inset 0 -5px var(--line)}
 </style>
 <div id="logo"><b>SAVO</b><span>LEGENDS</span></div>
-<button id="cupB" hidden><span class="ad"><span class="l"></span><b></b><span class="t"><i></i></span><span class="l g"></span><span class="l f"></span><strong>Play the KLV Cup</strong></span></button><div id="menu"><button id="advB" hidden>Adventure</button><button id="rankB" hidden>Weekly ranking</button></div>
+<p id="whoP"><a class="who" href="../../index.html"></a></p><button id="cupB" hidden><span class="ad"><span class="l"></span><b></b><span class="t"><i></i></span><span class="l g"></span><span class="l f"></span><strong>Play the KLV Cup</strong></span></button><div id="menu"><button id="advB" hidden>Adventure</button><button id="rankB" hidden>Weekly ranking</button></div>
 <section id="pick" aria-label="Heroes"></section>
 <section id="fight" hidden>
-<p id="lv"></p><p id="prize" aria-live="polite"></p>
+<p id="lv"></p><div id="prow"><p id="prize" aria-live="polite"></p><a class="who short" href="../../index.html"></a></div>
 <section class="hp" aria-label="Health">
 <div><p><b id="pName"></b><span id="pTxt"></span></p><div class="bar" id="pBar"><i></i><i></i></div></div>
 <div><p><b id="eName"></b><span id="eTxt"></span></p><div class="bar" id="eBar"><i></i><i></i></div></div>
@@ -147,7 +149,7 @@ canvas{display:block;width:100%;image-rendering:pixelated}
 <div id="dress" role="dialog" aria-modal="true" aria-labelledby="dressH" hidden><div><div class="hd"><h2 id="dressH"></h2><button id="dressX">Close</button></div>
 <canvas id="dressC" width="384" height="320" role="img" aria-label="Your hero wearing the outfit"></canvas><p id="dressT"></p>
 <div id="dressB" role="group" aria-label="Outfits"></div><div id="dressM"><button data-m="attack">Attack</button><button data-m="special">Special</button><button data-m="win">Victory</button></div><button id="dressG">Fight</button></div></div>
-<div id="adv" role="dialog" aria-modal="true" aria-labelledby="advTi" hidden><div><div class="hd"><h2 id="advTi">Adventure</h2><button id="advX">Close</button></div>
+<div id="adv" role="dialog" aria-modal="true" aria-labelledby="advTi" hidden><div><div class="hd"><h2 id="advTi">Adventure</h2><a class="who short" href="../../index.html"></a><button id="advX">Close</button></div>
 <div id="advW"><canvas id="advC" width="300" height="124" aria-hidden="true"></canvas><div><h3 id="advWn"></h3><p id="advWp"></p></div><button id="advP" aria-label="Previous world">‹</button><button id="advN" aria-label="Next world">›</button></div>
 <div id="advG"></div><div id="advF"><p id="advT" aria-live="polite"></p><div id="advTest" hidden><button data-x="open">Open all levels</button><button data-x="up"></button><button data-x="zero">Start at 1</button></div><div id="advH" role="group" aria-label="Your hero"></div><button id="advGo"></button></div></div></div>
 <div id="rank" role="dialog" aria-modal="true" aria-labelledby="rankH" hidden><div><div class="hd"><h2 id="rankH">Weekly ranking</h2><button id="rankX">Close</button></div><p><b id="rankT"></b> Your first win of the day against each rival gives 100 to 500 points, plus up to 100 for the health you have left.</p><p id="rankMe"></p><ol id="rankL"></ol></div></div>
@@ -697,7 +699,10 @@ function arenaFight(heroName, rival, seed, training = 1, stage = null) {
 const API="https://savo-legends-chat.elderdoni.workers.dev";
 let Eng=null,moves="",ticket=null,statusAsked=null;
 function session(){try{const t=localStorage.getItem("savoPlayerSession")||sessionStorage.getItem("savoPlayerSession");if(!t)return null;const q=t.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"),c=JSON.parse(atob(q+"===".slice((q.length+3)%4)));return c.exp*1000>Date.now()+60000?t:null}catch{return null}}
-async function api(path,body){const c=new AbortController(),t=setTimeout(()=>c.abort(),6000);try{const tk=session(),r=await fetch(API+path,{method:body?"POST":"GET",cache:"no-store",signal:c.signal,headers:{"Accept":"application/json",...(body?{"Content-Type":"application/json"}:{}),...(tk?{"Authorization":"Bearer "+tk}:{})},body:body&&JSON.stringify(body)});return{status:r.status,data:await r.json().catch(()=>({}))}}catch{return{status:0,data:{}}}finally{clearTimeout(t)}}
+async function api(path,body){const c=new AbortController(),t=setTimeout(()=>c.abort(),6000);try{const tk=session(),r=await fetch(API+path,{method:body?"POST":"GET",cache:"no-store",signal:c.signal,headers:{"Accept":"application/json",...(body?{"Content-Type":"application/json"}:{}),...(tk?{"Authorization":"Bearer "+tk}:{})},body:body&&JSON.stringify(body)});if(tk){const bad=r.status===401;if(bad!==refused&&(bad||r.ok)){refused=bad;who()}}return{status:r.status,data:await r.json().catch(()=>({}))}}catch{return{status:0,data:{}}}finally{clearTimeout(t)}}
+// Shows on every screen whether prizes are being saved, and for which wallet.
+let refused=false;function who(){let w="";try{const t=session();if(t&&!refused)w=JSON.parse(atob((t.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")+"===").slice(0,Math.ceil(t.split(".")[1].length/4)*4))).sub||""}catch{}
+ const tag=w?w.slice(0,6)+"…"+w.slice(-4):"";for(const e of document.querySelectorAll(".who")){const x=e.classList.contains("short")?(w?tag:"Not signed in"):w?"Connected: "+tag:"Not signed in: no prizes. Tap to sign in";if(e.textContent!==x)e.textContent=x;e.classList.toggle("no",!w)}}
 const prizeText=z=>`${z.xp} XP, ${z.crystals} crystal${z.crystals===1?'':'s'}${z.commonChests?z.commonChests>1?` and ${z.commonChests} common chests`:" and a common chest":""}`;
 async function askRanking(){const r=(await api("/api/rankings/arena")).data;if(r.ok)$('rankB').hidden=!r.open;return r.ok&&r.open?r:null}
 async function showRanking(){$('rank').hidden=false;$('rankX').focus({preventScroll:true});const L=$('rankL'),li=(...c)=>{const e=document.createElement('li');c.forEach(x=>e.append(x));L.append(e);return e},el=(t,x)=>{const e=document.createElement(t);e.textContent=x;return e};
@@ -739,7 +744,7 @@ function drawAd(r){const n=x=>x.toLocaleString('en-US'),q=r.pool;if(!q)return;le
  l[1].textContent=`Next goal: ${n(goal)} KLV`;l[2].textContent='No limit: it grows with every sale in the SAVO shop. Free to play: buying does not help you win.'}}
 async function askCup(){const r=(await api("/api/rankings/cup")).data;$('cupB').hidden=playing||!(r.ok&&r.open);if(r.ok&&r.open)drawAd(r)}
 const advKeep=()=>{if(!session())try{localStorage.setItem('savoAdventure',advDone)}catch{}};
-async function advFight(){const me=S,n=adv.level;ticket=null;moves="";let seed=crypto.getRandomValues(new Uint32Array(1))[0],lvl=ADVT?advTrain:1,note=ADVT?"Test version. No prizes here.":"Sign in with Klever Wallet in SAVO LEGENDS to win prizes.";
+async function advFight(){const me=S,n=adv.level;ticket=null;moves="";let seed=crypto.getRandomValues(new Uint32Array(1))[0],lvl=ADVT?advTrain:1,note=ADVT?"Test version. No prizes here.":"No prizes until you sign in.";
  if(session()){const r=await api("/api/player/arena/adventure-start",{hero:H.n,level:n});if(S!==me)return;
   if(r.status!==200||!r.data.ok){say(r.data.error||"This level could not be opened. Check your connection.");Eng=null;S.over='x';hud();return}
   ticket=r.data.result;seed=ticket.seed;lvl=ticket.training;advDone=ticket.cleared;note=ticket.prize?"Prize: "+prizeText(ticket.prize)+".":"You already cleared this level. No new prize."}
@@ -763,10 +768,10 @@ function advDraw(){const g=$('advC').getContext('2d'),w=WORLD[advW],first=advW*A
  $('advTest').hidden=!ADVT;$('advTest').children[1].textContent='Hero training: '+advTrain}
 async function openFight(){if(adv)return advFight();if(cup)return cupFight();ticket=null;moves="";let seed=crypto.getRandomValues(new Uint32Array(1))[0],note="";
  if(session()){const r=await api("/api/player/arena/start",{hero:H.n,rival:rd,training:true});
-  if(r.status===200&&r.data.ok){ticket=r.data.result;seed=ticket.seed;note=ticket.prize?"Prize: "+prizeText(ticket.prize)+".":"You already won this prize today. It returns tomorrow (UTC)."}
+  if(r.status===200&&r.data.ok){ticket=r.data.result;seed=ticket.seed;note=ticket.prize?"Prize: "+prizeText(ticket.prize)+".":"Prize won today. Back tomorrow (UTC)."}
   else if(r.status===409)note=/previous rival/.test(r.data.error||"")?"No prize for this fight: start again from Gorrak.":"No prize for this fight: open SAVO LEGENDS once to load your progress.";
   else if(r.status!==403&&r.status!==404)note="Prizes are not available right now. You can still play."}
- else{const st=(await(statusAsked??=api("/api/arena/status"))).data;rivals=Math.min(FOE.length,st.rivals||3);if(st.open)note="Sign in with Klever Wallet in SAVO LEGENDS to win prizes."}
+ else{const st=(await(statusAsked??=api("/api/arena/status"))).data;rivals=Math.min(FOE.length,st.rivals||3);if(st.open)note="No prizes until you sign in."}
  const lvl=ticket&&ticket.training||1;if(ticket)rivals=Math.min(FOE.length,ticket.rivals||3);
  Eng=arenaFight(H.n,rd,seed,lvl);$('prize').textContent=note;
  if(S.turn===0&&!S.over){MAX.p=S.p=Eng.max;MAX.e=S.e=Eng.e;labels(Eng.power);
@@ -834,6 +839,7 @@ function round(d){cap();S={...fresh(),...d};F.z.anim=F.k.anim=null;F.k.show=true
  preload(rd);if(adv){if(adv.level<ARENA_LEVELS)preload(arenaStage(adv.level+1).rival)}else if(rd+1<rivals)preload(rd+1);$('ttl').textContent=adv?`Level ${adv.level}`:H.n+' vs '+E().n;$('pName').textContent=H.n;$('eName').textContent=adv?FOE[rd].n:E().n;$('lv').textContent=adv?advTitle(adv.level):`Rival ${rd+1} of ${rivals}`;
  $('kingN').textContent=H.sp;labels(LV());
  intro();S.busy=true;$('prize').textContent='';const me=S;const now0=performance.now(),grand=!d&&!calm&&H.skin==='l'&&(adv?adv.stage.boss:rd===0);if(!calm){foeT=now0;walkT=grand?-1e9:now0}F.z.show=!grand;if(grand)entrance(me);Promise.all([openFight(),wait(calm?0:grand?2100:1100)]).then(()=>{if(S===me){S.busy=false;hud()}});hud()}
+who();setInterval(who,20000);document.addEventListener('visibilitychange',who);
 $('cupB').onclick=showCup;$('cupX').onclick=()=>{$('cup').hidden=true};$('cup').onclick=e=>{if(e.target===$('cup'))$('cup').hidden=true};addEventListener('keydown',e=>{if(e.key==='Escape')$('cup').hidden=true});askCup();(statusAsked??=api("/api/arena/status")).then(r=>{if(r.data.outfits===true)OUTFITS=true;if(r.data.adventure||ADVT)$('advB').hidden=false});
 $('advB').onclick=showAdv;$('advX').onclick=()=>{$('adv').hidden=true};addEventListener('keydown',e=>{if(e.key==='Escape')$('adv').hidden=true});
 $('advP').onclick=()=>{advW--;advDraw()};$('advN').onclick=()=>{advW++;advDraw()};$('advG').onclick=e=>{const b=e.target.closest('button');if(b){advSel=+b.dataset.n;advDraw()}};
@@ -848,8 +854,8 @@ const EL={zarion:['M12 1c1 5 7 7 7 14a7 7 0 0 1-14 0c0-3 1-5 3-7 0 2 1 3 2 3 1-3
 const SW=ico('M22 2l-1 6L10 18l3 3-2 2-3-3-4 4-3-3 4-4-3-3 2-2 3 3L17 3z','#f0d3a0'),HT=ico('M12 22C4 16 1 12 1 8a6 6 0 0 1 11-3 6 6 0 0 1 11 3c0 4-3 8-11 14z','#ff6b6b');
 $('pick').innerHTML=Object.entries(HERO).map(([k,h])=>`<button data-h="${k}" style="--rc:${RC[h.r]};${h.r==='L'?'--e1:#b5701e;--e2:#ffd36a':'--e1:#4a2b7c;--e2:#a274e0'}"><div><img alt="" src="${$('art-'+k).textContent.trim()}"><strong>${h.n}</strong><em>${R0[h.r]}</em><p>${ico(...EL[k])}${h.el}</p><p><span>${SW}ATK <b>${h.atk}</b></span><span>${HT}HP <b>${h.hp}</b></span></p><small>${h.note}</small></div></button>`).join('');
 const pickDraw=()=>{};
-function enter(k,d,n=0){H=dressed(k);F.z.show=true;rd=n;playing=true;$('pick').hidden=$('logo').hidden=$('menu').hidden=true;$('cupB').hidden=true;$('back').textContent=adv?'All levels':cup?'Leave (your run is saved)':'Change hero';$('fight').hidden=false;round(d);scrollTo(0,0)}
-function leave(){if(S.busy)return;const was=adv;playing=false;cup=adv=null;$('other').textContent='Change hero';if(was){rd=0;showAdv()}$('other').hidden=false;$('fight').hidden=true;$('pick').hidden=$('logo').hidden=$('menu').hidden=false;askCup();$('ttl').textContent='Hero roster';scrollTo(0,0)}
+function enter(k,d,n=0){H=dressed(k);F.z.show=true;rd=n;playing=true;$('pick').hidden=$('logo').hidden=$('menu').hidden=true;$('cupB').hidden=$('whoP').hidden=true;who();$('back').textContent=adv?'All levels':cup?'Leave (your run is saved)':'Change hero';$('fight').hidden=false;round(d);scrollTo(0,0)}
+function leave(){if(S.busy)return;const was=adv;playing=false;cup=adv=null;$('other').textContent='Change hero';if(was){rd=0;showAdv()}$('other').hidden=false;$('fight').hidden=true;$('pick').hidden=$('logo').hidden=$('menu').hidden=$('whoP').hidden=false;who();askCup();$('ttl').textContent='Hero roster';scrollTo(0,0)}
 let dk=null,dm=null;
 function showDress(k){dk=k;dm=null;$('dress').hidden=false;$('dressH').textContent=HERO[k].n;dressDraw();$('dressG').focus({preventScroll:true});requestAnimationFrame(dressLoop)}
 function dressDraw(){const o=outfit(dk);$('dress').firstElementChild.style.setProperty('--k',OR[o][1]);$('dressT').innerHTML=`<b>${OR[o][0]}</b><br>${o?ON[dk]['crel'.indexOf(o)]+' outfit. ':''}${o==='l'?'Special entrance and golden hits.':o==='e'?'Hits with their own effects.':'Same strength with every outfit.'}`;
