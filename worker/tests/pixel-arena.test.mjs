@@ -199,3 +199,29 @@ test("training level 1 plays exactly like the arena without training", () => {
     const a = play(hero, r, 12345 + r), b = arenaFight(hero, r, 12345 + r, 1); for (const m of a.moves) b.step(m); assert.equal(b.over, a.over);
   }
 });
+test("Sylvara and Pyrax: gated, in order, one prize each per day", async () => {
+  atNoonUtc(); const db = makeDb(); const best = { Terrak: 10 };
+  for (const w of [MAIN, TEST]) { seed(db, w, {}); db.sqlite.prepare("UPDATE player_progress SET progress_json = ? WHERE wallet_address = ?").run(JSON.stringify({ ...prog(db, w), heroLevels: { ...prog(db, w).heroLevels, ...best } }), w); }
+  const base = { ...OPEN, ARENA_TRAINING_ENABLED: "true", ARENA_TEST_WALLETS: TEST };
+  const beat = async (w, r, env) => { for (;;) {
+    const s = await call(db, w, "POST", "/api/player/arena/start", { hero: "Terrak", rival: r, training: true }, env); if (s.status !== 200) return s;
+    const f = arenaFight("Terrak", r, s.data.result.seed, s.data.result.training); let m = "";
+    while (!f.over) { const x = f.charge || (f.venom >= 3 && f.fire < 3) ? "d" : f.fire === 3 ? "k" : "a"; f.step(x); m += x; }
+    if (f.over !== "win") continue; clock += m.length * 2500; return finish(db, w, m, env);
+  } };
+  assert.equal((await call(db, TEST, "POST", "/api/player/arena/start", { hero: "Terrak", rival: 4 }, base)).status, 409);  // in order
+  for (let r = 0; r < 3; r++) assert.equal((await beat(MAIN, r, base)).status, 200);
+  assert.equal((await beat(MAIN, 3, base)).status, 403);                                                                 // not open yet
+  const got = []; for (let r = 0; r < 5; r++) got.push((await beat(TEST, r, base)).data.result.prize);
+  assert.deepEqual(got.slice(3), [{ xp: 60, crystals: 12, commonChests: 1 }, { xp: 80, crystals: 15, commonChests: 1 }]);
+  assert.equal(prog(db, TEST).miners.crystal, 45); assert.equal(prog(db, TEST).arena.done, 31);
+  for (let r = 0; r < 5; r++) assert.equal((await beat(TEST, r, base)).data.result.prize, null);
+  const open = { ...base, ARENA_NEW_RIVALS_ENABLED: "true" };
+  assert.equal((await call(db, null, "GET", "/api/arena/status", undefined, base)).data.rivals, 3);
+  assert.equal((await call(db, null, "GET", "/api/arena/status", undefined, open)).data.prizes.length, 5);
+  assert.equal((await start(db, MAIN, "Terrak", 3, open)).status, 200);
+});
+test("venom: builds with open hits and Defend cleans it", () => {
+  const f = arenaFight("Terrak", 3, 7, 10); f.step("a"); assert.equal(f.venom, 1); const ev = f.step("a"); assert.ok(ev.venom > 0); assert.equal(f.venom, 2);
+  const d = f.step("d"); assert.equal(d.venom, 0); assert.equal(f.venom, 0);
+});

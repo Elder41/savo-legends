@@ -1074,7 +1074,11 @@ const ARENA_HEROES = {
 const ARENA_RIVALS = [
   { name: "Gorrak", hp: 320, d: [21, 29], h: [52, 62] },
   { name: "Mordak", hp: 370, d: [28, 37], h: [64, 78] },
-  { name: "Vorgath", hp: 450, d: [36, 46], h: [84, 100] }
+  { name: "Vorgath", hp: 450, d: [36, 46], h: [84, 100] },
+  // venom: every hit you do not block adds a dose (up to 3) that hurts each turn; Defend cleans it.
+  { name: "Sylvara", hp: 600, d: [34, 43], h: [80, 96], venom: 8 },
+  // every: turns between big hits (4 for the others); pierce: share of the big hit that gets past Defend (0.25 for the others).
+  { name: "Pyrax", hp: 760, d: [44, 55], h: [116, 136], every: 3, pierce: 0.35 }
 ];
 // Hero Training Grounds: each level above 1 adds this much damage and health; rivals answer with a little more too.
 const ARENA_TRAINING = { hero: 0.04, rival: 0.015, max: 10 };
@@ -1082,14 +1086,14 @@ function arenaFight(heroName, rival, seed, training = 1) {
   const up = Math.max(1, Math.min(ARENA_TRAINING.max, training)) - 1, tough = 1 + up * ARENA_TRAINING.rival;
   const H = ARENA_HEROES[heroName], E = ARENA_RIVALS[rival], power = (1 + rival * 0.2) * (1 + up * ARENA_TRAINING.hero);
   const max = Math.round(H.hp * (1 + rival * 0.25) * (1 + up * ARENA_TRAINING.hero));
-  const s = { p: max, e: Math.round(E.hp * tough), max, power, fire: 0, turn: 0, burn: 0, charge: false, over: "" };
+  const s = { p: max, e: Math.round(E.hp * tough), max, power, fire: 0, turn: 0, burn: 0, venom: 0, charge: false, over: "" };
   let a = seed >>> 0;
   const rnd = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const roll = ([lo, hi]) => lo + Math.floor(rnd() * (hi - lo + 1));
   // move: "a" attack, "d" defend, "k" special (needs 3 energy). Returns what happened, or null if not allowed.
   s.step = move => {
     if (s.over || !["a", "d", "k"].includes(move) || (move === "k" && s.fire < 3)) return null;
-    const ev = { hits: [], heal: 0, burn: 0, foe: "", foeDmg: 0 };
+    const ev = { hits: [], heal: 0, burn: 0, foe: "", foeDmg: 0, venom: 0 };
     s.turn++;
     const heal = n => { const got = Math.min(Math.round((n || 0) * power), s.max - s.p); s.p += got; ev.heal = got; };
     if (move === "d") s.fire = Math.min(3, s.fire + 1);
@@ -1108,11 +1112,14 @@ function arenaFight(heroName, rival, seed, training = 1) {
     }
     if (s.e <= 0) { s.over = "win"; return ev; }
     if (s.burn) { ev.burn = s.burn; s.e = Math.max(0, s.e - s.burn); if (s.e <= 0) { s.over = "win"; return ev; } }
-    const guard = move === "d";
+    const guard = move === "d", every = E.every || 4;
+    if (guard) s.venom = 0;
+    if (s.venom) { ev.venom = Math.round(E.venom * s.venom * tough); s.p = Math.max(0, s.p - ev.venom); if (s.p <= 0) { s.over = "lose"; return ev; } }
     if (move === "k" && H.stun) { s.charge = false; ev.foe = "stun"; }
-    else if (s.charge) { s.charge = false; ev.foe = "heavy"; const n = Math.round(roll(E.h) * tough); ev.foeDmg = guard ? Math.round(n * 0.25) : n; }
-    else if (s.turn % 4 === 3) { s.charge = true; ev.foe = "charge"; }
+    else if (s.charge) { s.charge = false; ev.foe = "heavy"; const n = Math.round(roll(E.h) * tough); ev.foeDmg = guard ? Math.round(n * (E.pierce || 0.25)) : n; }
+    else if (s.turn % every === every - 1) { s.charge = true; ev.foe = "charge"; }
     else { ev.foe = "hit"; const n = Math.round(roll(E.d) * tough); ev.foeDmg = guard ? Math.round(n * 0.4) : n; }
+    if (E.venom && ev.foeDmg && !guard) s.venom = Math.min(3, s.venom + 1);
     s.p = Math.max(0, s.p - ev.foeDmg);
     if (s.p <= 0) s.over = "lose";
     return ev;
@@ -1123,8 +1130,16 @@ function arenaFight(heroName, rival, seed, training = 1) {
 const ARENA_REWARDS = [
   { xp: 20, crystals: 3, commonChests: 0 },
   { xp: 30, crystals: 5, commonChests: 0 },
-  { xp: 50, crystals: 10, commonChests: 1 }
+  { xp: 50, crystals: 10, commonChests: 1 },
+  { xp: 60, crystals: 12, commonChests: 1 },
+  { xp: 80, crystals: 15, commonChests: 1 }
 ];
+// Sylvara and Pyrax are open to everyone when ARENA_NEW_RIVALS_ENABLED is "true"; until then only for ARENA_TEST_WALLETS.
+const ARENA_FIRST_RIVALS = 3;
+function arenaRivalsFor(env, wallet) {
+  const open = env.ARENA_NEW_RIVALS_ENABLED === "true" || arenaOpenFor({ ARENA_TEST_WALLETS: env.ARENA_TEST_WALLETS }, wallet);
+  return open ? ARENA_RIVALS.length : ARENA_FIRST_RIVALS;
+}
 const ARENA_MIN_TURN_MS = 1500;               // the page needs longer than this to show one turn
 const ARENA_MAX_FIGHT_MS = 60 * 60 * 1000;
 function arenaOpenFor(env, wallet) {
@@ -1139,7 +1154,7 @@ function sanitizeArena(raw) {
     Number.isInteger(f.seed) && f.seed >= 0 && f.seed <= 0xffffffff && Number.isSafeInteger(f.startedAt);
   return {
     day: typeof r.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.day) ? r.day : "",
-    done: progressInt(r.done, 7),
+    done: progressInt(r.done, (1 << ARENA_RIVALS.length) - 1),
     run: progressInt(r.run, ARENA_RIVALS.length),
     fight: ok ? { hero: f.hero, rival: f.rival, seed: f.seed, startedAt: f.startedAt,
       training: Math.max(1, Math.min(ARENA_TRAINING.max, progressInt(f.training, ARENA_TRAINING.max))) } : null
@@ -1162,6 +1177,7 @@ const ACTIONS = {
     const hero = body && body.hero, rival = body && body.rival;
     if (typeof hero !== "string" || !Object.prototype.hasOwnProperty.call(ARENA_HEROES, hero)) return { error: "Unknown hero.", status: 400 };
     if (!Number.isInteger(rival) || rival < 0 || rival >= ARENA_RIVALS.length) return { error: "Unknown rival.", status: 400 };
+    if (rival >= arenaRivalsFor(env, wallet)) return { error: "This rival is not open yet.", status: 403 };
     // Rivals come in order: each one opens after beating the one before it in this run.
     if (rival > progress.arena.run) return { error: "Beat the previous rival first.", status: 409 };
     arenaToday(progress, now);
@@ -1170,7 +1186,7 @@ const ACTIONS = {
     // A page from before training does not send "training": it plays, and is replayed, at level 1.
     const training = body.training === true ? arenaTrainingFor(env, wallet, progress, hero) : 1;
     progress.arena.fight = { hero, rival, seed, startedAt: now, training };
-    return { result: { seed, hero, rival, training, prize: progress.arena.done & (1 << rival) ? null : ARENA_REWARDS[rival] } };
+    return { result: { seed, hero, rival, training, rivals: arenaRivalsFor(env, wallet), prize: progress.arena.done & (1 << rival) ? null : ARENA_REWARDS[rival] } };
   },
   "arena/finish": (progress, body, now, env, wallet) => {
     if (!arenaOpenFor(env, wallet)) return { error: "Pixel Arena prizes are not open yet.", status: 403 };
@@ -3078,7 +3094,7 @@ export default {
       }
       // Public: tells the arena page whether prizes are open to everyone.
       if (url.pathname === "/api/arena/status" && request.method === "GET") {
-        return json(request, { ok: true, open: arenaOpenFor(env, null), prizes: ARENA_REWARDS });
+        return json(request, { ok: true, open: arenaOpenFor(env, null), rivals: arenaRivalsFor(env, null), prizes: ARENA_REWARDS.slice(0, arenaRivalsFor(env, null)) });
       }
       if (url.pathname === "/api/rankings/miners" && request.method === "GET") {
         return await handleMinerRankings(request, env);
