@@ -1076,10 +1076,13 @@ const ARENA_RIVALS = [
   { name: "Mordak", hp: 370, d: [28, 37], h: [64, 78] },
   { name: "Vorgath", hp: 450, d: [36, 46], h: [84, 100] }
 ];
-function arenaFight(heroName, rival, seed) {
-  const H = ARENA_HEROES[heroName], E = ARENA_RIVALS[rival], power = 1 + rival * 0.2;
-  const max = Math.round(H.hp * (1 + rival * 0.25));
-  const s = { p: max, e: E.hp, max, fire: 0, turn: 0, burn: 0, charge: false, over: "" };
+// Hero Training Grounds: each level above 1 adds this much damage and health; rivals answer with a little more too.
+const ARENA_TRAINING = { hero: 0.04, rival: 0.015, max: 10 };
+function arenaFight(heroName, rival, seed, training = 1) {
+  const up = Math.max(1, Math.min(ARENA_TRAINING.max, training)) - 1, tough = 1 + up * ARENA_TRAINING.rival;
+  const H = ARENA_HEROES[heroName], E = ARENA_RIVALS[rival], power = (1 + rival * 0.2) * (1 + up * ARENA_TRAINING.hero);
+  const max = Math.round(H.hp * (1 + rival * 0.25) * (1 + up * ARENA_TRAINING.hero));
+  const s = { p: max, e: Math.round(E.hp * tough), max, power, fire: 0, turn: 0, burn: 0, charge: false, over: "" };
   let a = seed >>> 0;
   const rnd = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const roll = ([lo, hi]) => lo + Math.floor(rnd() * (hi - lo + 1));
@@ -1107,9 +1110,9 @@ function arenaFight(heroName, rival, seed) {
     if (s.burn) { ev.burn = s.burn; s.e = Math.max(0, s.e - s.burn); if (s.e <= 0) { s.over = "win"; return ev; } }
     const guard = move === "d";
     if (move === "k" && H.stun) { s.charge = false; ev.foe = "stun"; }
-    else if (s.charge) { s.charge = false; ev.foe = "heavy"; const n = roll(E.h); ev.foeDmg = guard ? Math.round(n * 0.25) : n; }
+    else if (s.charge) { s.charge = false; ev.foe = "heavy"; const n = Math.round(roll(E.h) * tough); ev.foeDmg = guard ? Math.round(n * 0.25) : n; }
     else if (s.turn % 4 === 3) { s.charge = true; ev.foe = "charge"; }
-    else { ev.foe = "hit"; const n = roll(E.d); ev.foeDmg = guard ? Math.round(n * 0.4) : n; }
+    else { ev.foe = "hit"; const n = Math.round(roll(E.d) * tough); ev.foeDmg = guard ? Math.round(n * 0.4) : n; }
     s.p = Math.max(0, s.p - ev.foeDmg);
     if (s.p <= 0) s.over = "lose";
     return ev;
@@ -1138,8 +1141,15 @@ function sanitizeArena(raw) {
     day: typeof r.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.day) ? r.day : "",
     done: progressInt(r.done, 7),
     run: progressInt(r.run, ARENA_RIVALS.length),
-    fight: ok ? { hero: f.hero, rival: f.rival, seed: f.seed, startedAt: f.startedAt } : null
+    fight: ok ? { hero: f.hero, rival: f.rival, seed: f.seed, startedAt: f.startedAt,
+      training: Math.max(1, Math.min(ARENA_TRAINING.max, progressInt(f.training, ARENA_TRAINING.max))) } : null
   };
+}
+// Hero Training Grounds levels count in the arena when ARENA_TRAINING_ENABLED is "true"; until then only for
+// ARENA_TEST_WALLETS. The level always comes from the saved progress, never from the page.
+function arenaTrainingFor(env, wallet, progress, hero) {
+  const open = env.ARENA_TRAINING_ENABLED === "true" || arenaOpenFor({ ARENA_TEST_WALLETS: env.ARENA_TEST_WALLETS }, wallet);
+  return open ? Math.max(1, Math.min(ARENA_TRAINING.max, progress.heroLevels[hero] || 1)) : 1;
 }
 function arenaToday(progress, now) {
   const day = utcDay(now);
@@ -1157,8 +1167,10 @@ const ACTIONS = {
     arenaToday(progress, now);
     progress.arena.run = rival;
     const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-    progress.arena.fight = { hero, rival, seed, startedAt: now };
-    return { result: { seed, hero, rival, prize: progress.arena.done & (1 << rival) ? null : ARENA_REWARDS[rival] } };
+    // A page from before training does not send "training": it plays, and is replayed, at level 1.
+    const training = body.training === true ? arenaTrainingFor(env, wallet, progress, hero) : 1;
+    progress.arena.fight = { hero, rival, seed, startedAt: now, training };
+    return { result: { seed, hero, rival, training, prize: progress.arena.done & (1 << rival) ? null : ARENA_REWARDS[rival] } };
   },
   "arena/finish": (progress, body, now, env, wallet) => {
     if (!arenaOpenFor(env, wallet)) return { error: "Pixel Arena prizes are not open yet.", status: 403 };
@@ -1168,7 +1180,7 @@ const ACTIONS = {
     const age = now - fight.startedAt;
     if (age < 0 || age > ARENA_MAX_FIGHT_MS) return { error: "That fight has expired.", status: 409 };
     if (age < moves.length * ARENA_MIN_TURN_MS) return { error: "That fight was too short to count.", status: 409 };
-    const replay = arenaFight(fight.hero, fight.rival, fight.seed);
+    const replay = arenaFight(fight.hero, fight.rival, fight.seed, fight.training);
     for (const move of moves) if (!replay.step(move)) return { error: "Those moves are not possible.", status: 409 };
     if (replay.over !== "win") return { error: "That fight was not won.", status: 409 };
     progress.arena.fight = null;

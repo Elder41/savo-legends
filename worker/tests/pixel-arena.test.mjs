@@ -175,3 +175,27 @@ test("test mode: only the test wallet, and closed without settings", async () =>
   assert.equal((await call(db, null, "GET", "/api/arena/status", undefined, env)).data.open, false);
   assert.equal((await call(db, null, "GET", "/api/arena/status", undefined, OPEN)).data.open, true);
 });
+test("hero training: the saved level counts, only when open, and never from the page", async () => {
+  atNoonUtc(); const db = makeDb(); const levels = { Zarion: 7, Terrak: 10 };
+  for (const w of [MAIN, TEST]) {
+    seed(db, w, {});
+    db.sqlite.prepare("UPDATE player_progress SET progress_json = ? WHERE wallet_address = ?").run(JSON.stringify({ ...prog(db, w), heroLevels: { ...prog(db, w).heroLevels, ...levels } }), w);
+  }
+  const T = { ...OPEN, ARENA_TRAINING_ENABLED: "true" }, only = { ...OPEN, ARENA_TEST_WALLETS: TEST };
+  const go = (w, hero, extra, env) => call(db, w, "POST", "/api/player/arena/start", { hero, rival: 0, ...extra }, env);
+  assert.equal((await go(MAIN, "Zarion", { training: true }, T)).data.result.training, 7);
+  assert.equal((await go(MAIN, "Aquaria", { training: true }, T)).data.result.training, 1);
+  assert.equal((await go(MAIN, "Zarion", {}, T)).data.result.training, 1);                       // older page
+  assert.equal((await go(MAIN, "Zarion", { training: 10 }, T)).data.result.training, 1);         // the page cannot choose
+  assert.equal((await go(MAIN, "Zarion", { training: true }, only)).data.result.training, 1);    // not open yet
+  assert.equal((await go(TEST, "Zarion", { training: true }, only)).data.result.training, 7);    // test wallet
+  const s = await go(MAIN, "Terrak", { training: true }, T), f = arenaFight("Terrak", 0, s.data.result.seed, 10); let moves = "";
+  while (!f.over) { const m = f.charge ? "d" : f.fire === 3 ? "k" : "a"; f.step(m); moves += m; }
+  clock += 60000; const done = await finish(db, MAIN, moves, T);
+  assert.equal(f.over, "win"); assert.equal(done.status, 200); assert.equal(done.data.result.prize.xp, 20);
+});
+test("training level 1 plays exactly like the arena without training", () => {
+  for (const hero of Object.keys(ARENA_HEROES)) for (let r = 0; r < 3; r++) {
+    const a = play(hero, r, 12345 + r), b = arenaFight(hero, r, 12345 + r, 1); for (const m of a.moves) b.step(m); assert.equal(b.over, a.over);
+  }
+});

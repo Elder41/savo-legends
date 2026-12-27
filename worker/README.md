@@ -82,4 +82,5 @@ Gorrak 20 XP + 3 crystals, Mordak 30 XP + 5 crystals, Vorgath 50 XP + 10 crystal
 - `GET /api/arena/status`: tells the page whether prizes are open to everyone.
 - The fight rules (`arenaFight`) are identical in `worker.js` and `assets/fighting/pixel-arena.html`; change both together.
 - Open to everyone since 2026-12-26 (`ARENA_REWARDS_ENABLED = "true"`). Without it, only `ARENA_TEST_WALLETS` can win. No migration needed.
+- Hero training: each level above 1 gives +4% damage and health, and rivals +1.5%. Test mode for `ARENA_TEST_WALLETS`; open to everyone: `ARENA_TRAINING_ENABLED = "true"`.
 - Tests: `node --test worker/tests/pixel-arena.test.mjs`
