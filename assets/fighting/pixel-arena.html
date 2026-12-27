@@ -24,8 +24,8 @@ main{max-width:560px;min-height:100%;margin:auto;padding:12px 16px 20px;display:
 #cup>div{width:100%;max-width:520px;max-height:92dvh;overflow:auto;background:var(--panel);border-top:3px solid var(--gold);padding:14px 16px 24px}
 #cup .hd{display:flex;justify-content:space-between;align-items:center;gap:12px}#cupX{min-height:44px;padding:0 16px;background:var(--bg);font-size:17px}
 #cup h2{margin:0;font-size:26px;color:var(--gold)}#cup h3{margin:16px 0 6px;font-size:19px;color:var(--gold)}#cup p{margin:8px 0;font-size:16px;color:var(--soft)}
-#cupZ{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}#cupZ div{display:grid;justify-items:center;padding:8px 4px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);font-size:15px;color:var(--soft)}#cupZ b{font-size:20px;color:var(--gold)}
-#cup .note{color:#ffd9a0!important}#cupMe{font-weight:700;color:var(--ink)!important}
+#cupZ{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}#cupZ div{display:grid;justify-items:center;padding:8px 4px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);font-size:15px;color:var(--soft)}#cupZ b{font-size:clamp(16px,4.9vw,20px);white-space:nowrap;color:var(--gold)}
+#cupO{text-align:center;color:var(--ink)!important}#cup .note{color:#ffd9a0!important}#cupMe{font-weight:700;color:var(--ink)!important}
 #cupH1{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#cupH1 button{min-height:48px;background:var(--bg);box-shadow:inset 0 0 0 2px var(--line);font-size:17px}#cupH1 button.go{grid-column:1/-1;background:var(--gold);color:#2a1604;font-weight:700;font-size:19px;box-shadow:inset 0 -5px #b87a22}
 #cup ol{list-style:none;margin:0;padding:0}#cup li{display:grid;grid-template-columns:2.2em 1fr auto;gap:8px;align-items:center;min-height:40px;border-top:1px solid var(--line);font-size:17px;font-variant-numeric:tabular-nums}#cup li b:first-child{color:var(--gold)}#cup li.me{color:#7dff9a}#cup li small{color:var(--soft)}
 #cupR li{grid-template-columns:2.2em 1fr;padding:8px 0;font-size:15px}#cupR li span{overflow-wrap:anywhere}
@@ -138,7 +138,7 @@ canvas{display:block;width:100%;image-rendering:pixelated}
 </section>
 </main>
 <div id="cup" role="dialog" aria-modal="true" aria-labelledby="cupH" hidden><div><div class="hd"><h2 id="cupH">KLV Cup</h2><button id="cupX">Close</button></div>
-<div id="cupZ"></div><p id="cupN" class="note"></p>
+<div id="cupZ"></div><p id="cupO" hidden></p><p id="cupN" class="note"></p>
 <p>One run a day with one hero. Everyone plays at level 1, so training and purchases do not help. The run ends with your first defeat.</p>
 <p>Each win gives 100 to 500 points, plus up to 100 for the health you have left. <b id="cupT"></b></p>
 <p id="cupMe"></p><div id="cupH1"></div><ol id="cupL"></ol><div id="cupR" hidden><h3>Last week, only you see this</h3><ol id="cupRL"></ol></div></div></div>
@@ -721,6 +721,7 @@ async function showCup(){$('cup').hidden=false;$('cupX').focus({preventScroll:tr
  $('cupMe').textContent='Loading...';$('cupH1').textContent=$('cupL').textContent=$('cupZ').textContent=$('cupRL').textContent='';$('cupR').hidden=true;
  const r=(await api("/api/rankings/cup")).data;if(!r.ok||!r.open){$('cupMe').textContent='The KLV Cup could not be loaded. Try again.';return}
  r.prizes.slice(0,3).forEach((z,i)=>{const d=el('div',['1st','2nd','3rd'][i]);d.append(el('b',n(z)+' KLV'));$('cupZ').append(d)});
+ const more=r.prizes.slice(3),same=more.reduce((g,z,i)=>{const l=g[g.length-1];if(l&&l.z===z)l.b=i+4;else g.push({z,a:i+4,b:i+4});return g},[]);$('cupO').textContent=same.map(g=>`${g.a===g.b?g.a+'th':g.a+'th to '+g.b+'th'}: ${n(g.z)} KLV${g.a===g.b?'':' each'}`).join('. ')+(more.length?'.':'');$('cupO').hidden=!more.length;
  $('cupN').textContent=(r.example?'Test version: these prizes are an example and nothing is paid. ':'')+`To win a prize, play ${r.minDays} days this week and reach player level ${r.minLevel}. The team checks the winners before paying.`;
  const h=Math.max(1,Math.ceil((r.endsAt-Date.now())/36e5));$('cupT').textContent=`New week in ${h>=24?Math.floor(h/24)+'d ':''}${h%24}h.`;
  const go=(k,t,c)=>{const e=el('button',t,c);e.onclick=()=>{$('cup').hidden=true;cup={};enter(k,null,c?r.me.today.rival:0)};$('cupH1').append(e)};
