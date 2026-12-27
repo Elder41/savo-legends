@@ -318,3 +318,18 @@ test("Adventure open to everyone: any signed-in wallet plays and is paid, visito
   }
   assert.equal((await st(MAIN)).adventure.cleared, 1);
 });
+
+test("Adventure: five more rivals from world 2 on, each with its own rule", () => {
+  const at = n => arenaStage(n), names = n => at(n).rival;
+  for (let n = 1; n <= 50; n++) assert.ok(names(n) < 5, "world 1 keeps the five arena rivals");
+  assert.deepEqual([51, 52, 53, 54, 55].map(names), [5, 6, 7, 8, 9]);
+  const count = Array(10).fill(0); for (let n = 51; n <= 500; n++) count[names(n)]++;
+  assert.ok(Math.min(...count) >= 40, "all ten show up often: " + count);
+  const play = (n, pick) => { const all = []; for (let s = 1; s < 60; s++) { const f = arenaFight("Zarion", names(n), s * 7919, 10, at(n)); while (!f.over) { const before = { ...f }, move = pick(f); all.push({ ev: f.step(move), move, before, after: { ...f } }); } } return all; };
+  const hit = f => f.fire === 3 && !f.charge ? "k" : "a";
+  for (const { ev, before, after } of play(51, hit)) assert.equal(after.venom, ev.foe === "heavy" && ev.foeDmg ? 3 : before.venom);
+  assert.ok(play(52, hit).some(x => x.ev.drain > 0) && play(52, hit).every(x => x.after.e <= at(52).hp));
+  const cold = play(53, hit).filter(x => x.ev.foe === "heavy"); assert.ok(cold.length && cold.every(x => x.after.fire === 0 && x.ev.frozen > 0));
+  assert.ok(play(54, hit).every(x => x.ev.faded === (x.before.charge && x.move === "a")));
+  assert.ok(play(55, hit).filter(x => x.ev.foe).every(x => x.ev.rage === (x.after.e < at(55).hp / 2)));
+});

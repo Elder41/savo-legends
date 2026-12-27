@@ -1082,7 +1082,8 @@ const ARENA_RIVALS = [
 ];
 // Hero Training Grounds: each level above 1 adds this much damage and health; rivals answer with a little more too.
 const ARENA_TRAINING = { hero: 0.04, rival: 0.015, max: 10 };
-// Adventure: 500 levels in 10 worlds of 50. Every 10th level is a boss, and Pyrax closes each world.
+// Adventure: 500 levels in 10 worlds of 50. Every 10th level is a boss.
+// World 1 has the five arena rivals; from world 2 on there are ten, and Pyrax and Volkarn take turns closing the worlds.
 // Numbers grow for both sides; the rivals grow a little faster, so later worlds ask for trained heroes.
 const ARENA_LEVELS = 500, ARENA_WORLD = 50;
 const ARENA_STAGE_BASE = [
@@ -1090,7 +1091,14 @@ const ARENA_STAGE_BASE = [
   { hp: 310, d: [22, 30], h: [52, 63] },
   { hp: 325, d: [23, 30], h: [55, 66] },
   { hp: 345, d: [20, 26], h: [48, 57], venom: 5 },
-  { hp: 370, d: [22, 28], h: [58, 68], every: 3, pierce: 0.35 }
+  { hp: 370, d: [22, 28], h: [58, 68], every: 3, pierce: 0.35 },
+  // From world 2 on. Quelzar: its heavy blow leaves 3 doses of venom. Vespera: heals with part of the damage it does.
+  // Frostgar: its heavy blow takes energy away. Eidolor: normal attacks do half while it charges. Volkarn: hits harder below half health.
+  { hp: 340, d: [22, 28], h: [50, 60], venom: 6, sting: true },
+  { hp: 315, d: [22, 28], h: [53, 63], drain: 0.4 },
+  { hp: 325, d: [21, 27], h: [52, 62], freeze: true },
+  { hp: 315, d: [23, 30], h: [54, 65], fade: 0.5 },
+  { hp: 335, d: [21, 27], h: [52, 62], rage: 1.25 }
 ];
 // How strong the rivals are next to an untrained hero: 1 is an even fight.
 const ARENA_STAGE_CURVE = [[1, 0.84], [10, 0.98], [25, 1.05], [50, 1.12], [100, 1.17], [200, 1.23], [350, 1.29], [500, 1.335]];
@@ -1098,12 +1106,13 @@ function arenaStage(level) {
   const at = ARENA_STAGE_CURVE.findIndex(([n]) => level <= n), [n1, v1] = ARENA_STAGE_CURVE[at], [n0, v0] = ARENA_STAGE_CURVE[Math.max(0, at - 1)];
   const hard = n1 === n0 ? v1 : v0 + (v1 - v0) * (level - n0) / (n1 - n0);
   const boss = level % 10 === 0, decade = Math.floor((level - 1) / 10);
-  const rival = boss ? decade % 5 : level < 10 ? [0, 1, 0, 2, 1, 3, 2, 4, 3][level - 1] : (level - 1 + decade) % 5, base = ARENA_STAGE_BASE[rival];
+  const many = level > ARENA_WORLD ? 10 : 5;
+  const rival = boss ? decade % many : level < 10 ? [0, 1, 0, 2, 1, 3, 2, 4, 3][level - 1] : (level - 1 + decade) % many, base = ARENA_STAGE_BASE[rival];
   const power = 1 + (level - 1) * 0.004;
   const hp = power * hard * (boss ? 1.12 : 1), hit = power * hard * (boss ? 1.06 : 1);
   const up = ([lo, hi]) => [Math.round(lo * hit), Math.round(hi * hit)];
-  return { level, rival, boss, power, hp: Math.round(base.hp * hp), d: up(base.d), h: up(base.h),
-    ...(base.venom ? { venom: base.venom * hit } : {}), ...(base.every ? { every: base.every, pierce: base.pierce } : {}) };
+  return { ...base, level, rival, boss, power, hp: Math.round(base.hp * hp), d: up(base.d), h: up(base.h),
+    ...(base.venom ? { venom: base.venom * hit } : {}) };
 }
 // stage: an Adventure level from arenaStage(); without it this is one of the five arena rivals.
 function arenaFight(heroName, rival, seed, training = 1, stage = null) {
@@ -1117,7 +1126,7 @@ function arenaFight(heroName, rival, seed, training = 1, stage = null) {
   // move: "a" attack, "d" defend, "k" special (needs 3 energy). Returns what happened, or null if not allowed.
   s.step = move => {
     if (s.over || !["a", "d", "k"].includes(move) || (move === "k" && s.fire < 3)) return null;
-    const ev = { hits: [], heal: 0, burn: 0, foe: "", foeDmg: 0, venom: 0 };
+    const ev = { hits: [], heal: 0, burn: 0, foe: "", foeDmg: 0, venom: 0, drain: 0, frozen: 0, faded: false, rage: false };
     s.turn++;
     const heal = n => { const got = Math.min(Math.round((n || 0) * power), s.max - s.p); s.p += got; ev.heal = got; };
     if (move === "d") s.fire = Math.min(3, s.fire + 1);
@@ -1126,7 +1135,9 @@ function arenaFight(heroName, rival, seed, training = 1, stage = null) {
       for (const part of parts) {
         if (s.e <= 0) break;
         const crit = !special && !!H.crit && rnd() < H.crit;
-        const n = Math.round(roll(special ? H.sd : H.d) * part * (crit ? 2 : 1) * power);
+        const faded = !!E.fade && s.charge && !special;
+        if (faded) ev.faded = true;
+        const n = Math.round(roll(special ? H.sd : H.d) * part * (crit ? 2 : 1) * power * (faded ? E.fade : 1));
         s.e = Math.max(0, s.e - n);
         ev.hits.push({ n, crit });
       }
@@ -1139,11 +1150,15 @@ function arenaFight(heroName, rival, seed, training = 1, stage = null) {
     const guard = move === "d", every = E.every || 4;
     if (guard) s.venom = 0;
     if (s.venom) { ev.venom = Math.round(E.venom * s.venom * tough); s.p = Math.max(0, s.p - ev.venom); if (s.p <= 0) { s.over = "lose"; return ev; } }
+    ev.rage = !!E.rage && s.e < Math.round(E.hp * tough) / 2;
+    const foeRoll = range => Math.round(roll(range) * tough * (ev.rage ? E.rage : 1));
     if (move === "k" && H.stun) { s.charge = false; ev.foe = "stun"; }
-    else if (s.charge) { s.charge = false; ev.foe = "heavy"; const n = Math.round(roll(E.h) * tough); ev.foeDmg = guard ? Math.round(n * (E.pierce || 0.25)) : n; }
+    else if (s.charge) { s.charge = false; ev.foe = "heavy"; const n = foeRoll(E.h); ev.foeDmg = guard ? Math.round(n * (E.pierce || 0.25)) : n; }
     else if (s.turn % every === every - 1) { s.charge = true; ev.foe = "charge"; }
-    else { ev.foe = "hit"; const n = Math.round(roll(E.d) * tough); ev.foeDmg = guard ? Math.round(n * 0.4) : n; }
-    if (E.venom && ev.foeDmg && !guard) s.venom = Math.min(3, s.venom + 1);
+    else { ev.foe = "hit"; const n = foeRoll(E.d); ev.foeDmg = guard ? Math.round(n * 0.4) : n; }
+    if (E.venom && ev.foeDmg && !guard && (!E.sting || ev.foe === "heavy")) s.venom = Math.min(3, s.venom + (E.sting ? 3 : 1));
+    if (E.freeze && ev.foe === "heavy") { ev.frozen = guard ? Math.min(1, s.fire) : s.fire; s.fire -= ev.frozen; }
+    if (E.drain && ev.foeDmg) { ev.drain = Math.min(Math.round(ev.foeDmg * E.drain), Math.round(E.hp * tough) - s.e); s.e += ev.drain; }
     s.p = Math.max(0, s.p - ev.foeDmg);
     if (s.p <= 0) s.over = "lose";
     return ev;
