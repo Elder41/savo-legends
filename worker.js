@@ -3272,7 +3272,10 @@ export default {
       }
       // Public: tells the arena page whether prizes are open to everyone.
       if (url.pathname === "/api/arena/status" && request.method === "GET") {
-        return json(request, { ok: true, open: arenaOpenFor(env, null), rivals: arenaRivalsFor(env, null), prizes: ARENA_REWARDS.slice(0, arenaRivalsFor(env, null)) });
+        // outfits: the dressing room (looks only) is shown just to ARENA_TEST_WALLETS for now.
+        const session = env.PLAYER_SESSION_SECRET ? await verifyPlayerSession(request, env) : null;
+        const outfits = !!session && arenaOpenFor({ ARENA_TEST_WALLETS: env.ARENA_TEST_WALLETS }, session.walletAddress);
+        return json(request, { ok: true, open: arenaOpenFor(env, null), rivals: arenaRivalsFor(env, null), prizes: ARENA_REWARDS.slice(0, arenaRivalsFor(env, null)), ...(outfits ? { outfits } : {}) });
       }
       if (url.pathname === "/api/rankings/cup" && request.method === "GET") {
         return await handleCupRanking(request, env);

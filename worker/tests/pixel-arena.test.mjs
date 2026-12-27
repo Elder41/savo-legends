@@ -278,3 +278,8 @@ test("KLV Cup: level 1, one run a day, hidden seed, retries never play twice, ta
   assert.equal(d.example, false); assert.deepEqual(d.prizes, [70, 20]); assert.equal(d.review.rows[0].wallet, TEST); assert.equal(d.review.rows[0].prize, 70); assert.equal(d.review.rows[0].days, 3);
   assert.equal((await table(MAIN)).data.review, undefined);
 });
+test("outfits: the dressing room is offered only to test wallets", async () => {
+  const db = makeDb(); for (const w of [MAIN, TEST]) seed(db, w, {});
+  const env = { ...OPEN, ARENA_TEST_WALLETS: TEST }, ask = w => call(db, w, "GET", "/api/arena/status", undefined, env);
+  assert.equal((await ask(TEST)).data.outfits, true); assert.equal((await ask(MAIN)).data.outfits, undefined); assert.equal((await ask(null)).data.outfits, undefined);
+});
