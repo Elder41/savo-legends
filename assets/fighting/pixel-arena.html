@@ -544,10 +544,13 @@ const ARENA_RIVALS = [
   { name: "Mordak", hp: 370, d: [28, 37], h: [64, 78] },
   { name: "Vorgath", hp: 450, d: [36, 46], h: [84, 100] }
 ];
-function arenaFight(heroName, rival, seed) {
-  const H = ARENA_HEROES[heroName], E = ARENA_RIVALS[rival], power = 1 + rival * 0.2;
-  const max = Math.round(H.hp * (1 + rival * 0.25));
-  const s = { p: max, e: E.hp, max, fire: 0, turn: 0, burn: 0, charge: false, over: "" };
+// Hero Training Grounds: each level above 1 adds this much damage and health; rivals answer with a little more too.
+const ARENA_TRAINING = { hero: 0.04, rival: 0.015, max: 10 };
+function arenaFight(heroName, rival, seed, training = 1) {
+  const up = Math.max(1, Math.min(ARENA_TRAINING.max, training)) - 1, tough = 1 + up * ARENA_TRAINING.rival;
+  const H = ARENA_HEROES[heroName], E = ARENA_RIVALS[rival], power = (1 + rival * 0.2) * (1 + up * ARENA_TRAINING.hero);
+  const max = Math.round(H.hp * (1 + rival * 0.25) * (1 + up * ARENA_TRAINING.hero));
+  const s = { p: max, e: Math.round(E.hp * tough), max, power, fire: 0, turn: 0, burn: 0, charge: false, over: "" };
   let a = seed >>> 0;
   const rnd = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const roll = ([lo, hi]) => lo + Math.floor(rnd() * (hi - lo + 1));
@@ -575,9 +578,9 @@ function arenaFight(heroName, rival, seed) {
     if (s.burn) { ev.burn = s.burn; s.e = Math.max(0, s.e - s.burn); if (s.e <= 0) { s.over = "win"; return ev; } }
     const guard = move === "d";
     if (move === "k" && H.stun) { s.charge = false; ev.foe = "stun"; }
-    else if (s.charge) { s.charge = false; ev.foe = "heavy"; const n = roll(E.h); ev.foeDmg = guard ? Math.round(n * 0.25) : n; }
+    else if (s.charge) { s.charge = false; ev.foe = "heavy"; const n = Math.round(roll(E.h) * tough); ev.foeDmg = guard ? Math.round(n * 0.25) : n; }
     else if (s.turn % 4 === 3) { s.charge = true; ev.foe = "charge"; }
-    else { ev.foe = "hit"; const n = roll(E.d); ev.foeDmg = guard ? Math.round(n * 0.4) : n; }
+    else { ev.foe = "hit"; const n = Math.round(roll(E.d) * tough); ev.foeDmg = guard ? Math.round(n * 0.4) : n; }
     s.p = Math.max(0, s.p - ev.foeDmg);
     if (s.p <= 0) s.over = "lose";
     return ev;
@@ -593,12 +596,15 @@ function session(){try{const t=localStorage.getItem("savoPlayerSession")||sessio
 async function api(path,body){const c=new AbortController(),t=setTimeout(()=>c.abort(),6000);try{const tk=session(),r=await fetch(API+path,{method:body?"POST":"GET",cache:"no-store",signal:c.signal,headers:{"Accept":"application/json",...(body?{"Content-Type":"application/json"}:{}),...(tk?{"Authorization":"Bearer "+tk}:{})},body:body&&JSON.stringify(body)});return{status:r.status,data:await r.json().catch(()=>({}))}}catch{return{status:0,data:{}}}finally{clearTimeout(t)}}
 const prizeText=z=>`${z.xp} XP, ${z.crystals} crystals${z.commonChests?" and a common chest":""}`;
 async function openFight(){ticket=null;moves="";let seed=crypto.getRandomValues(new Uint32Array(1))[0],note="";
- if(session()){const r=await api("/api/player/arena/start",{hero:H.n,rival:rd});
+ if(session()){const r=await api("/api/player/arena/start",{hero:H.n,rival:rd,training:true});
   if(r.status===200&&r.data.ok){ticket=r.data.result;seed=ticket.seed;note=ticket.prize?"Prize for this fight: "+prizeText(ticket.prize)+".":"You already won this prize today. It returns tomorrow (UTC)."}
   else if(r.status===409)note=/previous rival/.test(r.data.error||"")?"No prize for this fight: start again from Gorrak.":"No prize for this fight: open SAVO LEGENDS once to load your progress.";
   else if(r.status!==403&&r.status!==404)note="Prizes are not available right now. You can still play."}
  else if((await(statusAsked??=api("/api/arena/status"))).data.open)note="Sign in with Klever Wallet in SAVO LEGENDS to win prizes.";
- Eng=arenaFight(H.n,rd,seed);$('prize').textContent=note}
+ const lvl=ticket&&ticket.training||1;
+ Eng=arenaFight(H.n,rd,seed,lvl);$('prize').textContent=note;
+ if(S.turn===0&&!S.over){MAX.p=S.p=Eng.max;MAX.e=S.e=Eng.e;labels(Eng.power);
+  $('lv').textContent=`Rival ${rd+1} of 3`+(lvl>1?`. Trained Lv. ${lvl}: +${Math.round((lvl-1)*ARENA_TRAINING.hero*100)}% ATK and HP`:'');hud()}}
 async function claim(){if(!ticket)return"";const mine=moves;
  for(let i=0;i<3;i++){const r=await api("/api/player/arena/finish",{moves:mine});
   if(r.status===200&&r.data.ok)return r.data.result.prize?"You won "+prizeText(r.data.result.prize)+"!":"Prize already won today.";
@@ -618,7 +624,7 @@ async function finishFight(win){S.over=win?'win':'lose';darkTo=0;
  if(win){play(F.k,'lose');for(let i=0;i<3;i++)spark(F.k.bx+rnd(-14,14),GY-rnd(6,40),22,E().fx,1.5,.12,5);shake=8;snd(120,30,.7,'sawtooth',.16);say(`${E().n} is defeated!`);await wait(900);play(F.z,'win');[523,659,784].forEach((f,i)=>setTimeout(()=>snd(f,f,.18),i*130));await wait(500)}
  else{play(F.z,'lose');say(H.n+' falls.');snd(300,60,.8)}
  const won=win?claim():"";await wait(1300);$('endR').textContent=await won;$('endT').textContent=win?(rd===2?'Champion!':'Victory!'):'Defeat';
- $('endP').textContent=win?rd===2?`${H.n} beat all three rivals and is now an Arena legend.`:`${H.n} reaches level ${rd+2}: more HP and more damage. Next up: ${FOE[rd+1].n}.`:`You dealt ${S.dealt} damage to ${E().n}. Defend when it charges: the next hit is the heavy one.`;
+ $('endP').textContent=win?rd===2?`${H.n} beat all three rivals and is now an Arena legend.`:`${H.n} grows stronger: more HP and more damage. Next up: ${FOE[rd+1].n}.`:`You dealt ${S.dealt} damage to ${E().n}. Defend when it charges: the next hit is the heavy one.`;
  $('again').textContent=win?(rd===2?'Start over':'Next rival'):'Fight again';$('end').hidden=false;$('again').focus({preventScroll:true});S.busy=false;hud()}
 async function act(kind){if(S.busy||S.over)return;const mv={atk:'a',def:'d',king:'k'}[kind],ev=Eng&&Eng.step(mv);if(!ev)return;moves+=mv;S.busy=true;S.turn++;S.turnBy='z';let guard=false;hud();
  const now=()=>performance.now(),X=F.k.bx,fx=o=>rings.push({t0:now(),...o});
@@ -651,10 +657,11 @@ async function act(kind){if(S.busy||S.over)return;const mv={atk:'a',def:'d',king
  say(S.charge?'Watch out! Defend now.':S.fire===3?H.sp+' is ready.':'Your turn.');hud()}
 $('atk').onclick=()=>act('atk');$('def').onclick=()=>act('def');$('king').onclick=()=>act('king');
 const intro=()=>say(`${E().n}, ${E().t.toLowerCase()}. What will ${H.n} do?`);
-const rg=a=>a.map(v=>Math.round(v*LV())).join('–');
+const rg=(a,k)=>a.map(v=>Math.round(v*k)).join('–');
+function labels(k){$('atkT').textContent='Damage '+rg(H.d,k)+H.at;$('kingT').textContent='Damage '+rg(H.sd,k)+H.st+', costs 3'}
 function round(d){cap();S={...fresh(),...d};F.z.anim=F.k.anim=null;F.k.show=true;parts.length=rings.length=0;dark=darkTo=aura=0;$('end').hidden=true;
- $('ttl').textContent=H.n+' vs '+E().n;$('pName').textContent=H.n;$('eName').textContent=E().n;$('lv').textContent=`Rival ${rd+1} of 3, ${H.n} level ${rd+1}`;
- $('atkT').textContent='Damage '+rg(H.d)+H.at;$('kingN').textContent=H.sp;$('kingT').textContent='Damage '+rg(H.sd)+H.st+', costs 3';
+ $('ttl').textContent=H.n+' vs '+E().n;$('pName').textContent=H.n;$('eName').textContent=E().n;$('lv').textContent=`Rival ${rd+1} of 3`;
+ $('kingN').textContent=H.sp;labels(LV());
  intro();S.busy=true;$('prize').textContent='';const me=S;if(!calm)walkT=foeT=performance.now();Promise.all([openFight(),wait(calm?0:1100)]).then(()=>{if(S===me){S.busy=false;hud()}});hud()}
 $('again').onclick=()=>{if(S.over==='win')rd=(rd+1)%3;round()};
 /* ---------- Elegir héroe ---------- */
