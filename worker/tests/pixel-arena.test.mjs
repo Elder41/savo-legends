@@ -92,7 +92,7 @@ const TEST = "klv1egf0ls9utkgxxn2avnuvq5nzau5jzdd483340eaq3zkjgxvdjrvqxvc4zg";
 const OPEN = { ARENA_REWARDS_ENABLED: "true" };
 const TEXT = (await import("node:fs")).readFileSync(WORKER_PATH, "utf8");
 const block = TEXT.slice(TEXT.indexOf("// Pixel Arena rules."), TEXT.indexOf("// End of the shared Pixel Arena rules."));
-const { arenaFight, ARENA_HEROES } = new Function(block + "; return { arenaFight, ARENA_HEROES };")();
+const { arenaFight, ARENA_HEROES, arenaStage } = new Function(block + "; return { arenaFight, ARENA_HEROES, arenaStage };")();
 // Plays like a careful player: defend when the rival charges, special when ready.
 function play(hero, rival, seed) {
   const f = arenaFight(hero, rival, seed); let moves = "";
@@ -282,4 +282,17 @@ test("outfits: the dressing room is offered only to test wallets", async () => {
   const db = makeDb(); for (const w of [MAIN, TEST]) seed(db, w, {});
   const env = { ...OPEN, ARENA_TEST_WALLETS: TEST }, ask = w => call(db, w, "GET", "/api/arena/status", undefined, env);
   assert.equal((await ask(TEST)).data.outfits, true); assert.equal((await ask(MAIN)).data.outfits, undefined); assert.equal((await ask(null)).data.outfits, undefined);
+});
+test("Adventure: gated, in order, replayed by the server, each level pays once", async () => {
+  atNoonUtc(); const db = makeDb(); for (const w of [MAIN, TEST]) seed(db, w, {});
+  const base = { ...OPEN, ARENA_TRAINING_ENABLED: "true", ARENA_TEST_WALLETS: TEST };
+  const go = (a, b, w = TEST, e = base) => call(db, w, "POST", "/api/player/arena/adventure-" + a, b, e), st = w => call(db, w, "GET", "/api/arena/status", undefined, base);
+  assert.equal((await go("start", { hero: "Terrak", level: 1 }, MAIN)).status, 403); assert.equal((await st(MAIN)).data.adventure, undefined);
+  assert.equal((await go("start", { hero: "Terrak", level: 2 })).status, 409); for (const level of [0, 501, 1.5, "1"]) assert.equal((await go("start", { hero: "Terrak", level })).status, 400);
+  assert.equal((await go("finish", { moves: "a" })).status, 409);
+  const solve = r => { const g = arenaStage(r.level), f = arenaFight(r.hero, g.rival, r.seed, r.training, g); let m = ""; while (!f.over) { const x = f.charge || (f.venom >= 3 && f.fire < 3) ? "d" : f.fire === 3 ? "k" : "a"; f.step(x); m += x; } return [f.over, m]; };
+  const clear = async level => { for (;;) { const s = await go("start", { hero: "Terrak", level }); assert.equal(s.status, 200); const [o, m] = solve(s.data.result); if (o !== "win") continue; clock += 1000; assert.equal((await go("finish", { moves: m })).status, 409); clock += m.length * 2500; const r = await go("finish", { moves: m }); assert.equal(r.status, 200); return r.data.result; } };
+  for (let n = 1; n <= 10; n++) assert.deepEqual((await clear(n)).prize, n === 10 ? { xp: 25, crystals: 5, commonChests: 0 } : { xp: 5, crystals: 1, commonChests: 0 });
+  assert.equal(prog(db, TEST).miners.crystal, 14); assert.equal((await clear(3)).prize, null); assert.equal((await st(TEST)).data.adventure.cleared, 10);
+  const up = prog(db, TEST); up.arena.adventure.cleared = 499; await call(db, TEST, "POST", "/api/player/progress", { baseVersion: ver(db, TEST), progress: up }, base); assert.equal(prog(db, TEST).arena.adventure.cleared, 10);
 });

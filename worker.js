@@ -1082,10 +1082,30 @@ const ARENA_RIVALS = [
 ];
 // Hero Training Grounds: each level above 1 adds this much damage and health; rivals answer with a little more too.
 const ARENA_TRAINING = { hero: 0.04, rival: 0.015, max: 10 };
-function arenaFight(heroName, rival, seed, training = 1) {
-  const up = Math.max(1, Math.min(ARENA_TRAINING.max, training)) - 1, tough = 1 + up * ARENA_TRAINING.rival;
-  const H = ARENA_HEROES[heroName], E = ARENA_RIVALS[rival], power = (1 + rival * 0.2) * (1 + up * ARENA_TRAINING.hero);
-  const max = Math.round(H.hp * (1 + rival * 0.25) * (1 + up * ARENA_TRAINING.hero));
+// Adventure: 500 levels in 10 worlds of 50. Every 10th level is a boss, and Pyrax closes each world.
+// Numbers grow for both sides; the rivals grow a little faster, so later worlds ask for trained heroes.
+const ARENA_LEVELS = 500, ARENA_WORLD = 50;
+const ARENA_STAGE_BASE = [
+  { hp: 320, d: [21, 29], h: [52, 62] },
+  { hp: 310, d: [22, 30], h: [52, 63] },
+  { hp: 325, d: [23, 30], h: [55, 66] },
+  { hp: 345, d: [20, 26], h: [48, 57], venom: 5 },
+  { hp: 370, d: [22, 28], h: [58, 68], every: 3, pierce: 0.35 }
+];
+function arenaStage(level) {
+  const boss = level % 10 === 0, decade = Math.floor((level - 1) / 10), kinds = Math.min(5, 2 + Math.floor((level - 1) / 20));
+  const rival = boss ? decade % 5 : (level - 1 + decade) % kinds, base = ARENA_STAGE_BASE[rival];
+  const power = 1 + (level - 1) * 0.004, ease = Math.min(1, 0.55 + level * 0.009), late = 1 + Math.max(0, level - 50) * 0.00075;
+  const hp = power * ease * late * (boss ? 1.12 : 1), hit = power * (0.35 + ease * 0.65) * late * (boss ? 1.06 : 1);
+  const up = ([lo, hi]) => [Math.round(lo * hit), Math.round(hi * hit)];
+  return { level, rival, boss, power, hp: Math.round(base.hp * hp), d: up(base.d), h: up(base.h),
+    ...(base.venom ? { venom: base.venom * hit } : {}), ...(base.every ? { every: base.every, pierce: base.pierce } : {}) };
+}
+// stage: an Adventure level from arenaStage(); without it this is one of the five arena rivals.
+function arenaFight(heroName, rival, seed, training = 1, stage = null) {
+  const up = Math.max(1, Math.min(ARENA_TRAINING.max, training)) - 1, tough = stage ? 1 : 1 + up * ARENA_TRAINING.rival;
+  const H = ARENA_HEROES[heroName], E = stage || ARENA_RIVALS[rival], power = (stage ? stage.power : 1 + rival * 0.2) * (1 + up * ARENA_TRAINING.hero);
+  const max = Math.round(H.hp * (stage ? stage.power : 1 + rival * 0.25) * (1 + up * ARENA_TRAINING.hero));
   const s = { p: max, e: Math.round(E.hp * tough), max, power, fire: 0, turn: 0, burn: 0, venom: 0, charge: false, over: "" };
   let a = seed >>> 0;
   const rnd = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -1161,6 +1181,23 @@ function arenaAddPoints(progress, rival, replay, now) {
   a.points = Math.min(ARENA_WEEK_MAX_POINTS, a.points + points); a.pointsAt = now;
   return points;
 }
+// ---- Adventure: 500 levels ---- Each level pays once, the first time it is cleared.
+function arenaAdventureOpenFor(env, wallet) {
+  return env.ARENA_ADVENTURE_ENABLED === "true" || arenaOpenFor({ ARENA_TEST_WALLETS: env.ARENA_TEST_WALLETS }, wallet);
+}
+function arenaLevelPrize(level) {
+  if (level === ARENA_LEVELS) return { xp: 300, crystals: 100, commonChests: 5 };
+  if (level % ARENA_WORLD === 0) return { xp: 60, crystals: 15, commonChests: 1 };
+  if (level % 10 === 0) return { xp: 25, crystals: 5, commonChests: 0 };
+  return { xp: 5, crystals: 1, commonChests: 0 };
+}
+function sanitizeAdventure(raw) {
+  const r = raw && typeof raw === "object" ? raw : {}, f = r.fight;
+  const ok = f && typeof f === "object" && Object.prototype.hasOwnProperty.call(ARENA_HEROES, f.hero) && Number.isInteger(f.level) && f.level >= 1 && f.level <= ARENA_LEVELS &&
+    Number.isInteger(f.seed) && f.seed >= 0 && f.seed <= 0xffffffff && Number.isSafeInteger(f.startedAt);
+  return { cleared: progressInt(r.cleared, ARENA_LEVELS), fight: ok ? { hero: f.hero, level: f.level, seed: f.seed, startedAt: f.startedAt,
+    training: Math.max(1, Math.min(ARENA_TRAINING.max, progressInt(f.training, ARENA_TRAINING.max))) } : null };
+}
 function sanitizeArena(raw) {
   const r = raw && typeof raw === "object" ? raw : {}, f = r.fight;
   const ok = f && typeof f === "object" && Object.prototype.hasOwnProperty.call(ARENA_HEROES, f.hero) &&
@@ -1171,6 +1208,7 @@ function sanitizeArena(raw) {
     done: progressInt(r.done, (1 << ARENA_RIVALS.length) - 1),
     run: progressInt(r.run, ARENA_RIVALS.length),
     cup: sanitizeCup(r.cup),
+    adventure: sanitizeAdventure(r.adventure),
     week: typeof r.week === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.week) ? r.week : "",
     points: progressInt(r.points, ARENA_WEEK_MAX_POINTS), pointsAt: progressInt(r.pointsAt, Number.MAX_SAFE_INTEGER),
     fight: ok ? { hero: f.hero, rival: f.rival, seed: f.seed, startedAt: f.startedAt,
@@ -1254,6 +1292,38 @@ const ACTIONS = {
     const training = body.training === true ? arenaTrainingFor(env, wallet, progress, hero) : 1;
     progress.arena.fight = { hero, rival, seed, startedAt: now, training };
     return { result: { seed, hero, rival, training, rivals: arenaRivalsFor(env, wallet), prize: progress.arena.done & (1 << rival) ? null : ARENA_REWARDS[rival] } };
+  },
+  "arena/adventure-start": (progress, body, now, env, wallet) => {
+    if (!arenaAdventureOpenFor(env, wallet)) return { error: "Adventure is not open yet.", status: 403 };
+    const adventure = progress.arena.adventure, hero = body && body.hero, level = body && body.level;
+    if (typeof hero !== "string" || !Object.prototype.hasOwnProperty.call(ARENA_HEROES, hero)) return { error: "Unknown hero.", status: 400 };
+    if (!Number.isInteger(level) || level < 1 || level > ARENA_LEVELS) return { error: "Unknown level.", status: 400 };
+    if (level > adventure.cleared + 1) return { error: "Clear the previous level first.", status: 409 };
+    const seed = crypto.getRandomValues(new Uint32Array(1))[0], training = arenaTrainingFor(env, wallet, progress, hero);
+    adventure.fight = { hero, level, seed, startedAt: now, training };
+    return { result: { seed, hero, level, training, cleared: adventure.cleared, prize: level > adventure.cleared ? arenaLevelPrize(level) : null } };
+  },
+  "arena/adventure-finish": (progress, body, now, env, wallet) => {
+    if (!arenaAdventureOpenFor(env, wallet)) return { error: "Adventure is not open yet.", status: 403 };
+    const adventure = progress.arena.adventure, fight = adventure.fight, moves = body && body.moves;
+    if (!fight) return { error: "No level in progress.", status: 409 };
+    if (typeof moves !== "string" || !/^[adk]{1,200}$/.test(moves)) return { error: "Invalid moves.", status: 400 };
+    const age = now - fight.startedAt;
+    if (age < 0 || age > ARENA_MAX_FIGHT_MS) return { error: "That fight has expired.", status: 409 };
+    if (age < moves.length * ARENA_MIN_TURN_MS) return { error: "That fight was too short to count.", status: 409 };
+    const stage = arenaStage(fight.level), replay = arenaFight(fight.hero, stage.rival, fight.seed, fight.training, stage);
+    for (const move of moves) if (!replay.step(move)) return { error: "Those moves are not possible.", status: 409 };
+    if (replay.over !== "win") return { error: "That fight was not won.", status: 409 };
+    adventure.fight = null;
+    if (fight.level <= adventure.cleared) return { result: { win: true, prize: null, cleared: adventure.cleared } };
+    if (fight.level !== adventure.cleared + 1) return { error: "Clear the previous level first.", status: 409 };
+    adventure.cleared = fight.level;
+    const prize = arenaLevelPrize(fight.level);
+    progress.xp += prize.xp;
+    while (progress.xp >= 100) { progress.xp -= 100; progress.level += 1; }
+    addCrystalsTo(progress, prize.crystals);
+    progress.chests.common += prize.commonChests;
+    return { result: { win: true, prize, cleared: adventure.cleared } };
   },
   // Starts today's run, opens the next rival after a win, or continues the fight in progress after a reload.
   "arena/cup-start": async (progress, body, now, env, wallet) => {
@@ -3275,7 +3345,12 @@ export default {
         // outfits: the dressing room (looks only) is shown just to ARENA_TEST_WALLETS for now.
         const session = env.PLAYER_SESSION_SECRET ? await verifyPlayerSession(request, env) : null;
         const outfits = !!session && arenaOpenFor({ ARENA_TEST_WALLETS: env.ARENA_TEST_WALLETS }, session.walletAddress);
-        return json(request, { ok: true, open: arenaOpenFor(env, null), rivals: arenaRivalsFor(env, null), prizes: ARENA_REWARDS.slice(0, arenaRivalsFor(env, null)), ...(outfits ? { outfits } : {}) });
+        let adventure = {};
+        if (arenaAdventureOpenFor(env, session ? session.walletAddress : null)) {
+          const row = session ? await readProgressRow(env.DB, session.walletAddress) : null;
+          adventure = { adventure: { cleared: row ? sanitizeArena(row.progress && row.progress.arena).adventure.cleared : 0 } };
+        }
+        return json(request, { ok: true, open: arenaOpenFor(env, null), rivals: arenaRivalsFor(env, null), prizes: ARENA_REWARDS.slice(0, arenaRivalsFor(env, null)), ...(outfits ? { outfits } : {}), ...adventure });
       }
       if (url.pathname === "/api/rankings/cup" && request.method === "GET") {
         return await handleCupRanking(request, env);
