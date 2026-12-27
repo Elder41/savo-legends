@@ -53,7 +53,7 @@ with sync_playwright() as p:
     ok("server has missions off: panel hidden", hidden())
     srv["enabled"] = True
     pg.click('[data-tab="miners"]'); pg.wait_for_timeout(300)
-    pg.click("#smBtnDaily"); pg.wait_for_timeout(600)
+    pg.click("#smBtnMore"); pg.click("#smBtnDaily"); pg.wait_for_timeout(600)
     ok("Daily button in the mine opens Rewards with the missions", not hidden() and pg.evaluate("!document.getElementById('rewards').classList.contains('hidden')"))
     ok("list read with the session", ("list", "Bearer TOKEN-A") in srv["calls"])
     ok("three missions, progress and rewards", T("dmList").count("Reward:") == 3 and "Mine 20 times" in T("dmList") and "5 crystals" in T("dmList"))

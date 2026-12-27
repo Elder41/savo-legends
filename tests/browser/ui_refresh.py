@@ -40,7 +40,7 @@ with sync_playwright() as p:
     pg.click('[data-tab="miners"]'); pg.wait_for_timeout(1200)
     T = lambda i: pg.evaluate(f"document.getElementById('{i}').innerText")
     ok("mine shows level and XP", T("smCaveSub") == "Cave 1 · Lv 2 · 35/100 XP" and pg.evaluate("document.getElementById('smXpBar').style.width") == "35%")
-    pg.click("#smMine"); pg.wait_for_timeout(1300)
+    pg.click("#mineDetails > summary"); pg.click("#smMine"); pg.wait_for_timeout(1300)
     ok("mining XP from the server updates the level bar", T("smCaveSub") == "Cave 1 · Lv 2 · 36/100 XP" and "+1 XP." in T("mineLog"))
     if SHOTS: pg.evaluate("document.getElementById('smWorld').scrollIntoView()"); pg.screenshot(path=os.path.join(SHOTS, "ui_mine_xp.png"))
     pg.click('[data-tab="shop"]'); pg.wait_for_timeout(600)

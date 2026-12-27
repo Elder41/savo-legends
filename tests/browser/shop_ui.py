@@ -80,7 +80,7 @@ with sync_playwright() as p:
     ok("confirm polled until delivered", len(conf) == 2 and conf[-1][2] == {"orderId": ORDER["id"], "txHash": HASH})
     ok("pickaxes shown in shop, inventory and mine", "+100 pickaxes" in T("shopStatus") and T("invPickaxeCount") == "100" and "bonus ×3.00" in T("pickaxeBonus"))
     ok("pending cleared", pg.evaluate(f"localStorage.getItem('savoShopPending:{A}')") is None)
-    pg.click('[data-tab="miners"]'); pg.click("#mineButton"); pg.wait_for_timeout(600)
+    pg.click('[data-tab="miners"]'); pg.click("#mineDetails > summary"); pg.click("#mineButton"); pg.wait_for_timeout(600)
     ok("mining shows the bonus and today's extra", "Pickaxe bonus ×3: +4 extra" in T("mineLog") and "extra today 4 / 1000" in T("pickaxeBonus") and pg.evaluate("state.miners.pickaxe") == 2)
     ok("no page errors", not errs)
     if errs: print(errs)

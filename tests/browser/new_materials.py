@@ -39,7 +39,7 @@ with sync_playwright() as p:
     pg.click('[data-tab="inventory"]'); pg.wait_for_timeout(300)
     ok("inventory shows the new materials from the server", [T("invPurple"), T("invGold"), T("invGem")] == ["3", "2", "0"])
     pg.click('[data-tab="miners"]'); pg.wait_for_timeout(500)
-    pg.click("#smMine"); pg.wait_for_timeout(900)
+    pg.click("#mineDetails > summary"); pg.click("#smMine"); pg.wait_for_timeout(900)
     ok("mining log tells what was found", "Found: +1 Purple Crystal, +1 Gold Ore!" in T("mineLog"))
     ok("state keeps the new counts", pg.evaluate("[state.miners.purple, state.miners.gold, state.miners.gem]") == [4, 3, 0])
     pg.evaluate("savoMinersWorld.cycleRefresh()"); pg.wait_for_timeout(1300)
