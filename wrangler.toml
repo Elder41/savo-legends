@@ -56,6 +56,8 @@ NEW_MATERIALS_ENABLED = "true"
 # OPEN to every signed-in player (owner's approval on 2026-12-26, after a real test with the test wallet).
 # To close them again: remove ARENA_REWARDS_ENABLED (the test wallet keeps access; the game stays free to play).
 ARENA_REWARDS_ENABLED = "true"
+# Hero Training Grounds levels count in the arena for everyone (owner's approval on 2026-12-26, after a real test).
+ARENA_TRAINING_ENABLED = "true"
 ARENA_TEST_WALLETS = "klv1egf0ls9utkgxxn2avnuvq5nzau5jzdd483340eaq3zkjgxvdjrvqxvc4zg"
 
 # Swamp Defense weapon shop (KLV only, one of each weapon per wallet): OPEN to every signed-in player
