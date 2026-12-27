@@ -4028,7 +4028,7 @@ restoreSession();
   const fmt = n => Number(n || 0).toLocaleString("en-US");
   const RULE = {
     miners: "Ranked by mining actions (each tap on MINE). Pickaxes, bonuses, cycles and purchases do not change your position.",
-    arena: "Your first win of the day against each rival gives 100 to 500 points, plus up to 100 for the health you have left. A new week starts on Monday (UTC)."
+    arena: "Your first win of the day against each rival gives 100 to 500 points, plus up to 100 for the health you have left. Each new Adventure level gives 20 points, a boss 100 and a world boss 300. A new week starts on Monday (UTC)."
   };
   let board = "miners", ask = 0;
   const load = b => window.savoServer ? window.savoServer.rankings(b) : null;
