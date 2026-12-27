@@ -1147,6 +1147,20 @@ function arenaOpenFor(env, wallet) {
   const list = (typeof env.ARENA_TEST_WALLETS === "string" ? env.ARENA_TEST_WALLETS : "").split(",").map(w => w.trim());
   return !!wallet && !!decodeKleverAddress(wallet) && list.includes(wallet);
 }
+// Weekly ranking: the first win of the day against each rival gives 100 points per rival number, plus 1 to 100 for
+// the health left. Weeks start on Monday (UTC). Points come only from fights the server replayed.
+const ARENA_WEEK_MAX_POINTS = 7 * ARENA_RIVALS.reduce((n, _, i) => n + (i + 1) * 100 + 100, 0);
+function arenaWeek(now) { const d = new Date(now); return utcDay(now - ((d.getUTCDay() + 6) % 7) * 86400000); }
+function arenaRankingOpenFor(env, wallet) {
+  return env.ARENA_RANKING_ENABLED === "true" || arenaOpenFor({ ARENA_TEST_WALLETS: env.ARENA_TEST_WALLETS }, wallet);
+}
+function arenaAddPoints(progress, rival, replay, now) {
+  const a = progress.arena, week = arenaWeek(now);
+  if (a.week !== week) { a.week = week; a.points = 0; }
+  const points = (rival + 1) * 100 + Math.max(1, Math.round(100 * replay.p / replay.max));
+  a.points = Math.min(ARENA_WEEK_MAX_POINTS, a.points + points); a.pointsAt = now;
+  return points;
+}
 function sanitizeArena(raw) {
   const r = raw && typeof raw === "object" ? raw : {}, f = r.fight;
   const ok = f && typeof f === "object" && Object.prototype.hasOwnProperty.call(ARENA_HEROES, f.hero) &&
@@ -1156,6 +1170,8 @@ function sanitizeArena(raw) {
     day: typeof r.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.day) ? r.day : "",
     done: progressInt(r.done, (1 << ARENA_RIVALS.length) - 1),
     run: progressInt(r.run, ARENA_RIVALS.length),
+    week: typeof r.week === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.week) ? r.week : "",
+    points: progressInt(r.points, ARENA_WEEK_MAX_POINTS), pointsAt: progressInt(r.pointsAt, Number.MAX_SAFE_INTEGER),
     fight: ok ? { hero: f.hero, rival: f.rival, seed: f.seed, startedAt: f.startedAt,
       training: Math.max(1, Math.min(ARENA_TRAINING.max, progressInt(f.training, ARENA_TRAINING.max))) } : null
   };
@@ -1210,7 +1226,8 @@ const ACTIONS = {
     while (progress.xp >= 100) { progress.xp -= 100; progress.level += 1; }
     addCrystalsTo(progress, prize.crystals);
     progress.chests.common += prize.commonChests;
-    return { result: { win: true, prize } };
+    const points = arenaAddPoints(progress, fight.rival, replay, now);
+    return { result: { win: true, prize, ...(arenaRankingOpenFor(env, wallet) ? { points, weekPoints: progress.arena.points } : {}) } };
   },
   "chest/open": (progress, body) => {
     const type = body && body.type;
@@ -2444,6 +2461,32 @@ async function handleMinerRankings(request, env) {
   return json(request, out);
 }
 
+// ---- Pixel Arena weekly ranking (read only) ---- Ties: whoever reached the points first goes ahead.
+async function handleArenaRanking(request, env) {
+  const db = env.DB, now = Date.now(), week = arenaWeek(now);
+  const session = env.PLAYER_SESSION_SECRET ? await verifyPlayerSession(request, env) : null;
+  const viewer = session ? session.walletAddress : null;
+  if (!arenaRankingOpenFor(env, viewer)) return json(request, { ok: true, open: false });
+  const P = "CAST(json_extract(progress_json, '$.arena.points') AS INTEGER)", T = "CAST(json_extract(progress_json, '$.arena.pointsAt') AS INTEGER)";
+  const HERE = "json_extract(progress_json, '$.arena.week') = ? AND " + P + " > 0";
+  const rows = (await db.prepare(
+    "SELECT wallet_address AS wallet, " + P + " AS points, CAST(json_extract(progress_json, '$.level') AS INTEGER) AS level FROM player_progress " +
+    "WHERE " + HERE + " ORDER BY " + P + " DESC, " + T + " ASC, wallet_address ASC LIMIT ?"
+  ).bind(week, RANK_LIMIT).all()).results || [];
+  const out = {
+    ok: true, open: true, week, endsAt: Date.parse(week + "T00:00:00Z") + 7 * 86400000,
+    top: rows.map((r, i) => ({ rank: i + 1, tag: walletTag(r.wallet), mine: !!viewer && r.wallet === viewer, points: Number(r.points) || 0, level: Math.max(1, Number(r.level) || 1) }))
+  };
+  if (viewer) {
+    const me = await db.prepare("SELECT " + P + " AS points, " + T + " AS at FROM player_progress WHERE wallet_address = ? AND " + HERE).bind(viewer, week).first();
+    const ahead = me ? (await db.prepare(
+      "SELECT COUNT(*) AS n FROM player_progress WHERE " + HERE + " AND (" + P + " > ? OR (" + P + " = ? AND (" + T + " < ? OR (" + T + " = ? AND wallet_address < ?))))"
+    ).bind(week, me.points, me.points, me.at, me.at, viewer).first()).n : 0;
+    out.me = { tag: walletTag(viewer), points: me ? Number(me.points) : 0, rank: me ? Number(ahead) + 1 : null };
+  }
+  return json(request, out);
+}
+
 async function handlePlayerProgress(request, env) {
   if (!env.PLAYER_SESSION_SECRET) {
     return json(request, { ok: false, error: "Player sign-in is not enabled yet." }, 503);
@@ -3095,6 +3138,9 @@ export default {
       // Public: tells the arena page whether prizes are open to everyone.
       if (url.pathname === "/api/arena/status" && request.method === "GET") {
         return json(request, { ok: true, open: arenaOpenFor(env, null), rivals: arenaRivalsFor(env, null), prizes: ARENA_REWARDS.slice(0, arenaRivalsFor(env, null)) });
+      }
+      if (url.pathname === "/api/rankings/arena" && request.method === "GET") {
+        return await handleArenaRanking(request, env);
       }
       if (url.pathname === "/api/rankings/miners" && request.method === "GET") {
         return await handleMinerRankings(request, env);

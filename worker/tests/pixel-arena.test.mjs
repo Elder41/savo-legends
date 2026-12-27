@@ -225,3 +225,24 @@ test("venom: builds with open hits and Defend cleans it", () => {
   const f = arenaFight("Terrak", 3, 7, 10); f.step("a"); assert.equal(f.venom, 1); const ev = f.step("a"); assert.ok(ev.venom > 0); assert.equal(f.venom, 2);
   const d = f.step("d"); assert.equal(d.venom, 0); assert.equal(f.venom, 0);
 });
+test("weekly ranking: points only from replayed first wins, gated, weekly reset, nothing uploaded", async () => {
+  atNoonUtc(); const db = makeDb(); for (const w of [MAIN, TEST]) seed(db, w, {});
+  const env = { ...OPEN, ARENA_TEST_WALLETS: TEST }, open = { ...env, ARENA_RANKING_ENABLED: "true" };
+  const win = async (w, r, e) => { for (;;) {
+    const s = await start(db, w, "Terrak", r, e); assert.equal(s.status, 200); const f = arenaFight("Terrak", r, s.data.result.seed, s.data.result.training); let m = "";
+    while (!f.over) { const x = f.charge ? "d" : f.fire === 3 ? "k" : "a"; f.step(x); m += x; }
+    if (f.over !== "win") continue; clock += m.length * 2500; const x = await finish(db, w, m, e); assert.equal(x.status, 200); return { r: x.data.result, p: 100 * (r + 1) + Math.max(1, Math.round(100 * f.p / f.max)) };
+  } };
+  const rank = (w, e) => call(db, w, "GET", "/api/rankings/arena", undefined, e);
+  const a = await win(MAIN, 0, env); assert.equal(a.r.points, undefined);                 // closed: counted but not shown
+  assert.equal(prog(db, MAIN).arena.points, a.p); assert.deepEqual((await rank(MAIN, env)).data, { ok: true, open: false });
+  const b = await win(TEST, 0, env), c = await win(TEST, 1, env); assert.equal(b.r.points, b.p); assert.equal(c.r.weekPoints, b.p + c.p);
+  await win(TEST, 0, env); assert.equal(prog(db, TEST).arena.points, b.p + c.p);           // a repeated win adds nothing
+  let d = (await rank(MAIN, open)).data; assert.deepEqual(d.top.map(x => [x.rank, x.mine, x.points]), [[1, false, b.p + c.p], [2, true, a.p]]);
+  assert.equal(d.me.rank, 2); assert.ok(!JSON.stringify(d).includes(MAIN)); assert.ok(d.endsAt > Date.now());
+  assert.equal((await rank(null, open)).data.me, undefined);
+  const up = prog(db, MAIN); up.arena.points = 9999; up.arena.week = d.week;               // uploading points does nothing
+  await call(db, MAIN, "POST", "/api/player/progress", { baseVersion: ver(db, MAIN), progress: up }, open); assert.equal(prog(db, MAIN).arena.points, a.p);
+  clock += 7 * 86400000; d = (await rank(MAIN, open)).data; assert.equal(d.top.length, 0); assert.equal(d.me.rank, null);
+  const n = await win(MAIN, 0, open); assert.equal(n.r.weekPoints, n.p);
+});
