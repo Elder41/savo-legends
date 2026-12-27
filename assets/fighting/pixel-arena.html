@@ -19,7 +19,7 @@ main{max-width:560px;min-height:100%;margin:auto;padding:12px 16px 20px;display:
 #rank .hd{display:flex;justify-content:space-between;align-items:center;gap:12px}#rankX{min-height:44px;padding:0 16px;background:var(--bg);font-size:17px}
 #rank ol{list-style:none;margin:0;padding:0}#rank li{display:grid;grid-template-columns:2.2em 1fr auto;gap:8px;align-items:center;min-height:42px;border-top:1px solid var(--line);font-size:17px;font-variant-numeric:tabular-nums}
 #rank li b:first-child{color:var(--gold)}#rank li.me{color:#7dff9a}#rank li small{color:var(--soft)}#rankMe{font-weight:700;color:var(--ink)!important}
-#menu{display:flex;justify-content:center;gap:10px;margin:0 0 14px}#menu[hidden]{display:none}#menu #rankB{margin:0}#cupB{min-height:48px;padding:0 22px;background:var(--gold);color:#2a1604;font-weight:700;font-size:18px;box-shadow:inset 0 -4px #b87a22}#cupB[hidden]{display:none}
+#menu{display:flex;justify-content:center;gap:10px;margin:0 0 14px}#menu[hidden]{display:none}#menu #rankB{margin:0}#cupB[hidden]{display:none}
 #cup{position:fixed;inset:0;z-index:20;display:grid;align-items:end;justify-items:center;background:#0b0616cc}#cup[hidden]{display:none}
 #cup>div{width:100%;max-width:520px;max-height:92dvh;overflow:auto;background:var(--panel);border-top:3px solid var(--gold);padding:14px 16px 24px}
 #cup .hd{display:flex;justify-content:space-between;align-items:center;gap:12px}#cupX{min-height:44px;padding:0 16px;background:var(--bg);font-size:17px}
@@ -49,6 +49,8 @@ main{max-width:560px;min-height:100%;margin:auto;padding:12px 16px 20px;display:
 #advF{position:sticky;bottom:0;margin:auto -16px 0;padding:10px 16px max(12px,env(safe-area-inset-bottom));background:#120a22;border-top:2px solid var(--line)}#advT{margin:0 0 8px;font-size:16px;line-height:1.3;text-align:center;color:var(--soft)}#advT b{color:var(--ink);font-size:18px}
 #advH{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-bottom:8px}#advH button{min-height:44px;padding:0;font-size:clamp(12px,3.4vw,16px);letter-spacing:-.02em;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}#advH [aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--gold);color:var(--gold);font-weight:700}
 #advGo{width:100%;min-height:54px;background:var(--gold);color:#2a1604;font-weight:700;font-size:21px;box-shadow:inset 0 -5px #b87a22}#advTest{display:flex;gap:6px;margin:0 0 8px}#advTest[hidden]{display:none}#advTest button{flex:1;min-height:44px;font-size:15px;padding:0 4px;background:var(--panel)}
+.ad{display:block;text-align:center;padding:14px 14px 16px;background:linear-gradient(#5b33a8,#34196b);border:3px solid var(--gold);color:#fff;font-weight:400}.ad .l{display:block;color:#fff;font-size:17px}.ad b{display:block;font:700 clamp(34px,11vw,46px)/1.05 var(--ser);color:#ffd460;margin:2px 0 10px}.ad .t{display:block;height:16px;background:#170c2b;border:2px solid #f6c453}.ad i{display:block;height:100%;width:0;background:#f6c453;transition:width .6s}.ad .g{margin-top:6px;font-weight:700;color:#ffe9a8}.ad .f{margin-top:6px;font-size:15px}.ad strong{display:block;margin-top:12px;padding:12px;background:#f6c453;color:#2a1604;font-size:19px}
+#cupB{display:block;width:100%;padding:0;margin:0 0 14px;background:none;box-shadow:none}#cup .ad{margin-top:10px}#cupB[hidden]{display:none}
 </style></head><body><main>
 <style>
 header{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -94,7 +96,7 @@ header h1{flex:1;text-align:center;font-size:21px}
 #other{min-height:52px;padding:0 20px;background:var(--panel);font-size:18px;box-shadow:inset 0 -5px var(--line)}
 </style>
 <div id="logo"><b>SAVO</b><span>LEGENDS</span></div>
-<div id="menu"><button id="advB" hidden>Adventure</button><button id="cupB" hidden>KLV Cup</button><button id="rankB" hidden>Weekly ranking</button></div>
+<button id="cupB" hidden><span class="ad"><span class="l"></span><b></b><span class="t"><i></i></span><span class="l g"></span><span class="l f"></span><strong>Play the KLV Cup</strong></span></button><div id="menu"><button id="advB" hidden>Adventure</button><button id="rankB" hidden>Weekly ranking</button></div>
 <section id="pick" aria-label="Heroes"></section>
 <section id="fight" hidden>
 <p id="lv"></p><p id="prize" aria-live="polite"></p>
@@ -138,7 +140,7 @@ canvas{display:block;width:100%;image-rendering:pixelated}
 </section>
 </main>
 <div id="cup" role="dialog" aria-modal="true" aria-labelledby="cupH" hidden><div><div class="hd"><h2 id="cupH">KLV Cup</h2><button id="cupX">Close</button></div>
-<div id="cupZ"></div><p id="cupO" hidden></p><p id="cupN" class="note"></p>
+<div class="ad"><span class="l"></span><b></b><span class="t"><i></i></span><span class="l g"></span><span class="l f"></span></div><div id="cupZ"></div><p id="cupO" hidden></p><p id="cupN" class="note"></p>
 <p>One run a day with one hero. Everyone plays at level 1, so training and purchases do not help. The run ends with your first defeat.</p>
 <p>Each win gives 100 to 500 points, plus up to 100 for the health you have left. <b id="cupT"></b></p>
 <p id="cupMe"></p><div id="cupH1"></div><ol id="cupL"></ol><div id="cupR" hidden><h3>Last week, only you see this</h3><ol id="cupRL"></ol></div></div></div>
@@ -720,7 +722,7 @@ async function cupFight(){const me=S,r=await api("/api/player/arena/cup-start",{
 async function showCup(){$('cup').hidden=false;$('cupX').focus({preventScroll:true});const el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e},n=x=>x.toLocaleString('en-US');
  $('cupMe').textContent='Loading...';$('cupH1').textContent=$('cupL').textContent=$('cupZ').textContent=$('cupRL').textContent='';$('cupR').hidden=true;
  const r=(await api("/api/rankings/cup")).data;if(!r.ok||!r.open){$('cupMe').textContent='The KLV Cup could not be loaded. Try again.';return}
- r.prizes.slice(0,3).forEach((z,i)=>{const d=el('div',['1st','2nd','3rd'][i]);d.append(el('b',n(z)+' KLV'));$('cupZ').append(d)});
+ drawAd(r);r.prizes.slice(0,3).forEach((z,i)=>{const d=el('div',['1st','2nd','3rd'][i]);d.append(el('b',n(z)+' KLV'));$('cupZ').append(d)});
  const more=r.prizes.slice(3),same=more.reduce((g,z,i)=>{const l=g[g.length-1];if(l&&l.z===z)l.b=i+4;else g.push({z,a:i+4,b:i+4});return g},[]);$('cupO').textContent=same.map(g=>`${g.a===g.b?g.a+'th':g.a+'th to '+g.b+'th'}: ${n(g.z)} KLV${g.a===g.b?'':' each'}`).join('. ')+(more.length?'.':'');$('cupO').hidden=!more.length;
  $('cupN').textContent=(r.example?'Test version: these prizes are an example and nothing is paid. ':'')+`To win a prize, play ${r.minDays} days this week and reach player level ${r.minLevel}. The team checks the winners before paying.`;
  const h=Math.max(1,Math.ceil((r.endsAt-Date.now())/36e5));$('cupT').textContent=`New week in ${h>=24?Math.floor(h/24)+'d ':''}${h%24}h.`;
@@ -733,7 +735,9 @@ async function showCup(){$('cup').hidden=false;$('cupX').focus({preventScroll:tr
  for(const x of r.top){const e=el('li','',x.mine?'me':''),m=el('span',x.tag+(x.mine?' (you)':'')+' ');if(x.prize)m.append(el('small',n(x.prize)+' KLV'));e.append(el('b','#'+x.rank),m,el('b',n(x.points)));$('cupL').append(e)}
  if(r.review){$('cupR').hidden=false;for(const x of r.review.rows){const e=el('li','');e.append(el('b','#'+x.rank),el('span',`${x.wallet} · ${n(x.points)} points · ${x.days} days · Lv ${x.level} · ${x.prize?n(x.prize)+' KLV':x.eligible?'no prize':'does not qualify'}${x.sameNetwork?` · CHECK: ${x.sameNetwork} more wallets on the same network`:''}`));$('cupRL').append(e)}
   if(!r.review.rows.length)$('cupRL').append(el('p','Nobody played last week.'))}}
-async function askCup(){const r=(await api("/api/rankings/cup")).data;$('cupB').hidden=!(r.ok&&r.open)}
+function drawAd(r){const n=x=>x.toLocaleString('en-US'),q=r.pool;if(!q)return;for(const e of document.querySelectorAll('.ad')){const l=e.querySelectorAll('.l');l[0].textContent="This week's prize"+(r.example?' (example)':'');e.querySelector('b').textContent=n(q.total)+' KLV';e.querySelector('i').style.width=q.total/q.cap*100+'%';
+ l[1].textContent=q.total>=q.cap?'Top prize reached!':`${n(q.cap-q.total)} KLV to the top prize`;l[2].textContent=`It grows with every sale in the SAVO shop, up to ${n(q.cap)} KLV. Free to play: buying does not help you win.`}}
+async function askCup(){const r=(await api("/api/rankings/cup")).data;$('cupB').hidden=playing||!(r.ok&&r.open);if(r.ok&&r.open)drawAd(r)}
 const advKeep=()=>{if(!session())try{localStorage.setItem('savoAdventure',advDone)}catch{}};
 async function advFight(){const me=S,n=adv.level;ticket=null;moves="";let seed=crypto.getRandomValues(new Uint32Array(1))[0],lvl=ADVT?advTrain:1,note=ADVT?"Test version. No prizes here.":"Sign in with Klever Wallet in SAVO LEGENDS to win prizes.";
  if(session()){const r=await api("/api/player/arena/adventure-start",{hero:H.n,level:n});if(S!==me)return;
@@ -844,8 +848,8 @@ const EL={zarion:['M12 1c1 5 7 7 7 14a7 7 0 0 1-14 0c0-3 1-5 3-7 0 2 1 3 2 3 1-3
 const SW=ico('M22 2l-1 6L10 18l3 3-2 2-3-3-4 4-3-3 4-4-3-3 2-2 3 3L17 3z','#f0d3a0'),HT=ico('M12 22C4 16 1 12 1 8a6 6 0 0 1 11-3 6 6 0 0 1 11 3c0 4-3 8-11 14z','#ff6b6b');
 $('pick').innerHTML=Object.entries(HERO).map(([k,h])=>`<button data-h="${k}" style="--rc:${RC[h.r]};${h.r==='L'?'--e1:#b5701e;--e2:#ffd36a':'--e1:#4a2b7c;--e2:#a274e0'}"><div><img alt="" src="${$('art-'+k).textContent.trim()}"><strong>${h.n}</strong><em>${R0[h.r]}</em><p>${ico(...EL[k])}${h.el}</p><p><span>${SW}ATK <b>${h.atk}</b></span><span>${HT}HP <b>${h.hp}</b></span></p><small>${h.note}</small></div></button>`).join('');
 const pickDraw=()=>{};
-function enter(k,d,n=0){H=dressed(k);F.z.show=true;rd=n;playing=true;$('pick').hidden=$('logo').hidden=$('menu').hidden=true;$('back').textContent=adv?'All levels':cup?'Leave (your run is saved)':'Change hero';$('fight').hidden=false;round(d);scrollTo(0,0)}
-function leave(){if(S.busy)return;const was=adv;playing=false;cup=adv=null;$('other').textContent='Change hero';if(was){rd=0;showAdv()}$('other').hidden=false;$('fight').hidden=true;$('pick').hidden=$('logo').hidden=$('menu').hidden=false;$('ttl').textContent='Hero roster';scrollTo(0,0)}
+function enter(k,d,n=0){H=dressed(k);F.z.show=true;rd=n;playing=true;$('pick').hidden=$('logo').hidden=$('menu').hidden=true;$('cupB').hidden=true;$('back').textContent=adv?'All levels':cup?'Leave (your run is saved)':'Change hero';$('fight').hidden=false;round(d);scrollTo(0,0)}
+function leave(){if(S.busy)return;const was=adv;playing=false;cup=adv=null;$('other').textContent='Change hero';if(was){rd=0;showAdv()}$('other').hidden=false;$('fight').hidden=true;$('pick').hidden=$('logo').hidden=$('menu').hidden=false;askCup();$('ttl').textContent='Hero roster';scrollTo(0,0)}
 let dk=null,dm=null;
 function showDress(k){dk=k;dm=null;$('dress').hidden=false;$('dressH').textContent=HERO[k].n;dressDraw();$('dressG').focus({preventScroll:true});requestAnimationFrame(dressLoop)}
 function dressDraw(){const o=outfit(dk);$('dress').firstElementChild.style.setProperty('--k',OR[o][1]);$('dressT').innerHTML=`<b>${OR[o][0]}</b><br>${o?ON[dk]['crel'.indexOf(o)]+' outfit. ':''}${o==='l'?'Special entrance and golden hits.':o==='e'?'Hits with their own effects.':'Same strength with every outfit.'}`;
