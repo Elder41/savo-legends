@@ -1170,11 +1170,62 @@ function sanitizeArena(raw) {
     day: typeof r.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.day) ? r.day : "",
     done: progressInt(r.done, (1 << ARENA_RIVALS.length) - 1),
     run: progressInt(r.run, ARENA_RIVALS.length),
+    cup: sanitizeCup(r.cup),
     week: typeof r.week === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.week) ? r.week : "",
     points: progressInt(r.points, ARENA_WEEK_MAX_POINTS), pointsAt: progressInt(r.pointsAt, Number.MAX_SAFE_INTEGER),
     fight: ok ? { hero: f.hero, rival: f.rival, seed: f.seed, startedAt: f.startedAt,
       training: Math.max(1, Math.min(ARENA_TRAINING.max, progressInt(f.training, ARENA_TRAINING.max))) } : null
   };
+}
+// ---- KLV Cup (weekly tournament) ----
+// Everyone plays at level 1, so nothing bought or trained helps. One run a day: one hero against every rival in order,
+// and the run ends with the first defeat. The server plays every turn: the page never learns the seed, so reloading
+// cannot undo a lost fight. This code never moves KLV: the owner reviews the winners and pays by hand.
+const CUP_WEEK_MAX = ARENA_WEEK_MAX_POINTS, CUP_MIN_DAYS = 3, CUP_MIN_LEVEL = 3, CUP_EXAMPLE_PRIZES = [50, 30, 20];
+const CUP_DAY = /^\d{4}-\d{2}-\d{2}$/;
+function arenaCupOpenFor(env, wallet) {
+  return env.ARENA_CUP_ENABLED === "true" || arenaOpenFor({ ARENA_TEST_WALLETS: env.ARENA_TEST_WALLETS }, wallet);
+}
+// ARENA_CUP_PRIZES = "50,30,20" sets the real prizes; without it the page says they are only an example.
+function arenaCupPrizes(env) {
+  const list = (typeof env.ARENA_CUP_PRIZES === "string" ? env.ARENA_CUP_PRIZES : "").split(",").map(Number);
+  const set = list.length > 0 && list.length <= 10 && list.every(n => Number.isSafeInteger(n) && n > 0);
+  return { prizes: set ? list : CUP_EXAMPLE_PRIZES, example: !set };
+}
+function sanitizeCupWeek(raw) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  return { week: typeof r.week === "string" && CUP_DAY.test(r.week) ? r.week : "", points: progressInt(r.points, CUP_WEEK_MAX),
+    days: progressInt(r.days, 7), at: progressInt(r.at, Number.MAX_SAFE_INTEGER) };
+}
+function sanitizeCup(raw) {
+  const r = raw && typeof raw === "object" ? raw : {}, run = r.run;
+  const ok = run && typeof run === "object" && CUP_DAY.test(run.day) && Object.prototype.hasOwnProperty.call(ARENA_HEROES, run.hero) &&
+    Number.isInteger(run.rival) && run.rival >= 0 && run.rival < ARENA_RIVALS.length && typeof run.moves === "string" && /^[adk]{0,200}$/.test(run.moves);
+  return { ...sanitizeCupWeek(r), prev: r.prev ? sanitizeCupWeek(r.prev) : null,
+    run: ok ? { day: run.day, hero: run.hero, rival: run.rival, moves: run.moves, startedAt: progressInt(run.startedAt, Number.MAX_SAFE_INTEGER),
+      points: progressInt(run.points, CUP_WEEK_MAX), gained: progressInt(run.gained, 1000), over: ["win", "lose"].includes(run.over) ? run.over : "" } : null };
+}
+async function cupSeed(env, wallet, run) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.PLAYER_SESSION_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(["arena-cup", wallet, run.day, run.hero, run.rival].join("|")));
+  return new DataView(mac).getUint32(0);
+}
+async function cupReplay(env, wallet, run) {
+  const fight = arenaFight(run.hero, run.rival, await cupSeed(env, wallet, run), 1), foeMax = fight.e;
+  let ev = null;
+  for (const move of run.moves) ev = fight.step(move);
+  return { fight, foeMax, ev };
+}
+function cupView(cup, { fight, foeMax, ev }) {
+  const run = cup.run, { p, e, max, power, fire, turn, venom, charge, over } = fight;
+  return { hero: run.hero, rival: run.rival, rivals: ARENA_RIVALS.length, turn: run.moves.length, ev, fight: { p, e, max, foeMax, power, fire, turn, venom, charge, over },
+    over: run.over, runOver: run.over === "lose" || (run.over === "win" && run.rival === ARENA_RIVALS.length - 1), gained: run.gained, runPoints: run.points, weekPoints: cup.points };
+}
+function cupWeek(cup, now) {
+  const week = arenaWeek(now);
+  if (cup.week === week) return;
+  if (cup.week) cup.prev = { week: cup.week, points: cup.points, days: cup.days, at: cup.at };
+  Object.assign(cup, { week, points: 0, days: 0, at: 0 });
 }
 // Hero Training Grounds levels count in the arena when ARENA_TRAINING_ENABLED is "true"; until then only for
 // ARENA_TEST_WALLETS. The level always comes from the saved progress, never from the page.
@@ -1203,6 +1254,46 @@ const ACTIONS = {
     const training = body.training === true ? arenaTrainingFor(env, wallet, progress, hero) : 1;
     progress.arena.fight = { hero, rival, seed, startedAt: now, training };
     return { result: { seed, hero, rival, training, rivals: arenaRivalsFor(env, wallet), prize: progress.arena.done & (1 << rival) ? null : ARENA_REWARDS[rival] } };
+  },
+  // Starts today's run, opens the next rival after a win, or continues the fight in progress after a reload.
+  "arena/cup-start": async (progress, body, now, env, wallet) => {
+    if (!arenaCupOpenFor(env, wallet)) return { error: "The KLV Cup is not open yet.", status: 403 };
+    const cup = progress.arena.cup, today = utcDay(now);
+    cupWeek(cup, now);
+    if (cup.run && cup.run.day === today) {
+      const run = cup.run;
+      if (run.over === "lose" || (run.over === "win" && run.rival === ARENA_RIVALS.length - 1)) return { error: "You already played today. Your next run opens tomorrow (UTC).", status: 409 };
+      if (run.over === "win") Object.assign(run, { rival: run.rival + 1, moves: "", startedAt: now, gained: 0, over: "" });
+    } else {
+      const hero = body && body.hero;
+      if (typeof hero !== "string" || !Object.prototype.hasOwnProperty.call(ARENA_HEROES, hero)) return { error: "Unknown hero.", status: 400 };
+      cup.run = { day: today, hero, rival: 0, moves: "", startedAt: now, points: 0, gained: 0, over: "" };
+      cup.days = Math.min(7, cup.days + 1);
+    }
+    return { result: cupView(cup, await cupReplay(env, wallet, cup.run)) };
+  },
+  // One turn. "turn" is how many turns the page has seen, so a repeated request never plays twice.
+  "arena/cup-move": async (progress, body, now, env, wallet) => {
+    if (!arenaCupOpenFor(env, wallet)) return { error: "The KLV Cup is not open yet.", status: 403 };
+    const cup = progress.arena.cup, run = cup.run, move = body && body.move, turn = body && body.turn;
+    if (!run || run.day !== utcDay(now)) return { error: "This run has ended. Start today's run.", status: 409 };
+    if (!["a", "d", "k"].includes(move) || !Number.isInteger(turn)) return { error: "Invalid move.", status: 400 };
+    if (turn === run.moves.length - 1 && run.moves[turn] === move) return { result: cupView(cup, await cupReplay(env, wallet, run)) };
+    if (run.over || turn !== run.moves.length || turn >= 200) return { error: "That turn was already played.", status: 409 };
+    if (now - run.startedAt < turn * ARENA_MIN_TURN_MS) return { error: "Too fast. Wait a moment.", status: 429 };
+    const before = (await cupReplay(env, wallet, run)).fight;
+    if (!before.step(move)) return { error: "That move is not possible.", status: 409 };
+    run.moves += move;
+    if (before.over) {
+      run.over = before.over;
+      if (before.over === "win") {
+        run.gained = (run.rival + 1) * 100 + Math.max(1, Math.round(100 * before.p / before.max));
+        run.points += run.gained;
+        cupWeek(cup, now);
+        cup.points = Math.min(CUP_WEEK_MAX, cup.points + run.gained); cup.at = now;
+      }
+    }
+    return { result: cupView(cup, await cupReplay(env, wallet, run)) };
   },
   "arena/finish": (progress, body, now, env, wallet) => {
     if (!arenaOpenFor(env, wallet)) return { error: "Pixel Arena prizes are not open yet.", status: 403 };
@@ -1320,7 +1411,7 @@ async function handlePlayerAction(request, env, action) {
     try { progress = row ? sanitizeProgress(JSON.parse(row.progress_json)) : null; } catch {}
     if (!progress) return json(request, { ok: false, error: "Sync your progress first." }, 409);
 
-    const outcome = ACTIONS[action](progress, body, Date.now(), env, wallet);
+    const outcome = await ACTIONS[action](progress, body, Date.now(), env, wallet);
     if (outcome.error) return json(request, { ok: false, error: outcome.error }, outcome.status || 400);
 
     const result = await env.DB.prepare(
@@ -2487,6 +2578,50 @@ async function handleArenaRanking(request, env) {
   return json(request, out);
 }
 
+// ---- KLV Cup table (read only) ----
+// Full wallets are shown only to the owner (ARENA_CUP_ADMIN_WALLETS, else ARENA_TEST_WALLETS), to review the winners.
+async function cupTable(env, week, limit) {
+  const C = f => "CASE WHEN json_extract(progress_json, '$.arena.cup.week') = ?1 THEN json_extract(progress_json, '$.arena.cup." + f + "') " +
+    "WHEN json_extract(progress_json, '$.arena.cup.prev.week') = ?1 THEN json_extract(progress_json, '$.arena.cup.prev." + f + "') END";
+  const rows = (await env.DB.prepare("SELECT * FROM (SELECT wallet_address AS wallet, " + C("points") + " AS points, " + C("days") + " AS days, " + C("at") + " AS at, " +
+    "json_extract(progress_json, '$.level') AS level FROM player_progress) WHERE points > 0 ORDER BY points DESC, at ASC, wallet ASC LIMIT ?2").bind(week, limit).all()).results || [];
+  const { prizes } = arenaCupPrizes(env);
+  let next = 0;
+  return rows.map((r, i) => {
+    const days = Number(r.days) || 0, level = Math.max(1, Number(r.level) || 1), eligible = days >= CUP_MIN_DAYS && level >= CUP_MIN_LEVEL;
+    return { rank: i + 1, wallet: r.wallet, points: Number(r.points), days, level, eligible, prize: eligible && next < prizes.length ? prizes[next++] : 0 };
+  });
+}
+async function handleCupRanking(request, env) {
+  const now = Date.now(), week = arenaWeek(now);
+  const session = env.PLAYER_SESSION_SECRET ? await verifyPlayerSession(request, env) : null;
+  const viewer = session ? session.walletAddress : null;
+  if (!arenaCupOpenFor(env, viewer)) return json(request, { ok: true, open: false });
+  const rows = await cupTable(env, week, 1000), mine = r => !!viewer && r.wallet === viewer;
+  const out = { ok: true, open: true, week, endsAt: Date.parse(week + "T00:00:00Z") + 7 * 86400000, ...arenaCupPrizes(env), minDays: CUP_MIN_DAYS, minLevel: CUP_MIN_LEVEL,
+    top: rows.slice(0, RANK_LIMIT).map(r => ({ rank: r.rank, tag: walletTag(r.wallet), mine: mine(r), points: r.points, prize: r.prize })) };
+  if (viewer) {
+    const row = await readProgressRow(env.DB, viewer), at = rows.find(mine);
+    const cup = row ? sanitizeArena(row.progress && row.progress.arena).cup : sanitizeCup(null), run = cup.run && cup.run.day === utcDay(now) ? cup.run : null;
+    const done = !!run && (run.over === "lose" || (run.over === "win" && run.rival === ARENA_RIVALS.length - 1));
+    out.me = { rank: at ? at.rank : null, points: cup.week === week ? cup.points : 0, days: cup.week === week ? cup.days : 0, level: row ? Math.max(1, Number(row.progress.level) || 1) : 1,
+      today: run ? { hero: run.hero, rival: run.over === "win" && !done ? run.rival + 1 : run.rival, points: run.points, done } : null };
+    const admins = (typeof env.ARENA_CUP_ADMIN_WALLETS === "string" ? env.ARENA_CUP_ADMIN_WALLETS : String(env.ARENA_TEST_WALLETS || "")).split(",").map(w => w.trim());
+    if (admins.includes(viewer)) {
+      const last = arenaWeek(now - 7 * 86400000), review = [];
+      for (const r of await cupTable(env, last, 10)) {
+        let sameNetwork = 0;
+        try {
+          sameNetwork = Number((await env.DB.prepare("SELECT COUNT(DISTINCT b.wallet) AS n FROM risk_events a JOIN risk_events b ON a.ip_hash = b.ip_hash AND b.wallet <> a.wallet WHERE a.wallet = ?").bind(r.wallet).first()).n) || 0;
+        } catch {}
+        review.push({ ...r, sameNetwork });
+      }
+      out.review = { week: last, rows: review };
+    }
+  }
+  return json(request, out);
+}
+
 async function handlePlayerProgress(request, env) {
   if (!env.PLAYER_SESSION_SECRET) {
     return json(request, { ok: false, error: "Player sign-in is not enabled yet." }, 503);
@@ -3138,6 +3273,9 @@ export default {
       // Public: tells the arena page whether prizes are open to everyone.
       if (url.pathname === "/api/arena/status" && request.method === "GET") {
         return json(request, { ok: true, open: arenaOpenFor(env, null), rivals: arenaRivalsFor(env, null), prizes: ARENA_REWARDS.slice(0, arenaRivalsFor(env, null)) });
+      }
+      if (url.pathname === "/api/rankings/cup" && request.method === "GET") {
+        return await handleCupRanking(request, env);
       }
       if (url.pathname === "/api/rankings/arena" && request.method === "GET") {
         return await handleArenaRanking(request, env);

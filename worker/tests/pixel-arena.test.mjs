@@ -246,3 +246,35 @@ test("weekly ranking: points only from replayed first wins, gated, weekly reset,
   clock += 7 * 86400000; d = (await rank(MAIN, open)).data; assert.equal(d.top.length, 0); assert.equal(d.me.rank, null);
   const n = await win(MAIN, 0, open); assert.equal(n.r.weekPoints, n.p);
 });
+test("KLV Cup: level 1, one run a day, hidden seed, retries never play twice, table and owner review", async () => {
+  atNoonUtc(); { const d = new Date(Date.now()); clock += ((8 - d.getUTCDay()) % 7) * 86400000; }   // a Monday, 12:00 UTC
+  const db = makeDb(); for (const w of [MAIN, TEST]) { seed(db, w, {}); db.sqlite.prepare("UPDATE player_progress SET progress_json = ? WHERE wallet_address = ?").run(JSON.stringify({ ...prog(db, w), level: 5, heroLevels: { ...prog(db, w).heroLevels, Terrak: 10 } }), w); }
+  const base = { ...OPEN, ARENA_TRAINING_ENABLED: "true", ARENA_TEST_WALLETS: TEST }, open = { ...base, ARENA_CUP_ENABLED: "true" };
+  const A = (w, a, b, e = open) => call(db, w, "POST", "/api/player/arena/cup-" + a, b, e), table = (w, e = open) => call(db, w, "GET", "/api/rankings/cup", undefined, e);
+  assert.equal((await A(MAIN, "start", { hero: "Terrak" }, base)).status, 403); assert.deepEqual((await table(MAIN, base)).data, { ok: true, open: false });
+  assert.equal((await A(MAIN, "start", { hero: "Nobody" })).status, 400);
+  assert.equal((await A(MAIN, "move", { move: "a", turn: 0 })).status, 409);
+  const play = async (w, stop = 5) => { let total = 0; for (let r = 0; r < stop; r++) {
+    let x = await A(w, "start", { hero: "Terrak" }); assert.equal(x.status, 200); let v = x.data.result; assert.equal(v.rival, r);
+    if (r === 0) assert.equal(v.fight.max, 240);                                                 // trained to Lv 10, still plays at level 1
+    assert.ok(!/seed/.test(JSON.stringify(x.data.progress.arena.cup)) && v.seed === undefined);
+    while (!v.over) { clock += 2000; const m = v.fight.charge || v.fight.venom >= 3 ? "d" : v.fight.fire === 3 ? "k" : "a"; x = await A(w, "move", { move: m, turn: v.turn }); assert.equal(x.status, 200, JSON.stringify(x.data.error)); v = x.data.result; }
+    total += v.gained; assert.equal(v.runPoints, total); if (v.over === "lose") return total;
+  } return total; };
+  // reload in the middle of a fight continues it, and the same turn sent twice plays once
+  let v = (await A(MAIN, "start", { hero: "Terrak" })).data.result; assert.equal((await A(MAIN, "move", { move: "k", turn: 0 })).status, 409);
+  const one = (await A(MAIN, "move", { move: "a", turn: 0 })).data.result, two = (await A(MAIN, "move", { move: "a", turn: 0 })).data.result; assert.deepEqual(one, two); assert.equal(two.turn, 1);
+  assert.equal((await A(MAIN, "move", { move: "d", turn: 0 })).status, 409); assert.equal((await A(MAIN, "move", { move: "a", turn: 1 })).status, 429);
+  v = (await A(MAIN, "start", { hero: "Zarion" })).data.result; assert.equal(v.hero, "Terrak"); assert.deepEqual(v.fight, one.fight);
+  while (!v.over) { clock += 2000; v = (await A(MAIN, "move", { move: "a", turn: v.turn })).data.result; }  // never defends: loses at some point
+  while (v.over === "win") { v = (await A(MAIN, "start", {})).data.result; while (!v.over) { clock += 2000; v = (await A(MAIN, "move", { move: "a", turn: v.turn })).data.result; } }
+  assert.equal(v.over, "lose"); assert.equal((await A(MAIN, "start", { hero: "Zarion" })).status, 409);   // no second run today
+  const first = prog(db, MAIN).arena.cup.points;
+  for (let i = 0; i < 3; i++) await (async () => { await play(TEST); clock += 86400000; })();              // three days for TEST, one for MAIN
+  let d = (await table(MAIN)).data; assert.deepEqual(d.top.map(x => [x.rank, x.prize]), first ? [[1, 50], [2, 0]] : [[1, 50]]); assert.equal(d.example, true); assert.equal(d.review, undefined);
+  assert.ok(!JSON.stringify(d).includes(TEST) && !JSON.stringify(d).includes(MAIN));
+  const up = prog(db, MAIN); up.arena.cup.points = 9000; await call(db, MAIN, "POST", "/api/player/progress", { baseVersion: ver(db, MAIN), progress: up }, open); assert.equal(prog(db, MAIN).arena.cup.points, first);
+  clock += 7 * 86400000; await play(TEST, 1); d = (await table(TEST, { ...open, ARENA_CUP_PRIZES: "70,20" })).data;             // next week: last week's list, only for the owner
+  assert.equal(d.example, false); assert.deepEqual(d.prizes, [70, 20]); assert.equal(d.review.rows[0].wallet, TEST); assert.equal(d.review.rows[0].prize, 70); assert.equal(d.review.rows[0].days, 3);
+  assert.equal((await table(MAIN)).data.review, undefined);
+});
