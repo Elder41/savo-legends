@@ -1092,11 +1092,15 @@ const ARENA_STAGE_BASE = [
   { hp: 345, d: [20, 26], h: [48, 57], venom: 5 },
   { hp: 370, d: [22, 28], h: [58, 68], every: 3, pierce: 0.35 }
 ];
+// How strong the rivals are next to an untrained hero: 1 is an even fight.
+const ARENA_STAGE_CURVE = [[1, 0.84], [10, 0.98], [25, 1.05], [50, 1.12], [100, 1.17], [200, 1.23], [350, 1.29], [500, 1.335]];
 function arenaStage(level) {
-  const boss = level % 10 === 0, decade = Math.floor((level - 1) / 10), kinds = Math.min(5, 2 + Math.floor((level - 1) / 20));
-  const rival = boss ? decade % 5 : (level - 1 + decade) % kinds, base = ARENA_STAGE_BASE[rival];
-  const power = 1 + (level - 1) * 0.004, ease = Math.min(1, 0.55 + level * 0.009), late = 1 + Math.max(0, level - 50) * 0.00075;
-  const hp = power * ease * late * (boss ? 1.12 : 1), hit = power * (0.35 + ease * 0.65) * late * (boss ? 1.06 : 1);
+  const at = ARENA_STAGE_CURVE.findIndex(([n]) => level <= n), [n1, v1] = ARENA_STAGE_CURVE[at], [n0, v0] = ARENA_STAGE_CURVE[Math.max(0, at - 1)];
+  const hard = n1 === n0 ? v1 : v0 + (v1 - v0) * (level - n0) / (n1 - n0);
+  const boss = level % 10 === 0, decade = Math.floor((level - 1) / 10);
+  const rival = boss ? decade % 5 : level < 10 ? [0, 1, 0, 2, 1, 3, 2, 4, 3][level - 1] : (level - 1 + decade) % 5, base = ARENA_STAGE_BASE[rival];
+  const power = 1 + (level - 1) * 0.004;
+  const hp = power * hard * (boss ? 1.12 : 1), hit = power * hard * (boss ? 1.06 : 1);
   const up = ([lo, hi]) => [Math.round(lo * hit), Math.round(hi * hit)];
   return { level, rival, boss, power, hp: Math.round(base.hp * hp), d: up(base.d), h: up(base.h),
     ...(base.venom ? { venom: base.venom * hit } : {}), ...(base.every ? { every: base.every, pierce: base.pierce } : {}) };
