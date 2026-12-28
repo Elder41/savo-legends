@@ -69,6 +69,8 @@ ARENA_ADVENTURE_ENABLED = "true"
 # To close it: remove ARENA_CUP_ENABLED and ARENA_CUP_POOL.
 ARENA_CUP_ENABLED = "true"
 ARENA_CUP_POOL = "10000,20"
+# Prize Supporters: badge, list and game chests for shop purchases (owner's approval, 2026-12-27). To close: remove this line.
+SUPPORTERS_ENABLED = "true"
 ARENA_TEST_WALLETS = "klv1egf0ls9utkgxxn2avnuvq5nzau5jzdd483340eaq3zkjgxvdjrvqxvc4zg"
 
 # Pixel Arena outfits for sale (looks only, KLV, once per wallet). Prices approved by the owner on 2026-12-27: common 150,
