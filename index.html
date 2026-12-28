@@ -273,6 +273,7 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
 .lwPool{margin-top:12px;background:rgba(12,6,24,.78);border:1px solid #5b33a8;border-radius:14px;padding:8px 12px;font-size:12px;color:#e6d8ff}
 .lwPool .r{display:flex;justify-content:space-between;gap:8px}
 .lwPool .r b{color:#f3c96b}
+.lwLock{margin:0 0 12px;padding:12px 14px;border:1px solid #f3c96b;border-radius:14px;background:#2a1747;color:#e6d8ff;font-size:14px;line-height:1.35;text-align:left}.lwLock.hidden{display:none}.lwLock>b{display:block;color:#f3c96b;font-size:15px;margin-bottom:4px}.lwLockRow{display:grid;grid-template-columns:104px 1fr;gap:10px;align-items:center;margin-top:7px;font-weight:700}.lwLockRow .lwBar{margin:0}.lwLock button{margin-top:10px;min-height:44px;width:100%;border:1px solid #9167e8;border-radius:12px;background:#4a2a8c;color:#fff;font:800 15px system-ui,sans-serif;cursor:pointer}
 .lwBar{height:8px;border-radius:99px;background:#1a0d30;margin:5px 0 6px;overflow:hidden}
 .lwBar i{display:block;height:100%;background:linear-gradient(90deg,#9167e8,#f3c96b)}
 .lwWheelBox{position:relative;width:min(300px,78vw);aspect-ratio:1;margin:22px auto 8px}
@@ -3899,6 +3900,7 @@ restoreSession();
         <circle cx="150" cy="-2" r="6" fill="#9167e8"/>
       </svg>
     </div>
+    <div class="lwLock hidden" id="lwLock"><b>🔒 Unlock SAVO, KLV and NFT prizes</b><span id="lwLockText"></span><div class="lwLockRow"><span id="lwLockMine"></span><div class="lwBar"><i id="lwLockMineBar"></i></div></div><div class="lwLockRow"><span id="lwLockDays"></span><div class="lwBar"><i id="lwLockDaysBar"></i></div></div><button type="button" id="lwLockGo">Go to the mine</button></div>
     <button type="button" class="lwSpin" id="lwSpinBtn" disabled>…</button>
     <div class="lwNote" id="lwNote" aria-live="polite"></div>
     <div class="lwHist"><h3>Reward history</h3><div id="lwHistory"></div></div>
@@ -3946,8 +3948,17 @@ restoreSession();
     const a = t.slice(0, i), b = t.slice(i + 1);
     return [a, b.charAt(0).toUpperCase() + b.slice(1)];
   }
-  function drawWheel(slices) {
-    const keys = slices.map(s => s.key).join(",");
+  // What each spot really gives this player right now. A spot that is locked (not enough mining yet) or whose pool is
+  // used up shows the crystals it gives instead, so the wheel always stops on the real prize. The chances do not change.
+  function shown(s) {
+    if (s.kind === "game" || !s.fallback || !st) return s;
+    const p = st.pools, num = parseFloat(String(s.label).replace(/,/g, "")), low = x => x && parseFloat(String(x.left).replace(/,/g, "")) < num;
+    const locked = !!st.me && !st.me.onchainPrizesUnlocked;
+    const used = (s.kind === "savo" && low(p.savo)) || (s.kind === "klv" && low(p.klv)) || (s.kind === "nft" && !!p.nft && p.nft.wonToday >= p.nft.dailyLimit);
+    return locked || used ? { key: s.key + (locked ? ":lock" : ":used"), kind: "game", label: s.fallback, lock: locked } : s;
+  }
+  function drawWheel(list) {
+    const slices = list.map(shown), keys = slices.map(s => s.key).join(",");
     if (keys === drawnKeys) return;
     drawnKeys = keys;
     const n = slices.length, seg = 360 / n;
@@ -3958,7 +3969,7 @@ restoreSession();
       out += '<path class="lwSlice" d="M150 150 L' + x0.toFixed(1) + " " + y0.toFixed(1) + " A128 128 0 0 1 " + x1.toFixed(1) + " " + y1.toFixed(1) + 'Z" fill="' + (i % 2 ? "#3a1d78" : "#4a2a8c") + '" stroke="#f3c96b" stroke-width="2"/>';
       const [ix, iy] = point(110, i * seg), [tx, ty] = point(80, i * seg);
       const [l1, l2] = labelLines(s);
-      out += '<g transform="translate(' + ix.toFixed(1) + " " + iy.toFixed(1) + ") rotate(" + (i * seg).toFixed(1) + ')">' + icon(s) + "</g>";
+      out += '<g transform="translate(' + ix.toFixed(1) + " " + iy.toFixed(1) + ") rotate(" + (i * seg).toFixed(1) + ')">' + icon(s.lock ? { kind: "game", key: "" } : s) + (s.lock ? '<g class="lwPad" transform="translate(11 -7)"><path d="M-3.4 0v-3a3.4 3.4 0 0 1 6.8 0v3" fill="none" stroke="#fff1c2" stroke-width="2"/><rect x="-5.5" y="-1" width="11" height="8.5" rx="2" fill="#f3c96b" stroke="#2a1747" stroke-width="1"/></g>' : "") + "</g>";
       out += '<g transform="translate(' + tx.toFixed(1) + " " + ty.toFixed(1) + ") rotate(" + (i * seg).toFixed(1) + ')"><text text-anchor="middle" font-family="system-ui,sans-serif" font-weight="900" font-size="' + (n > 8 ? 11 : 12) + '" fill="#fff8ef">' + esc(l1) + '</text><text y="11" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="700" font-size="' + (n > 8 ? 8 : 9) + '" fill="#e6d8ff">' + esc(l2) + "</text></g>";
     });
     out += "</svg>";
@@ -4011,7 +4022,15 @@ restoreSession();
     else if (!me.synced) { btn.disabled = true; btn.textContent = "Sync first"; note = "Sync your progress first, then spin."; }
     else if (!me.canSpin) { btn.disabled = true; btn.textContent = "Come back tomorrow"; note = "Next free spin in " + countdown(me.nextSpinAt); }
     else { btn.disabled = false; btn.textContent = "SPIN · free"; btn.classList.add("go"); note = "1 free spin today · no purchase needed"; }
-    if (me && !me.onchainPrizesUnlocked) note += (note ? " · " : "") + "SAVO, KLV and NFT prizes unlock after " + st.rules.minMineActions + " mining actions" + (st.rules.minMineDays ? " on " + st.rules.minMineDays + " different days" : "") + " (you: " + me.mineActions + (st.rules.minMineDays ? " actions, " + (me.mineDays || 0) + ((me.mineDays || 0) === 1 ? " day" : " days") : "") + ").";
+    const lock = !!me && !!me.synced && !me.onchainPrizesUnlocked, needDays = st.rules.minMineDays || 0;
+    $("lwLock").classList.toggle("hidden", !lock);
+    if (lock) {
+      const a = Math.min(me.mineActions, st.rules.minMineActions), d = Math.min(me.mineDays || 0, needDays), pc = (x, y) => (y ? Math.round(100 * x / y) : 100) + "%";
+      $("lwLockText").textContent = "Until then, the spots with a lock give crystals. Tap MINE " + st.rules.minMineActions + " times in total" + (needDays ? ", on at least " + needDays + " different days" : "") + ". It keeps the prizes safe from fake accounts.";
+      $("lwLockMine").textContent = "Mining " + a + "/" + st.rules.minMineActions; $("lwLockMineBar").style.width = pc(a, st.rules.minMineActions);
+      $("lwLockDays").textContent = "Days " + d + "/" + needDays; $("lwLockDaysBar").style.width = pc(d, needDays);
+      $("lwLockDays").parentNode.style.display = needDays ? "" : "none";
+    }
     if (!$("lwNote").dataset.msg) $("lwNote").textContent = note;
 
     const hist = me ? me.history : [];
@@ -4020,7 +4039,7 @@ restoreSession();
     ).join("") : '<div class="lwRow"><span>' + (me ? "No spins yet." : "Sign in to see your rewards.") + "</span></div>";
 
     $("lwOddsList").innerHTML = st.slices.map(s => '<div class="lwOdds"><span>' + esc(s.label) +
-      (s.fallback ? '<small style="display:block;color:#a99bb8;font-size:11px">' + esc(s.fallback) + " if its pool is used up</small>" : "") +
+      (s.fallback ? '<small style="display:block;color:#a99bb8;font-size:11px">' + (shown(s).lock ? "🔒 " + esc(s.fallback) + " until you unlock it" : esc(s.fallback) + " if its pool is used up") + "</small>" : "") +
       "</span><b>" + esc(s.chance) + "%</b></div>").join("");
     $("lwOddsFine").textContent = "Free to play: one spin every day, no purchase needed. The game server decides every prize with the chances above. " +
       "Daily pools: " + p.savo.total + " SAVO" + (p.klv ? ", " + p.klv.total + " KLV" : "") + (p.nft ? ", up to " + p.nft.dailyLimit + " NFT" : "") + ". " +
@@ -4061,7 +4080,10 @@ restoreSession();
   }
   function showWin(res) {
     $("lwWinText").textContent = res.label;
-    $("lwWinNote").textContent = res.note || "";
+    const spot = st && st.slices.find(s => s.key === res.slice), swapped = spot && spot.kind !== "game" && res.kind === "game";
+    $("lwWinNote").textContent = !swapped ? res.note || "" : st.me && !st.me.onchainPrizesUnlocked
+      ? "This was a locked spot. It gives " + spot.label + " after you unlock it: " + st.rules.minMineActions + " mining taps" + (st.rules.minMineDays ? " on at least " + st.rules.minMineDays + " different days" : "") + " (you: " + st.me.mineActions + (st.rules.minMineDays ? " taps, " + (st.me.mineDays || 0) + " day" + (st.me.mineDays === 1 ? "" : "s") : " taps") + ")."
+      : (res.note || "") + " This spot gave crystals instead of " + spot.label + ".";
     let pay = "Added to your inventory.";
     if (res.kind !== "game") pay = res.payout && res.payout.automatic
       ? "It is being sent automatically to your Klever Wallet. The transaction will appear in your reward history."
@@ -4104,6 +4126,7 @@ restoreSession();
   // ---- wiring ----
   $("lwSpinBtn").addEventListener("click", spin);
   $("lwBack").addEventListener("click", close);
+  $("lwLockGo").addEventListener("click", () => { close(); const b = document.querySelector('#kg [data-kg="mining"]'); if (b) b.click(); });
   $("lwInfo").addEventListener("click", () => $("lwOddsSheet").classList.remove("hidden"));
   $("lwOddsClose").addEventListener("click", () => $("lwOddsSheet").classList.add("hidden"));
   $("lwOddsSheet").addEventListener("click", e => { if (e.target === $("lwOddsSheet")) $("lwOddsSheet").classList.add("hidden"); });
