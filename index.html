@@ -2024,6 +2024,7 @@ async function loadShop(){
     board.textContent="";const p=document.createElement("p");p.className="muted";p.textContent="Could not load the shop: "+(error.message||"connection error");board.appendChild(p);
     if(/^Checking the shop/.test($("shopStatus").textContent))$("shopStatus").textContent="Could not check the shop. Check your connection and open it again.";
   }
+  ofJump();
   shopResumePending();
 }
 let shopPaying=false;
@@ -2125,6 +2126,9 @@ try{const q=new URLSearchParams(location.search).get("outfit");if(q&&Object.hasO
 const ofPendingKey=()=>{const w=typeof window.savoActiveWallet==="function"?window.savoActiveWallet():null;return w?"savoOutfitPending:"+w:null;};
 function ofPendingList(){const k=ofPendingKey();if(!k)return[];try{const v=JSON.parse(localStorage.getItem(k)||"[]");return Array.isArray(v)?v.filter(x=>x&&typeof x.orderId==="string"&&typeof x.txHash==="string"):[];}catch(e){return[];}}
 function ofPendingSave(list){const k=ofPendingKey();if(!k)return;try{list.length?localStorage.setItem(k,JSON.stringify(list.slice(-10))):localStorage.removeItem(k);}catch(e){}}
+// Coming from Pixel Arena: stay on the outfits while the shop above finishes loading, until the player touches the page.
+function ofJump(){if(window.savoOutfitJump&&Date.now()-window.savoOutfitJump<8000&&!$("ofCard").hidden)requestAnimationFrame(()=>$("ofCard").scrollIntoView({block:"start"}));}
+["pointerdown","wheel","touchstart","keydown"].forEach(e=>addEventListener(e,()=>{window.savoOutfitJump=0;},{passive:true}));
 const ofSay=t=>{$("ofStatus").textContent=t;};
 function ofDraw(){
   const show=!!ofData&&(ofData.enabled||ofData.owned.length>0);$("ofCard").hidden=!show;if(!show)return;
@@ -2139,6 +2143,7 @@ function ofDraw(){
     else{const price=ofData.prices[q],buy=document.createElement("button");buy.type="button";buy.className="btn";buy.disabled=!price||ofBusy;buy.textContent=price?"Buy "+Number(price).toLocaleString("en-US")+" KLV":"Not for sale";buy.onclick=()=>ofBuy(id,name,q);card.append(buy);}
     $("ofGrid").append(card);
   });
+  ofJump();
 }
 async function loadOutfits(){
   if(!window.savoServer||typeof window.savoServer.outfits!=="function")return;
@@ -4475,7 +4480,7 @@ restoreSession();
   // The kingdom is the first screen. A link ending in #game opens the classic screens directly.
   if (location.hash === "#game") hideHome(); else showHome();
   // Pixel Arena links here to buy an outfit: ...index.html?outfit=<hero>#outfits
-  if (location.hash === "#outfits") { history.replaceState(null, "", location.pathname); openTab("shop", "ofCard"); }
+  if (location.hash === "#outfits") { history.replaceState(null, "", location.pathname); window.savoOutfitJump = Date.now(); openTab("shop", "ofCard"); }
   // Every bottom label must fit inside its tile, whatever font size the phone uses.
   function fitLabels() {
     if (K.classList.contains("hidden")) return;
