@@ -1041,7 +1041,7 @@ function walletStorageKey(address){return "savoLegendsV2:wallet:"+address;}
 let activeStorageKey=GUEST_STORAGE_KEY;
 function loadStoredState(key){let state={...defaultState,chests:{...defaultState.chests}};try{state={...state,...JSON.parse(localStorage.getItem(key)||"{}")};state.chests={...defaultState.chests,...(state.chests||{})};state.miners={...defaultState.miners,...(state.miners||{})};state.heroLevels={...defaultState.heroLevels,...(state.heroLevels||{})};state.marketOffers=Array.isArray(state.marketOffers)?state.marketOffers.filter(o=>o&&["stone","copper","iron","crystal"].includes(o.material)&&Number.isFinite(Number(o.quantity))&&Number(o.quantity)>0):[];state.marketHistory=Array.isArray(state.marketHistory)?state.marketHistory.filter(h=>h&&["created","cancelled"].includes(h.action)):[];for(const name of ["Zarion","Aquaria","Terrak","Zephir","Solarius","Noctaris"])state.heroLevels[name]=Math.max(1,Math.min(10,Number(state.heroLevels[name]||1)));state.miningStats={...defaultState.miningStats,...(state.miningStats||{})};state.miningStats.actions=Math.max(0,Number(state.miningStats.actions||0));state.miningStats.total=Math.max(0,Number(state.miningStats.total||0));for(const key of ["crystals","potions","materials","shards","relics"])state[key]=Math.max(0,Number(state[key]||0));for(const key of ["stone","copper","iron","crystal"])state.miners[key]=Math.max(0,Number(state.miners[key]||0));state.miners.pickaxe=Math.max(1,Math.min(4,Number(state.miners.pickaxe||1)));state.miners.pickaxeCount=Math.max(0,Math.floor(Number(state.miners.pickaxeCount||0)));if(Number(state.inventoryVersion||0)<2){state.miners.crystal+=Math.max(0,Number(state.crystals||0));state.inventoryVersion=2;}state.crystals=state.miners.crystal;}catch(e){state={...defaultState,chests:{...defaultState.chests}}}return state;}
 let state=loadStoredState(GUEST_STORAGE_KEY);
-let selected=0,pHp=1000,eHp=850,finished=false,defending=false,skillUsed=false;
+let battleBusy=false,battleTimer=0,battleIgnored=false,selected=0,pHp=1000,eHp=850,finished=false,defending=false,skillUsed=false;
 const $=id=>document.getElementById(id);
 function save(){try{localStorage.setItem(activeStorageKey,JSON.stringify(state))}catch(e){console.warn("Could not save local game progress",e)}}
 
@@ -1387,7 +1387,7 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
     return { data };
   }
 
-  let battleRegistered = false;
+  let battleRegistered = false, battleStarting = false, battleAt = 0;
   const DROP_LABELS = { crystals: "crystals", materials: "materials", potions: "potions", shards: "hero shards", relics: "relics" };
   window.savoServer = {
     // Shared Trade Hall: create, accept or cancel an offer. The answer carries this player's
@@ -1517,15 +1517,24 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
       } catch (e) { return null; }
     },
     async battleStart() {
-      if (battleRegistered || !token || syncVersion === null) return;
-      const result = await serverAction("battle/start");
-      if (!result.error) battleRegistered = true;
+      if (battleRegistered || battleStarting || !token || syncVersion === null) return;
+      battleStarting = true;
+      try {
+        const result = await serverAction("battle/start");
+        if (!result.error) { battleRegistered = true; battleAt = Date.now(); }
+      } finally { battleStarting = false; }
     },
     async battleWin() {
-      battleRegistered = false;
       const log = document.getElementById("battleLog");
+      if (!token) { log.textContent = "Victory! Sign in with Klever Wallet to save your wins and get the rewards."; return; }
+      // The server counts battles of 5 seconds or more: a quick win waits here for the rest, so it is never lost.
+      for (let i = 0; i < 50 && battleStarting; i++) await sleep(100);
+      if (!battleRegistered) await window.savoServer.battleStart();
+      const left = 5400 - (Date.now() - battleAt);
+      if (left > 0) { log.textContent = "Victory! Getting your reward..."; await sleep(Math.min(left, 5400)); }
+      battleRegistered = false;
       const result = await serverAction("battle/win");
-      if (result.error) { log.textContent = result.error + " Press Reset and play a full battle."; return; }
+      if (result.error) { log.textContent = result.error + " Press Restart and play again."; return; }
       const won = result.data && result.data.result || {};
       if (won.dailyLimitReached) { log.textContent = "Victory! You reached today's " + (won.limit || 50) + " rewarded wins: this win counts, without rewards. Rewards are back tomorrow."; return; }
       log.textContent = "Victory! +30 practice XP, +5 crystals and +1 common chest. No tokens paid.";
@@ -2264,8 +2273,10 @@ document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>tab(b.dataset.t
 document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>tab(b.dataset.go));
 $("toBattle").onclick=()=>{tab("battle");showHero()};
 function reset(){pHp=1000+((state.heroLevels[heroes[selected].name]||1)-1)*100;eHp=850;finished=false;defending=false;skillUsed=false;$("playerHp").textContent=pHp+" HP";$("enemyHp").textContent=eHp+" HP";$("battleLog").textContent="Battle restarted."}
-function win(){if(finished)return;finished=true;if(window.savoServer){window.savoServer.battleWin();return;}state.wins++;addXP(30);addCrystals(5);state.chests.common++;save();update();updateMiner();$("battleLog").textContent="Victory! +30 practice XP, +5 crystals and +1 common chest. No tokens paid."}
-document.querySelectorAll("[data-move]").forEach(b=>b.onclick=()=>{const m=b.dataset.move;if(m==="reset"){reset();return}if(window.savoServer)window.savoServer.battleStart();if(finished)return;let msg="";if(m==="attack"){eHp=Math.max(0,eHp-(90+(heroes[selected].attack+(state.heroLevels[heroes[selected].name]-1)*5)*2));msg="Your hero attacks."}if(m==="defend"){defending=true;msg="Your hero prepares to defend."}if(m==="skill"){if(skillUsed){$("battleLog").textContent="Special skill already used this battle.";return}skillUsed=true;eHp=Math.max(0,eHp-180);if(selected===1||selected===4||selected===5)pHp=Math.min(1000,pHp+100);msg=heroes[selected].skill+" activated."}if(eHp<=0){$("enemyHp").textContent="0 HP";$("playerHp").textContent=pHp+" HP";win();return}let hit=defending?25:65;pHp=Math.max(0,pHp-hit);defending=false;$("playerHp").textContent=pHp+" HP";$("enemyHp").textContent=eHp+" HP";$("battleLog").textContent=msg+" Enemy counterattack: "+hit+" damage.";if(pHp<=0){finished=true;$("battleLog").textContent+=" Defeat. Restart to try again."}});
+// One turn at a time: the moves wait while the hit and the answer play, and after a win until the reward is saved.
+function battleHold(on){battleBusy=on;clearTimeout(battleTimer);document.querySelectorAll("[data-move]").forEach(b=>{b.setAttribute("aria-disabled",String(on));b.style.opacity=on?".5":"";});}
+function win(){if(finished)return;finished=true;if(window.savoServer){battleHold(true);Promise.resolve(window.savoServer.battleWin()).catch(()=>{$("battleLog").textContent="Connection problem. Press Restart and play again.";}).finally(()=>battleHold(false));return;}state.wins++;addXP(30);addCrystals(5);state.chests.common++;save();update();updateMiner();$("battleLog").textContent="Victory! +30 practice XP, +5 crystals and +1 common chest. No tokens paid."}
+document.querySelectorAll("[data-move]").forEach(b=>b.onclick=()=>{const m=b.dataset.move;battleIgnored=battleBusy;if(battleBusy)return;if(m==="reset"){reset();return}if(finished)return;if(window.savoServer)window.savoServer.battleStart();let msg="";if(m==="attack"){eHp=Math.max(0,eHp-(90+(heroes[selected].attack+(state.heroLevels[heroes[selected].name]-1)*5)*2));msg="Your hero attacks."}if(m==="defend"){defending=true;msg="Your hero prepares to defend."}if(m==="skill"){if(skillUsed){$("battleLog").textContent="Special skill already used this battle.";return}skillUsed=true;eHp=Math.max(0,eHp-180);if(selected===1||selected===4||selected===5)pHp=Math.min(1000,pHp+100);msg=heroes[selected].skill+" activated."}if(eHp<=0){$("enemyHp").textContent="0 HP";$("playerHp").textContent=pHp+" HP";win();return}let hit=defending?25:65;pHp=Math.max(0,pHp-hit);defending=false;$("playerHp").textContent=pHp+" HP";$("enemyHp").textContent=eHp+" HP";$("battleLog").textContent=msg+" Enemy counterattack: "+hit+" damage.";if(pHp<=0){finished=true;$("battleLog").textContent+=" Defeat. Restart to try again."}else{battleHold(true);battleTimer=setTimeout(()=>battleHold(false),m==="skill"?2100:1500);}});
 // Hero Battle stage: draws the pixel-art heroes over the same battle rules (it only reads the HP on screen).
 (function(){
   const c=$("hbStage"),g=c.getContext("2d"),img={},calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
@@ -2299,6 +2310,7 @@ document.querySelectorAll("[data-move]").forEach(b=>b.onclick=()=>{const m=b.dat
     if(!close)draw(hero,HERO,me,84+near,1,now);
   }
   document.querySelectorAll("[data-move]").forEach(b=>b.addEventListener("click",()=>{
+    if(battleIgnored)return;
     const m=b.dataset.move,now={p:num("playerHp"),e:num("enemyHp")},was=hp||{p:Infinity,e:Infinity};hp=now;
     if(m==="reset"){queue=[];set(me,"guard");set(foe,"guard");return}
     if(was.p===now.p&&was.e===now.e&&m!=="defend")return;
