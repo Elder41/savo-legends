@@ -1282,15 +1282,32 @@ function sanitizeArena(raw) {
   };
 }
 // ---- KLV Cup (weekly tournament) ----
-// Everyone plays at level 1, so nothing bought or trained helps. One run a day: one hero against every rival in order,
+// Everyone plays the same hero of the day at level 1, so nothing bought, trained or picked helps. One run a day: against every rival in order,
 // and the run ends with the first defeat. The server plays every turn: the page never learns the seed, so reloading
 // cannot undo a lost fight. This code never moves KLV: the owner reviews the winners and pays by hand.
 const CUP_WEEK_MAX = ARENA_DAILY_WEEK_MAX, CUP_MIN_DAYS = 5, CUP_MIN_LEVEL = 3;
 const CUP_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const cupHero = day => { const all = Object.keys(ARENA_HEROES); return all[Math.floor(Date.parse(day + "T00:00:00Z") / 86400000) % all.length]; };
+// How tough each rival (rows) is against each hero (Zarion, Aquaria, Terrak, Zephir, Solarius, Noctaris): an easy start and a hard
+// end for every hero. Measured by simulation: a very good player beats the first rival almost always and the last about half the time.
+const CUP_HARD = [
+  [1.141, 1.3, 1.365, 1.124, 1.081, 1.051],
+  [1.18, 1.24, 1.414, 1.085, 1.103, 1.029],
+  [1.139, 1.208, 1.358, 1.023, 1.09, 0.993],
+  [1.038, 1.193, 1.244, 0.987, 1.081, 0.948],
+  [1.081, 1.154, 1.167, 0.926, 1.038, 0.931]
+];
+function cupStage(hero, rival) {
+  const b = ARENA_RIVALS[rival], at = Object.keys(ARENA_HEROES).indexOf(hero), k = CUP_HARD[rival][at] / ARENA_STAGE_MATCH[rival][at];
+  const up = r => r.map(n => Math.round(n * k * 10) / 10);
+  return { ...b, rival, power: 1 + rival * 0.2, train: ARENA_TRAINING.max, hp: b.hp * k, d: up(b.d), h: up(b.h), ...(b.venom ? { venom: b.venom * k } : {}) };
+}
+const cupAdmins = env => (typeof env.ARENA_CUP_ADMIN_WALLETS === "string" ? env.ARENA_CUP_ADMIN_WALLETS : String(env.ARENA_TEST_WALLETS || "")).split(",").map(w => w.trim()).filter(Boolean);
 function arenaCupOpenFor(env, wallet) {
   return env.ARENA_CUP_ENABLED === "true" || arenaOpenFor({ ARENA_TEST_WALLETS: env.ARENA_TEST_WALLETS }, wallet);
 }
-// The weekly prize: a guaranteed base plus a share of that week's delivered shop sales, with no limit (whole KLV).
+// The weekly prize: a guaranteed base plus a share of the delivered shop sales of the week BEFORE, with no limit (whole KLV).
+// So the prize is known and fixed before the week starts, and this week's sales raise next week's prize.
 // ARENA_CUP_POOL = "10000,20" (base, percent) makes it real; without it the page says it is only an example.
 const CUP_SPLIT = [30, 20, 14, 10, 8, 3.6, 3.6, 3.6, 3.6, 3.6];   // percent of the prize for places 1 to 10
 function cupPoolRules(env) {
@@ -1298,12 +1315,13 @@ function cupPoolRules(env) {
   const set = v.length === 2 && v.every(n => Number.isSafeInteger(n) && n >= 0) && v[0] > 0 && v[1] <= 100;
   return { base: set ? v[0] : 10000, percent: set ? v[1] : 20, example: !set };
 }
+const cupPrevWeek = week => utcDay(Date.parse(week + "T00:00:00Z") - 7 * 86400000);
 async function cupPool(env, week) {
-  const rules = cupPoolRules(env), end = utcDay(Date.parse(week + "T00:00:00Z") + 7 * 86400000);
+  const rules = cupPoolRules(env), from = cupPrevWeek(week);
   let units = 0;
   try {
     const row = await env.DB.prepare("SELECT COALESCE(SUM(CAST(price_units AS INTEGER)), 0) AS units FROM shop_orders WHERE status = 'delivered' AND delivered_at >= ? AND delivered_at < ?")
-      .bind(week + " 00:00:00", end + " 00:00:00").first();
+      .bind(from + " 00:00:00", week + " 00:00:00").first();
     units = Number(row && row.units) || 0;
   } catch (error) { if (!/no such table/i.test(String(error && error.message))) throw error; }
   const total = rules.base + Math.floor(units / 1000000 * rules.percent / 100);
@@ -1328,7 +1346,7 @@ async function cupSeed(env, wallet, run) {
   return new DataView(mac).getUint32(0);
 }
 async function cupReplay(env, wallet, run) {
-  const fight = arenaFight(run.hero, run.rival, await cupSeed(env, wallet, run), 1), foeMax = fight.e;
+  const fight = arenaFight(run.hero, run.rival, await cupSeed(env, wallet, run), 1, cupStage(run.hero, run.rival)), foeMax = fight.e;
   let ev = null;
   for (const move of run.moves) ev = fight.step(move);
   return { fight, foeMax, ev };
@@ -1415,9 +1433,7 @@ const ACTIONS = {
       if (run.over === "lose" || (run.over === "win" && run.rival === ARENA_RIVALS.length - 1)) return { error: "You already played today. Your next run opens tomorrow (UTC).", status: 409 };
       if (run.over === "win") Object.assign(run, { rival: run.rival + 1, moves: "", startedAt: now, gained: 0, over: "" });
     } else {
-      const hero = body && body.hero;
-      if (typeof hero !== "string" || !Object.prototype.hasOwnProperty.call(ARENA_HEROES, hero)) return { error: "Unknown hero.", status: 400 };
-      cup.run = { day: today, hero, rival: 0, moves: "", startedAt: now, points: 0, gained: 0, over: "" };
+      cup.run = { day: today, hero: cupHero(today), rival: 0, moves: "", startedAt: now, points: 0, gained: 0, over: "" };
       cup.days = Math.min(7, cup.days + 1);
     }
     return { result: cupView(cup, await cupReplay(env, wallet, cup.run)) };
@@ -2882,14 +2898,15 @@ async function handleArenaRanking(request, env) {
 // ---- KLV Cup table (read only) ----
 // Full wallets are shown only to the owner (ARENA_CUP_ADMIN_WALLETS, else ARENA_TEST_WALLETS), to review the winners.
 async function cupTable(env, week, limit, prizes) {
+  const team = cupAdmins(env);   // the team can play, but never takes a prize
   const C = f => "CASE WHEN json_extract(progress_json, '$.arena.cup.week') = ?1 THEN json_extract(progress_json, '$.arena.cup." + f + "') " +
     "WHEN json_extract(progress_json, '$.arena.cup.prev.week') = ?1 THEN json_extract(progress_json, '$.arena.cup.prev." + f + "') END";
   const rows = (await env.DB.prepare("SELECT * FROM (SELECT wallet_address AS wallet, " + C("points") + " AS points, " + C("days") + " AS days, " + C("at") + " AS at, " +
     "json_extract(progress_json, '$.level') AS level FROM player_progress) WHERE points > 0 ORDER BY points DESC, at ASC, wallet ASC LIMIT ?2").bind(week, limit).all()).results || [];
   let next = 0;
   return rows.map((r, i) => {
-    const days = Number(r.days) || 0, level = Math.max(1, Number(r.level) || 1), eligible = days >= CUP_MIN_DAYS && level >= CUP_MIN_LEVEL;
-    return { rank: i + 1, wallet: r.wallet, points: Number(r.points), days, level, eligible, prize: eligible && next < prizes.length ? prizes[next++] : 0 };
+    const days = Number(r.days) || 0, level = Math.max(1, Number(r.level) || 1), eligible = days >= CUP_MIN_DAYS && level >= CUP_MIN_LEVEL && !team.includes(r.wallet);
+    return { rank: i + 1, wallet: r.wallet, points: Number(r.points), days, level, eligible, team: team.includes(r.wallet), prize: eligible && next < prizes.length ? prizes[next++] : 0 };
   });
 }
 async function handleCupRanking(request, env) {
@@ -2898,16 +2915,16 @@ async function handleCupRanking(request, env) {
   const viewer = session ? session.walletAddress : null;
   if (!arenaCupOpenFor(env, viewer)) return json(request, { ok: true, open: false });
   const prize = await cupPool(env, week), rows = await cupTable(env, week, 1000, prize.prizes), mine = r => !!viewer && r.wallet === viewer;
-  const out = { ok: true, open: true, week, endsAt: Date.parse(week + "T00:00:00Z") + 7 * 86400000, ...prize, minDays: CUP_MIN_DAYS, minLevel: CUP_MIN_LEVEL,
-    top: rows.slice(0, RANK_LIMIT).map(r => ({ rank: r.rank, tag: walletTag(r.wallet), mine: mine(r), points: r.points, prize: r.prize })) };
+  const out = { ok: true, open: true, week, endsAt: Date.parse(week + "T00:00:00Z") + 7 * 86400000, ...prize,
+    nextTotal: (await cupPool(env, utcDay(Date.parse(week + "T00:00:00Z") + 7 * 86400000))).pool.total, hero: cupHero(utcDay(now)), tomorrow: cupHero(utcDay(now + 86400000)), minDays: CUP_MIN_DAYS, minLevel: CUP_MIN_LEVEL,
+    top: rows.slice(0, RANK_LIMIT).map(r => ({ rank: r.rank, tag: walletTag(r.wallet), mine: mine(r), team: r.team, points: r.points, prize: r.prize })) };
   if (viewer) {
     const row = await readProgressRow(env.DB, viewer), at = rows.find(mine);
     const cup = row ? sanitizeArena(row.progress && row.progress.arena).cup : sanitizeCup(null), run = cup.run && cup.run.day === utcDay(now) ? cup.run : null;
     const done = !!run && (run.over === "lose" || (run.over === "win" && run.rival === ARENA_RIVALS.length - 1));
     out.me = { rank: at ? at.rank : null, points: cup.week === week ? cup.points : 0, days: cup.week === week ? cup.days : 0, level: row ? Math.max(1, Number(row.progress.level) || 1) : 1,
       today: run ? { hero: run.hero, rival: run.over === "win" && !done ? run.rival + 1 : run.rival, points: run.points, done } : null };
-    const admins = (typeof env.ARENA_CUP_ADMIN_WALLETS === "string" ? env.ARENA_CUP_ADMIN_WALLETS : String(env.ARENA_TEST_WALLETS || "")).split(",").map(w => w.trim());
-    if (admins.includes(viewer)) {
+    if (cupAdmins(env).includes(viewer)) {
       const last = arenaWeek(now - 7 * 86400000), lastPrize = await cupPool(env, last), review = [];
       for (const r of await cupTable(env, last, 20, lastPrize.prizes)) {
         let sameNetwork = 0;

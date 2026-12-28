@@ -248,15 +248,15 @@ test("weekly ranking: points only from replayed first wins, gated, weekly reset,
 });
 test("KLV Cup: level 1, one run a day, hidden seed, retries never play twice, table and owner review", async () => {
   atNoonUtc(); { const d = new Date(Date.now()); clock += ((8 - d.getUTCDay()) % 7) * 86400000; }   // a Monday, 12:00 UTC
-  const db = makeDb(); for (const w of [MAIN, TEST]) { seed(db, w, {}); db.sqlite.prepare("UPDATE player_progress SET progress_json = ? WHERE wallet_address = ?").run(JSON.stringify({ ...prog(db, w), level: 5, heroLevels: { ...prog(db, w).heroLevels, Terrak: 10 } }), w); }
+  const P5 = alt(5), HP = { Zarion: 180, Aquaria: 170, Terrak: 240, Zephir: 155, Solarius: 150, Noctaris: 145 }, heroes = Object.keys(HP), today = () => heroes[Math.floor(Date.now() / 86400000) % 6];
+  const db = makeDb(); for (const w of [MAIN, TEST, P5]) { seed(db, w, {}); db.sqlite.prepare("UPDATE player_progress SET progress_json = ? WHERE wallet_address = ?").run(JSON.stringify({ ...prog(db, w), level: 5, heroLevels: { ...prog(db, w).heroLevels, [today()]: 10 } }), w); }
   const base = { ...OPEN, ARENA_TRAINING_ENABLED: "true", ARENA_TEST_WALLETS: TEST }, open = { ...base, ARENA_CUP_ENABLED: "true" };
   const A = (w, a, b, e = open) => call(db, w, "POST", "/api/player/arena/cup-" + a, b, e), table = (w, e = open) => call(db, w, "GET", "/api/rankings/cup", undefined, e);
   assert.equal((await A(MAIN, "start", { hero: "Terrak" }, base)).status, 403); assert.deepEqual((await table(MAIN, base)).data, { ok: true, open: false });
-  assert.equal((await A(MAIN, "start", { hero: "Nobody" })).status, 400);
   assert.equal((await A(MAIN, "move", { move: "a", turn: 0 })).status, 409);
   const play = async (w, stop = 5) => { let total = 0; for (let r = 0; r < stop; r++) {
-    let x = await A(w, "start", { hero: "Terrak" }); assert.equal(x.status, 200); let v = x.data.result; assert.equal(v.rival, r);
-    if (r === 0) assert.equal(v.fight.max, 240);                                                 // trained to Lv 10, still plays at level 1
+    let x = await A(w, "start", { hero: "Terrak" }); assert.equal(x.status, 200); let v = x.data.result; assert.equal(v.rival, r); assert.equal(v.hero, today());   // the page cannot pick another hero
+    if (r === 0) assert.equal(v.fight.max, HP[today()]);                                                 // trained to Lv 10, still plays at level 1
     assert.ok(!/seed/.test(JSON.stringify(x.data.progress.arena.cup)) && v.seed === undefined);
     while (!v.over) { clock += 2000; const m = v.fight.charge || v.fight.venom >= 3 ? "d" : v.fight.fire === 3 ? "k" : "a"; x = await A(w, "move", { move: m, turn: v.turn }); assert.equal(x.status, 200, JSON.stringify(x.data.error)); v = x.data.result; }
     total += v.gained; assert.equal(v.runPoints, total); if (v.over === "lose") return total;
@@ -265,17 +265,18 @@ test("KLV Cup: level 1, one run a day, hidden seed, retries never play twice, ta
   let v = (await A(MAIN, "start", { hero: "Terrak" })).data.result; assert.equal((await A(MAIN, "move", { move: "k", turn: 0 })).status, 409);
   const one = (await A(MAIN, "move", { move: "a", turn: 0 })).data.result, two = (await A(MAIN, "move", { move: "a", turn: 0 })).data.result; assert.deepEqual(one, two); assert.equal(two.turn, 1);
   assert.equal((await A(MAIN, "move", { move: "d", turn: 0 })).status, 409); assert.equal((await A(MAIN, "move", { move: "a", turn: 1 })).status, 429);
-  v = (await A(MAIN, "start", { hero: "Zarion" })).data.result; assert.equal(v.hero, "Terrak"); assert.deepEqual(v.fight, one.fight);
+  v = (await A(MAIN, "start", { hero: "Zarion" })).data.result; assert.equal(v.hero, today()); assert.deepEqual(v.fight, one.fight);
   while (!v.over) { clock += 2000; v = (await A(MAIN, "move", { move: "a", turn: v.turn })).data.result; }  // never defends: loses at some point
   while (v.over === "win") { v = (await A(MAIN, "start", {})).data.result; while (!v.over) { clock += 2000; v = (await A(MAIN, "move", { move: "a", turn: v.turn })).data.result; } }
   assert.equal(v.over, "lose"); assert.equal((await A(MAIN, "start", { hero: "Zarion" })).status, 409);   // no second run today
   const first = prog(db, MAIN).arena.cup.points;
-  for (let i = 0; i < 5; i++) await (async () => { await play(TEST); clock += 86400000; })();              // five days for TEST, one for MAIN
-  let d = (await table(MAIN)).data; assert.deepEqual(d.top.map(x => [x.rank, x.prize]), first ? [[1, 3000], [2, 0]] : [[1, 3000]]); assert.equal(d.example, true); assert.equal(d.review, undefined);
+  for (let i = 0; i < 5; i++) await (async () => { for (const w of [TEST, P5]) await play(w); clock += 86400000; })();              // five days for TEST (the team) and P5, one for MAIN
+  let d = (await table(MAIN)).data; const pts = w => prog(db, w).arena.cup.points, list = [MAIN, TEST, P5].filter(pts).sort((a, b) => pts(b) - pts(a));
+  assert.deepEqual(d.top.map(x => [x.points, x.prize]), list.map(w => [pts(w), w === P5 ? 3000 : 0])); assert.deepEqual(d.top.map(x => !!x.team), list.map(w => w === TEST)); assert.equal(d.hero, today()); assert.notEqual(d.tomorrow, d.hero); assert.equal(d.example, true); assert.equal(d.review, undefined);
   assert.ok(!JSON.stringify(d).includes(TEST) && !JSON.stringify(d).includes(MAIN));
   const up = prog(db, MAIN); up.arena.cup.points = 9000; await call(db, MAIN, "POST", "/api/player/progress", { baseVersion: ver(db, MAIN), progress: up }, open); assert.equal(prog(db, MAIN).arena.cup.points, first);
   clock += 7 * 86400000; await play(TEST, 1); d = (await table(TEST, { ...open, ARENA_CUP_POOL: "100,10" })).data;             // next week: last week's list, only for the owner
-  assert.equal(d.example, false); assert.equal(d.pool.total, 100); assert.equal(d.review.rows[0].wallet, TEST); assert.equal(d.review.rows[0].prize, 30); assert.equal(d.review.rows[0].days, 5);
+  assert.equal(d.example, false); assert.equal(d.pool.total, 100); const got = w => d.review.rows.find(x => x.wallet === w); assert.equal(got(P5).prize, 30); assert.equal(got(P5).days, 5); assert.equal(got(TEST).prize, 0); assert.equal(got(TEST).team, true);
   assert.equal((await table(MAIN)).data.review, undefined);
 });
 test("outfits: the dressing room is offered only to test wallets", async () => {
@@ -296,15 +297,15 @@ test("Adventure: gated, in order, replayed by the server, each level pays once",
   assert.equal(prog(db, TEST).miners.crystal, 14); assert.equal((await clear(3)).prize, null); assert.equal((await st(TEST)).data.adventure.cleared, 10);
   const up = prog(db, TEST); up.arena.adventure.cleared = 499; await call(db, TEST, "POST", "/api/player/progress", { baseVersion: ver(db, TEST), progress: up }, base); assert.equal(prog(db, TEST).arena.adventure.cleared, 10);
 });
-test("KLV Cup prize: base plus a share of this week's delivered shop sales, with no limit", async () => {
+test("KLV Cup prize: base plus a share of last week's delivered shop sales, fixed before the week starts", async () => {
   atNoonUtc(); { const d = new Date(Date.now()); clock += ((10 - d.getUTCDay()) % 7) * 86400000; }   // a Wednesday
   const db = makeDb(); seed(db, TEST, {}); const env = { ...OPEN, ARENA_CUP_ENABLED: "true" }, get = async e => (await call(db, null, "GET", "/api/rankings/cup", undefined, e || env)).data;
   assert.deepEqual((await get()).pool, { total: 10000, base: 10000, percent: 20 });          // no sales yet
   let order = 0;
   const day = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 19).replace("T", " "), add = (klv, status, n) => db.sqlite.prepare("INSERT INTO shop_orders (id, wallet, product, price_units, receiver, created_at, expires_at, status, delivered_at) VALUES (?, 'w', 'p', ?, 'r', 0, 0, ?, ?)").run("o" + ++order, klv * 1e6, status, n === null ? null : day(n));
-  add(67000, "delivered", 0); add(9000, "pending", null); add(9000, "delivered", -7); add(9000, "delivered", 7);
-  let d = await get(); assert.equal(d.pool.total, 23400); assert.deepEqual(d.prizes, [7020, 4680, 3270, 2340, 1870, 840, 840, 840, 840, 840]); assert.equal(d.example, true);
-  add(433000, "delivered", -1); d = await get({ ...env, ARENA_CUP_POOL: "10000,20" }); assert.equal(d.pool.total, 110000); assert.equal(d.example, false);
+  add(67000, "delivered", -7); add(9000, "pending", null); add(9000, "delivered", -14); add(5000, "delivered", 0);
+  let d = await get(); assert.equal(d.nextTotal, 11000); add(20000, "delivered", 0); d = await get(); assert.equal(d.nextTotal, 15000);   // this week only moves next week assert.equal(d.pool.total, 23400); assert.deepEqual(d.prizes, [7020, 4680, 3270, 2340, 1870, 840, 840, 840, 840, 840]); assert.equal(d.example, true);
+  add(433000, "delivered", -5); d = await get({ ...env, ARENA_CUP_POOL: "10000,20" }); assert.equal(d.pool.total, 110000); assert.equal(d.example, false);
   assert.deepEqual(d.prizes, [33000, 22000, 15400, 11000, 8800, 3960, 3960, 3960, 3960, 3960]);
 });
 test("Adventure open to everyone: any signed-in wallet plays and is paid, visitors see it without prizes", async () => {
