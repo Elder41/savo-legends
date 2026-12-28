@@ -2404,6 +2404,157 @@ async function handleSwampWeaponAction(request, env, action) {
   return json(request, { ok: false, error: "Unknown action." }, 404);
 }
 
+// ---- Pixel Arena outfits ---------------------------------------------------------------------------
+// 24 outfits (6 heroes x 4 rarities), bought with KLV only, once per wallet, owned forever. LOOKS ONLY: they never
+// change a fight. Same payment checks as the other shops; ownership = delivered rows in shop_orders, "skin:<hero>_<tier>".
+//
+// CLOSED unless ARENA_OUTFITS_ENABLED is "true"; while closed, only ARENA_TEST_WALLETS can see it and buy. It also needs
+// SHOP_RECEIVER_WALLET and prices in ARENA_OUTFIT_PRICES (JSON, KLV per rarity: c common, r rare, e epic, l legendary).
+const OUTFIT_TIERS = ["c", "r", "e", "l"], OUTFIT_PREFIX = "skin:";
+const OUTFIT_IDS = Object.keys(ARENA_HEROES).flatMap(h => OUTFIT_TIERS.map(q => h.toLowerCase() + "_" + q));
+const outfitOk = id => typeof id === "string" && OUTFIT_IDS.includes(id), outfitTier = id => id.slice(-1);
+function outfitConfig(env) {
+  const pick = v => (typeof v === "string" ? v.trim() : "");
+  const receiver = pick(env.SHOP_RECEIVER_WALLET);
+  let prices = {};
+  try { prices = env.ARENA_OUTFIT_PRICES ? JSON.parse(env.ARENA_OUTFIT_PRICES) : {}; } catch { prices = {}; }
+  const units = {};
+  for (const q of OUTFIT_TIERS) {
+    const u = prices && typeof prices === "object" && prices[q] !== undefined ? parseKlvUnits(String(prices[q])) : null;
+    if (u) units[q] = u;
+  }
+  const ready = !!decodeKleverAddress(receiver) && Object.keys(units).length > 0;
+  const testWallets = pick(env.ARENA_TEST_WALLETS).split(",").map(w => w.trim()).filter(w => decodeKleverAddress(w));
+  const enabled = env.ARENA_OUTFITS_ENABLED === "true" && ready;
+  const testMode = !enabled && ready && testWallets.length > 0;
+  const openFor = wallet => enabled || (testMode && !!wallet && testWallets.includes(wallet));
+  return { enabled, testMode, openFor, receiver, units, api: (env.KLEVER_API || "https://api.mainnet.klever.org").replace(/\/+$/, "") };
+}
+async function outfitsOwned(db, wallet) {
+  const rows = await db.prepare("SELECT DISTINCT product FROM shop_orders WHERE wallet = ? AND status = 'delivered' AND product LIKE 'skin:%'").bind(wallet).all();
+  return (rows.results || []).map(r => String(r.product).slice(OUTFIT_PREFIX.length)).filter(outfitOk).sort();
+}
+function publicOutfitOrder(o, now) {
+  const p = publicOrder(o, now);
+  return { ...p, product: undefined, outfit: String(o.product).slice(OUTFIT_PREFIX.length) };
+}
+// What a player may see: prices only when open for them; what they own always (bought outfits stay).
+async function outfitView(env, wallet) {
+  const cfg = outfitConfig(env), open = cfg.openFor(wallet), prices = {};
+  if (open) for (const q of Object.keys(cfg.units)) prices[q] = formatKlv(cfg.units[q]);
+  return { enabled: open, testMode: open && !cfg.enabled, signedIn: !!wallet, owned: wallet ? await outfitsOwned(env.DB, wallet) : [], prices };
+}
+async function handleOutfitList(request, env) {
+  const session = env.PLAYER_SESSION_SECRET ? await verifyPlayerSession(request, env) : null;
+  return json(request, { ok: true, ...(await outfitView(env, session && session.walletAddress)) });
+}
+
+async function handleOutfitAction(request, env, action) {
+  if (!env.PLAYER_SESSION_SECRET) return json(request, { ok: false, error: "Player sign-in is not enabled yet." }, 503);
+  const cfg = outfitConfig(env);
+  if (!cfg.enabled && !cfg.testMode) return json(request, { ok: false, error: "The outfit shop is not open yet." }, 503);
+  const session = await verifyPlayerSession(request, env);
+  if (!session) return json(request, { ok: false, error: cfg.enabled ? "Sign in with Klever Wallet to buy." : "The outfit shop is not open yet." }, cfg.enabled ? 401 : 503);
+  const wallet = session.walletAddress;
+  if (!cfg.openFor(wallet)) return json(request, { ok: false, error: "The outfit shop is not open yet." }, 503);
+  const limit = await checkChatRateLimit(env.DB, request, "action", 60);
+  if (!limit.allowed) return json(request, { ok: false, error: "Too many actions. Wait a moment." }, 429);
+  let body = {};
+  const text = await request.text();
+  if (text.length > 1024) return json(request, { ok: false, error: "Request too large." }, 413);
+  if (text) { try { body = JSON.parse(text); } catch { return json(request, { ok: false, error: "Invalid JSON body." }, 400); } }
+  const db = env.DB;
+  const now = nowSeconds();
+
+  if (action === "order") {
+    const outfit = body.outfit;
+    if (!outfitOk(outfit) || !cfg.units[outfitTier(outfit)]) {
+      return json(request, { ok: false, error: "This outfit is not for sale." }, 400);
+    }
+    if (wallet === cfg.receiver) return json(request, { ok: false, error: "The shop wallet cannot buy from the shop." }, 409);
+    const product = OUTFIT_PREFIX + outfit;
+    if ((await outfitsOwned(db, wallet)).includes(outfit)) return json(request, { ok: false, error: "You already own this outfit." }, 409);
+    // One open order per outfit: asking again returns the same order (same price, same reference).
+    const open = await db.prepare("SELECT * FROM shop_orders WHERE wallet = ? AND product = ? AND status = 'pending' AND expires_at > ? ORDER BY created_at DESC LIMIT 1")
+      .bind(wallet, product, now).first();
+    if (open) return json(request, { ok: true, result: { order: publicOutfitOrder(open, now), reused: true } });
+    const id = randomId();
+    const results = await runGuardedBatch(db, [
+      guardStatement(db, "(SELECT COUNT(*) FROM shop_orders WHERE wallet = ? AND status = 'pending' AND expires_at > ?) < ?", wallet, now, SHOP_MAX_PENDING_ORDERS),
+      guardStatement(db, "NOT EXISTS (SELECT 1 FROM shop_orders WHERE wallet = ? AND product = ? AND status = 'pending' AND expires_at > ?)", wallet, product, now),
+      guardStatement(db, "NOT EXISTS (SELECT 1 FROM shop_orders WHERE wallet = ? AND product = ? AND status = 'delivered')", wallet, product),
+      db.prepare("INSERT INTO shop_orders (id, wallet, product, price_units, receiver, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .bind(id, wallet, product, cfg.units[outfitTier(outfit)], cfg.receiver, now, now + SHOP_ORDER_SECONDS)
+    ]);
+    if (!results) return json(request, { ok: false, error: "Finish or wait for your other orders first." }, 409);
+    const order = await db.prepare("SELECT * FROM shop_orders WHERE id = ?").bind(id).first();
+    return json(request, { ok: true, result: { order: publicOutfitOrder(order, now) } });
+  }
+
+  if (action === "confirm") {
+    const orderId = typeof body.orderId === "string" ? body.orderId : "";
+    const txHash = typeof body.txHash === "string" ? body.txHash.trim().toLowerCase() : "";
+    if (!/^[0-9a-f]{24}$/.test(orderId) || !KLV_TX_HASH.test(txHash)) return json(request, { ok: false, error: "Invalid payment details." }, 400);
+    const order = await db.prepare("SELECT * FROM shop_orders WHERE id = ?").bind(orderId).first();
+    if (!order || order.wallet !== wallet || !String(order.product).startsWith(OUTFIT_PREFIX)) return json(request, { ok: false, error: "Unknown order." }, 404);
+    const outfit = String(order.product).slice(OUTFIT_PREFIX.length);
+    if (order.status === "delivered") {
+      if (order.tx_hash === txHash) return json(request, { ok: true, result: { orderId, outfit, alreadyDelivered: true }, owned: await outfitsOwned(db, wallet) });
+      return json(request, { ok: false, error: "This order was already paid with another transaction." }, 409);
+    }
+    if (order.status === "refund_needed") {
+      return json(request, { ok: false, error: "You already owned this outfit when this payment arrived. It is recorded for a refund." }, 409);
+    }
+    // Another request may have just delivered this very order with this payment: answer as delivered.
+    const usedNow = async () => {
+      const cur = await db.prepare("SELECT status, tx_hash FROM shop_orders WHERE id = ?").bind(orderId).first();
+      if (cur && cur.status === "delivered" && cur.tx_hash === txHash) return json(request, { ok: true, result: { orderId, outfit, alreadyDelivered: true }, owned: await outfitsOwned(db, wallet) });
+      if (cur && cur.status === "refund_needed" && cur.tx_hash === txHash) return json(request, { ok: false, refundNeeded: true, error: "You already owned this outfit when this payment arrived. It is recorded for a refund." }, 409);
+      return json(request, { ok: false, error: "This payment was already used." }, 409);
+    };
+    if (await paymentHashUsed(db, txHash)) return await usedNow();
+    let lookup;
+    try { lookup = await fetchKleverTransaction(cfg, txHash); }
+    catch { return json(request, { ok: false, pending: true, error: "Could not reach the Klever network. Trying again…" }, 202); }
+    if (!lookup.found) return json(request, { ok: false, pending: true, error: "Waiting for the blockchain to confirm the payment…" }, 202);
+    const problem = checkShopPayment(lookup.tx, order);
+    if (problem) return json(request, { ok: false, error: problem }, 409);
+
+    const markUsed = db.prepare("INSERT INTO used_payments (tx_hash, source, reference, wallet) VALUES (?, 'outfit', ?, ?)").bind(txHash, orderId, wallet);
+    const notUsed = [
+      guardStatement(db, "NOT EXISTS (SELECT 1 FROM used_payments WHERE tx_hash = ?)", txHash),
+      guardStatement(db, "NOT EXISTS (SELECT 1 FROM klv_payments WHERE tx_hash = ?)", txHash)
+    ];
+    // A valid payment is honoured even if the order expired meanwhile: the player paid for it.
+    const delivered = await runGuardedBatch(db, [
+      guardStatement(db, "EXISTS (SELECT 1 FROM shop_orders WHERE id = ? AND wallet = ? AND status = 'pending')", orderId, wallet),
+      guardStatement(db, "NOT EXISTS (SELECT 1 FROM shop_orders WHERE wallet = ? AND product = ? AND status = 'delivered')", wallet, order.product),
+      ...notUsed,
+      db.prepare("UPDATE shop_orders SET status = 'delivered', tx_hash = ?, delivered_at = CURRENT_TIMESTAMP WHERE id = ?").bind(txHash, orderId),
+      markUsed
+    ]);
+    if (delivered) return json(request, { ok: true, result: { orderId, outfit, txHash }, owned: await outfitsOwned(db, wallet) });
+
+    const again = await db.prepare("SELECT status, tx_hash FROM shop_orders WHERE id = ?").bind(orderId).first();
+    if (again && again.status === "delivered") {
+      if (again.tx_hash === txHash) return json(request, { ok: true, result: { orderId, outfit, alreadyDelivered: true }, owned: await outfitsOwned(db, wallet) });
+      return json(request, { ok: false, error: "This order was already paid with another transaction." }, 409);
+    }
+    if (await paymentHashUsed(db, txHash)) return await usedNow();
+    // The outfit was already owned (paid through an older order): keep the payment on record for a refund.
+    const refund = await runGuardedBatch(db, [
+      guardStatement(db, "EXISTS (SELECT 1 FROM shop_orders WHERE id = ? AND wallet = ? AND status = 'pending')", orderId, wallet),
+      ...notUsed,
+      db.prepare("UPDATE shop_orders SET status = 'refund_needed', tx_hash = ? WHERE id = ?").bind(txHash, orderId),
+      markUsed
+    ]);
+    if (refund) return json(request, { ok: false, refundNeeded: true, error: "You already owned this outfit when this payment arrived. It is recorded for a refund." }, 409);
+    if (await paymentHashUsed(db, txHash)) return await usedNow();
+    return json(request, { ok: false, error: "The shop is busy. Please try again." }, 409);
+  }
+  return json(request, { ok: false, error: "Unknown action." }, 404);
+}
+
 // ---- SAVO MINERS: automatic mining cycles (Stage 1) -------------------------------------------------
 // START MINING records the start time with the SERVER's clock. After MINING_CYCLE_SECONDS (30 minutes)
 // production stops; COLLECT adds the materials to the progress, once. One running cycle per wallet
@@ -3393,15 +3544,16 @@ export default {
       }
       // Public: tells the arena page whether prizes are open to everyone.
       if (url.pathname === "/api/arena/status" && request.method === "GET") {
-        // outfits: the dressing room (looks only) is shown just to ARENA_TEST_WALLETS for now.
+        // outfits: ARENA_TEST_WALLETS may wear every outfit. outfitShop: what everyone else owns, and the prices when the shop is open for them.
         const session = env.PLAYER_SESSION_SECRET ? await verifyPlayerSession(request, env) : null;
         const outfits = !!session && arenaOpenFor({ ARENA_TEST_WALLETS: env.ARENA_TEST_WALLETS }, session.walletAddress);
+        const shop = await outfitView(env, session ? session.walletAddress : null);
         let adventure = {};
         if (arenaAdventureOpenFor(env, session ? session.walletAddress : null)) {
           const row = session ? await readProgressRow(env.DB, session.walletAddress) : null;
           adventure = { adventure: { cleared: row ? sanitizeArena(row.progress && row.progress.arena).adventure.cleared : 0 } };
         }
-        return json(request, { ok: true, open: arenaOpenFor(env, null), rivals: arenaRivalsFor(env, null), prizes: ARENA_REWARDS.slice(0, arenaRivalsFor(env, null)), ...(outfits ? { outfits } : {}), ...adventure });
+        return json(request, { ok: true, open: arenaOpenFor(env, null), rivals: arenaRivalsFor(env, null), prizes: ARENA_REWARDS.slice(0, arenaRivalsFor(env, null)), ...(outfits ? { outfits } : {}), ...(shop.enabled || shop.owned.length ? { outfitShop: shop } : {}), ...adventure });
       }
       if (url.pathname === "/api/rankings/cup" && request.method === "GET") {
         return await handleCupRanking(request, env);
@@ -3442,6 +3594,12 @@ export default {
       }
       if (["/api/player/swamp-weapons/order", "/api/player/swamp-weapons/confirm"].includes(url.pathname) && request.method === "POST") {
         return await handleSwampWeaponAction(request, env, url.pathname.slice("/api/player/swamp-weapons/".length));
+      }
+      if (url.pathname === "/api/shop/outfits" && request.method === "GET") {
+        return await handleOutfitList(request, env);
+      }
+      if (["/api/player/outfits/order", "/api/player/outfits/confirm"].includes(url.pathname) && request.method === "POST") {
+        return await handleOutfitAction(request, env, url.pathname.slice("/api/player/outfits/".length));
       }
       if (url.pathname === "/api/market/klv-offers" && request.method === "GET") {
         return await handleKlvMarketList(request, env);
