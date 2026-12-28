@@ -350,3 +350,24 @@ test("Adventure levels give ranking points once each: 20, boss 100, world boss 3
   let d = (await call(db, MAIN, "GET", "/api/rankings/arena", undefined, env)).data; assert.equal(d.me.rank, 1); assert.equal(d.top[0].points, 420);
   clock += 7 * 86400000; at(50); assert.equal((await clear(51)).weekPoints, 20);                 // a new week starts from zero
 });
+test("Prize Supporters: gated, badge and list from delivered orders, one chest per purchase, never twice, never points", async () => {
+  atNoonUtc(); clock += Math.max(0, Date.UTC(2027, 0, 6, 12) - Date.now()); { const d = new Date(Date.now()); clock += ((10 - d.getUTCDay()) % 7) * 86400000; }   // a Wednesday after the start
+  const P5 = alt(5), P6 = alt(6), db = makeDb(); for (const w of [MAIN, TEST, P5, P6]) seed(db, w, {});
+  const cup = { ...OPEN, ARENA_CUP_ENABLED: "true", ARENA_CUP_POOL: "10000,20", ARENA_TEST_WALLETS: TEST }, on = { ...cup, SUPPORTERS_ENABLED: "true" };
+  const table = async (w, e = on) => (await call(db, w, "GET", "/api/rankings/cup", undefined, e)).data, take = (w, e = on) => call(db, w, "POST", "/api/player/shop/supporter-chests", {}, e);
+  assert.deepEqual((await table(MAIN)).supporters.top, []);
+  let k = 0; const at = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 19).replace("T", " ");
+  const buy = (w, klv, status = "delivered", n = 0) => db.sqlite.prepare("INSERT INTO shop_orders (id, wallet, product, price_units, receiver, created_at, expires_at, status, delivered_at) VALUES (?, ?, 'p', ?, 'r', 0, 0, ?, ?)").run("s" + ++k, w, klv * 1e6, status, status === "delivered" ? at(n) : null);
+  buy(MAIN, 150); buy(MAIN, 400); buy(MAIN, 125); buy(MAIN, 2500, "pending"); buy(MAIN, 2500, "refund_needed"); buy(TEST, 2500); buy(P5, 1000); buy(P6, 399, "delivered", -7);
+  let d = await table(MAIN, cup); assert.equal(d.supporters, undefined); assert.equal(d.me.support, undefined); assert.equal((await take(MAIN, cup)).status, 403);      // closed for everyone but the test wallet
+  assert.ok((await table(TEST, cup)).supporters);
+  d = await table(MAIN); assert.deepEqual(d.supporters.top.map(x => [x.added, x.team, x.top, x.mine]), [[500, true, false, false], [200, false, true, false], [135, false, false, true]]);
+  assert.deepEqual(d.me.support, { added: 135, chests: { common: 1, rare: 1, epic: 0 } }); assert.ok(![MAIN, TEST, P5].some(w => JSON.stringify(d).includes(w)));
+  const before = prog(db, MAIN), two = await Promise.all([take(MAIN), take(MAIN)]); assert.equal(two.filter(x => x.status === 200).length, 1);   // at the same time: once
+  const p = prog(db, MAIN); assert.equal(p.chests.common, before.chests.common + 1); assert.equal(p.chests.rare, before.chests.rare + 1); assert.equal(p.arena.cup.points, 0);
+  assert.equal((await take(MAIN)).status, 409);
+  p.arena.supporter = { common: 0, rare: 0, epic: 0 }; await call(db, MAIN, "POST", "/api/player/progress", { baseVersion: ver(db, MAIN), progress: p }, on); assert.equal((await take(MAIN)).status, 409);   // an upload cannot reset it
+  buy(MAIN, 1000); assert.deepEqual((await take(MAIN)).data.result.chests, { common: 0, rare: 0, epic: 1 });
+  assert.deepEqual((await take(P6)).data.result.chests, { common: 1, rare: 0, epic: 0 });                                                     // last week's chest is not lost
+  assert.equal((await take(alt(7))).status, 409); assert.equal((await call(db, null, "POST", "/api/player/shop/supporter-chests", {}, on)).status, 401);
+});

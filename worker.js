@@ -1274,6 +1274,7 @@ function sanitizeArena(raw) {
     done: progressInt(r.done, (1 << ARENA_RIVALS.length) - 1),
     run: progressInt(r.run, ARENA_RIVALS.length),
     cup: sanitizeCup(r.cup),
+    supporter: Object.fromEntries(["common", "rare", "epic"].map(k => [k, progressInt(r.supporter && r.supporter[k], 1000000)])),   // supporter chests already taken
     adventure: sanitizeAdventure(r.adventure),
     week: typeof r.week === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.week) ? r.week : "",
     points: progressInt(r.points, ARENA_WEEK_MAX_POINTS), pointsAt: progressInt(r.pointsAt, Number.MAX_SAFE_INTEGER),
@@ -1326,6 +1327,35 @@ async function cupPool(env, week) {
   } catch (error) { if (!/no such table/i.test(String(error && error.message))) throw error; }
   const total = rules.base + Math.floor(units / 1000000 * rules.percent / 100);
   return { example: rules.example, pool: { total, base: rules.base, percent: rules.percent }, prizes: CUP_SPLIT.map(p => Math.floor(total * p / 1000 + 1e-9) * 10) };
+}
+// ---- Prize Supporters: thanks for shop purchases. A badge, a list and game chests; never cup points and never KLV. ----
+const SUPPORT_FROM = "2026-12-28 00:00:00";                                   // purchases from the first open cup on
+const SUPPORT_CHESTS = [["epic", 1000], ["rare", 400], ["common", 150]];      // one chest per purchase of at least this many KLV
+function supportersOpenFor(env, wallet) {
+  return env.SUPPORTERS_ENABLED === "true" || arenaOpenFor({ ARENA_TEST_WALLETS: env.ARENA_TEST_WALLETS }, wallet);
+}
+async function shopRows(env, sql, ...args) {
+  try { return (await env.DB.prepare(sql).bind(...args).all()).results || []; }
+  catch (error) { if (/no such table/i.test(String(error && error.message))) return []; throw error; }
+}
+// This week's buyers, by how much of next week's prize comes from their purchases.
+async function cupSupporters(env, week) {
+  const end = utcDay(Date.parse(week + "T00:00:00Z") + 7 * 86400000), { percent } = cupPoolRules(env), team = cupAdmins(env);
+  const rows = await shopRows(env, "SELECT wallet, SUM(CAST(price_units AS INTEGER)) AS units, MIN(delivered_at) AS at FROM shop_orders WHERE status = 'delivered' AND delivered_at >= ? AND delivered_at < ? " +
+    "GROUP BY wallet ORDER BY units DESC, at ASC, wallet ASC LIMIT 1000", week + " 00:00:00", end + " 00:00:00");
+  const list = rows.map(r => ({ wallet: r.wallet, added: Math.floor(Number(r.units) / 1000000 * percent / 100), team: team.includes(r.wallet) }));
+  const first = list.find(x => !x.team);
+  if (first) first.top = true;
+  return list;
+}
+async function supporterChests(env, wallet, got) {
+  const left = { common: 0, rare: 0, epic: 0 };
+  for (const r of await shopRows(env, "SELECT CAST(price_units AS INTEGER) AS units FROM shop_orders WHERE wallet = ? AND status = 'delivered' AND delivered_at >= ?", wallet, SUPPORT_FROM)) {
+    const chest = SUPPORT_CHESTS.find(([, klv]) => Number(r.units) >= klv * 1000000);
+    if (chest) left[chest[0]] += 1;
+  }
+  for (const k of Object.keys(left)) left[k] = Math.max(0, left[k] - got[k]);
+  return left;
 }
 function sanitizeCupWeek(raw) {
   const r = raw && typeof raw === "object" ? raw : {};
@@ -1485,6 +1515,14 @@ const ACTIONS = {
     progress.chests.common += prize.commonChests;
     const points = arenaAddPoints(progress, (fight.rival + 1) * 100 + Math.max(1, Math.round(100 * replay.p / replay.max)), now);
     return { result: { win: true, prize, ...(arenaRankingOpenFor(env, wallet) ? { points, weekPoints: progress.arena.points } : {}) } };
+  },
+  // Gives every supporter chest not taken yet. What was bought is read from the shop orders, never from the page.
+  "shop/supporter-chests": async (progress, body, now, env, wallet) => {
+    if (!supportersOpenFor(env, wallet)) return { error: "Prize Supporters is not open yet.", status: 403 };
+    const got = progress.arena.supporter, left = await supporterChests(env, wallet, got);
+    if (!(left.common + left.rare + left.epic)) return { error: "You have no supporter chests to take.", status: 409 };
+    for (const k of Object.keys(left)) { got[k] += left[k]; progress.chests[k] += left[k]; }
+    return { result: { chests: left } };
   },
   "chest/open": (progress, body) => {
     const type = body && body.type;
@@ -2915,15 +2953,18 @@ async function handleCupRanking(request, env) {
   const viewer = session ? session.walletAddress : null;
   if (!arenaCupOpenFor(env, viewer)) return json(request, { ok: true, open: false });
   const prize = await cupPool(env, week), rows = await cupTable(env, week, 1000, prize.prizes), mine = r => !!viewer && r.wallet === viewer;
+  const support = supportersOpenFor(env, viewer) ? await cupSupporters(env, week) : null, badge = w => { const s = support && support.find(x => x.wallet === w); return s ? { supporter: s.top ? "top" : "yes" } : {}; };
   const out = { ok: true, open: true, week, endsAt: Date.parse(week + "T00:00:00Z") + 7 * 86400000, ...prize,
     nextTotal: (await cupPool(env, utcDay(Date.parse(week + "T00:00:00Z") + 7 * 86400000))).pool.total, hero: cupHero(utcDay(now)), tomorrow: cupHero(utcDay(now + 86400000)), minDays: CUP_MIN_DAYS, minLevel: CUP_MIN_LEVEL,
-    top: rows.slice(0, RANK_LIMIT).map(r => ({ rank: r.rank, tag: walletTag(r.wallet), mine: mine(r), team: r.team, points: r.points, prize: r.prize })) };
+    top: rows.slice(0, RANK_LIMIT).map(r => ({ rank: r.rank, tag: walletTag(r.wallet), mine: mine(r), team: r.team, points: r.points, prize: r.prize, ...badge(r.wallet) })) };
+  if (support) out.supporters = { chests: Object.fromEntries(SUPPORT_CHESTS), top: support.slice(0, 5).map(s => ({ tag: walletTag(s.wallet), mine: mine(s), added: s.added, team: s.team, top: !!s.top })) };
   if (viewer) {
     const row = await readProgressRow(env.DB, viewer), at = rows.find(mine);
     const cup = row ? sanitizeArena(row.progress && row.progress.arena).cup : sanitizeCup(null), run = cup.run && cup.run.day === utcDay(now) ? cup.run : null;
     const done = !!run && (run.over === "lose" || (run.over === "win" && run.rival === ARENA_RIVALS.length - 1));
     out.me = { rank: at ? at.rank : null, points: cup.week === week ? cup.points : 0, days: cup.week === week ? cup.days : 0, level: row ? Math.max(1, Number(row.progress.level) || 1) : 1,
       today: run ? { hero: run.hero, rival: run.over === "win" && !done ? run.rival + 1 : run.rival, points: run.points, done } : null };
+    if (support) { const s = support.find(mine); out.me.support = { added: s ? s.added : 0, chests: await supporterChests(env, viewer, (row ? sanitizeArena(row.progress && row.progress.arena) : sanitizeArena(null)).supporter) }; }
     if (cupAdmins(env).includes(viewer)) {
       const last = arenaWeek(now - 7 * 86400000), lastPrize = await cupPool(env, last), review = [];
       for (const r of await cupTable(env, last, 20, lastPrize.prizes)) {
