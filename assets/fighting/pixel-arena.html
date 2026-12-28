@@ -657,7 +657,7 @@ const ARENA_STAGE_BASE = [
   { hp: 327, d: [23, 32], h: [55, 66] },
   { hp: 331, d: [23, 31], h: [56, 67] },
   { hp: 323, d: [19, 24], h: [45, 53], venom: 5 },
-  { hp: 357, d: [21, 27], h: [56, 66], every: 3, pierce: 0.35 },
+  { hp: 350, d: [21, 27], h: [54, 64], every: 3, pierce: 0.35 },
   // From world 2 on. Quelzar: its heavy blow leaves 3 doses of venom. Vespera: heals with part of the damage it does.
   // Frostgar: its heavy blow takes energy away. Eidolor: normal attacks do half while it charges. Volkarn: hits harder below half health.
   { hp: 351, d: [23, 29], h: [52, 62], venom: 6, sting: true },
@@ -666,26 +666,41 @@ const ARENA_STAGE_BASE = [
   { hp: 325, d: [24, 31], h: [56, 67], fade: 0.5 },
   { hp: 332, d: [21, 27], h: [52, 62], rage: 1.25 }
 ];
-// How strong the rivals are next to an untrained hero. It asks for a trained hero: about Lv 4 at level 20, Lv 8 at level 50
-// and Lv 10 from level 60 on, where the best training no longer wins alone.
-const ARENA_STAGE_CURVE = [[1, 0.84], [10, 1], [20, 1.17], [30, 1.26], [40, 1.33], [50, 1.41], [60, 1.47], [100, 1.5], [200, 1.52], [350, 1.535], [500, 1.55]];
-// In Adventure the rivals fight harder against the heroes that win most, so all six are useful.
-const ARENA_STAGE_HERO = { Zarion: 1, Aquaria: 1.13, Terrak: 1.23, Zephir: 0.96, Solarius: 1, Noctaris: 0.93 };
+// Training each level expects: Lv 2 at level 7, one more every 7 levels, Lv 10 from level 63 on.
+const arenaStageTraining = level => Math.min(ARENA_TRAINING.max, 1 + level / 7);
+// How strong the rivals are next to a hero with that training: about 1.13 is an even fight for a careful player.
+const ARENA_STAGE_CURVE = [[1, 0.84], [5, 0.96], [10, 1.095], [15, 1.108], [25, 1.112], [60, 1.115], [100, 1.12], [200, 1.126], [350, 1.131], [500, 1.135]];
+// A hero trained beyond what the level expects also meets tougher rivals: extra training helps, but does not win alone.
+const ARENA_STAGE_EXTRA = 0.033;
+// Rivals (rows) meet each hero (Zarion, Aquaria, Terrak, Zephir, Solarius, Noctaris) with the strength that makes the fight
+// equally hard for all six, so no level is impossible for a hero. Measured by simulation.
+const ARENA_STAGE_MATCH = [
+  [0.996, 1.13, 1.235, 0.975, 0.974, 0.935],
+  [1.017, 1.109, 1.261, 0.978, 0.958, 0.921],
+  [1.007, 1.12, 1.259, 0.98, 0.958, 0.927],
+  [1.029, 1.111, 1.208, 0.974, 0.965, 0.918],
+  [1.005, 1.145, 1.16, 0.952, 1.106, 0.968],
+  [0.999, 1.138, 1.197, 0.95, 1, 0.952],
+  [0.996, 1.094, 1.172, 0.942, 1.071, 0.979],
+  [0.955, 1.049, 1.307, 0.924, 1.071, 0.921],
+  [1.022, 1.105, 1.266, 0.973, 0.96, 0.918],
+  [1.001, 1.143, 1.26, 0.971, 0.954, 0.919]
+];
 function arenaStage(level) {
   const at = ARENA_STAGE_CURVE.findIndex(([n]) => level <= n), [n1, v1] = ARENA_STAGE_CURVE[at], [n0, v0] = ARENA_STAGE_CURVE[Math.max(0, at - 1)];
-  const hard = n1 === n0 ? v1 : v0 + (v1 - v0) * (level - n0) / (n1 - n0);
+  const train = arenaStageTraining(level), hard = (n1 === n0 ? v1 : v0 + (v1 - v0) * (level - n0) / (n1 - n0)) * (1 + (train - 1) * ARENA_TRAINING.hero);
   const boss = level % 10 === 0, decade = Math.floor((level - 1) / 10);
   const many = level > ARENA_WORLD ? 10 : 5;
   const rival = boss ? decade % many : level < 10 ? [0, 1, 0, 2, 1, 3, 2, 4, 3][level - 1] : (level - 1 + decade) % many, base = ARENA_STAGE_BASE[rival];
   const power = 1 + (level - 1) * 0.004;
-  const hp = power * hard * (boss ? 1.04 : 1), hit = power * hard * (boss ? 1.03 : 1);
+  const hp = power * hard * (boss ? 1.025 : 1), hit = power * hard * (boss ? 1.025 : 1);
   const up = ([lo, hi]) => [Math.round(lo * hit), Math.round(hi * hit)];
-  return { ...base, level, rival, boss, power, hp: Math.round(base.hp * hp), d: up(base.d), h: up(base.h),
+  return { ...base, level, rival, boss, power, train, hp: Math.round(base.hp * hp), d: up(base.d), h: up(base.h),
     ...(base.venom ? { venom: base.venom * hit } : {}) };
 }
 // stage: an Adventure level from arenaStage(); without it this is one of the five arena rivals.
 function arenaFight(heroName, rival, seed, training = 1, stage = null) {
-  const up = Math.max(1, Math.min(ARENA_TRAINING.max, training)) - 1, tough = stage ? ARENA_STAGE_HERO[heroName] : 1 + up * ARENA_TRAINING.rival;
+  const up = Math.max(1, Math.min(ARENA_TRAINING.max, training)) - 1, tough = stage ? ARENA_STAGE_MATCH[stage.rival][Object.keys(ARENA_HEROES).indexOf(heroName)] * (1 + Math.max(0, up + 1 - stage.train) * ARENA_STAGE_EXTRA) : 1 + up * ARENA_TRAINING.rival;
   const H = ARENA_HEROES[heroName], E = stage || ARENA_RIVALS[rival], power = (stage ? stage.power : 1 + rival * 0.2) * (1 + up * ARENA_TRAINING.hero);
   const max = Math.round(H.hp * (stage ? stage.power : 1 + rival * 0.25) * (1 + up * ARENA_TRAINING.hero));
   const s = { p: max, e: Math.round(E.hp * tough), max, power, fire: 0, turn: 0, burn: 0, venom: 0, charge: false, over: "" };
@@ -805,7 +820,7 @@ function advDraw(){const g=$('advC').getContext('2d'),w=WORLD[advW],first=advW*A
  $('advWn').textContent=`World ${advW+1}. ${w[0]}`;$('advWp').textContent=`${got} of ${ARENA_WORLD} cleared`;$('advP').disabled=!advW;$('advN').disabled=advW===WORLD.length-1;
  $('advG').innerHTML=[...Array(ARENA_WORLD)].map((_,i)=>{const n=first+i;return `<button data-n="${n}" class="${n<=advDone?'done ':''}${n%10===0?'boss':''}" aria-pressed="${n===advSel}" ${n>advDone+1?'disabled':''} aria-label="Level ${n}${n%10===0?', boss':''}${n<=advDone?', cleared':''}">${n}</button>`}).join('');
  $('advH').innerHTML=Object.keys(HERO).map(k=>`<button data-h="${k}" aria-pressed="${k===advHero}">${HERO[k].n}</button>`).join('');
- const f=advFoe(advSel);$('advT').innerHTML=`<b>${f.boss?'Boss: ':''}${f.n}</b><br>${Math.round(f.hp*ARENA_STAGE_HERO[HERO[advHero].n]).toLocaleString('en-US')} HP${f.id==='sylvara'?', poisons you':f.id==='pyrax'?', heavy blow every 3 turns':f.tip?', '+f.tip:''}`;$('advGo').textContent='Fight level '+advSel;
+ const f=advFoe(advSel);$('advT').innerHTML=`<b>${f.boss?'Boss: ':''}${f.n}</b><br>${f.id==='sylvara'?'Poisons you. ':f.id==='pyrax'?'Heavy blow every 3 turns. ':f.tip?f.tip[0].toUpperCase()+f.tip.slice(1)+'. ':''}Recommended training: Lv. ${Math.round(arenaStageTraining(advSel))}`;$('advGo').textContent='Fight level '+advSel;
  $('advTest').hidden=!ADVT;$('advTest').children[1].textContent='Hero training: '+advTrain}
 async function openFight(){if(adv)return advFight();if(cup)return cupFight();ticket=null;moves="";let seed=crypto.getRandomValues(new Uint32Array(1))[0],note="";
  if(session()){const r=await api("/api/player/arena/start",{hero:H.n,rival:rd,training:true});
