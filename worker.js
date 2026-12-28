@@ -903,6 +903,25 @@ function rollMiningDrops(pickaxe) {
   return { stone, copper, iron, crystal };
 }
 
+// The four Savore Caves. A cave only changes WHICH common material a dig gives: some of the stone units become copper or
+// iron, one for one, so a dig is worth the same number of units everywhere. Crystals and rare finds never change.
+// lv: player level needed; pickaxe: pickaxe level needed (3 gold, 4 diamond). copper/iron: chance for each stone unit.
+const MINE_CAVES = [
+  { name: "Blue Stone Mine", lv: 1, pickaxe: 1, copper: 0, iron: 0 },
+  { name: "Ruby Depths", lv: 5, pickaxe: 1, copper: 0.35, iron: 0 },
+  { name: "Amethyst Cavern", lv: 10, pickaxe: 3, copper: 0.3, iron: 0.15 },
+  { name: "Gold Temple", lv: 20, pickaxe: 4, copper: 0.3, iron: 0.3 }
+];
+const caveOpenFor = (cave, progress) => progress.level >= cave.lv && progress.miners.pickaxe >= cave.pickaxe;
+function caveDrops(cave, drops) {
+  const out = { ...drops };
+  for (let i = 0; i < drops.stone; i++) {
+    const r = randomFloat();
+    if (r < cave.copper) { out.stone--; out.copper++; } else if (r < cave.copper + cave.iron) { out.stone--; out.iron++; }
+  }
+  return out;
+}
+
 // Mining bonus from the number of pickaxes (Phase 2, option A). Server-side only.
 //   multiplier = min(MINING_BONUS_MAX, 1 + log10(1 + pickaxeCount))
 // The bonus adds extra stone, copper and iron (never crystals) on top of the normal roll. The
@@ -957,6 +976,14 @@ async function handlePlayerMine(request, env) {
   const limit = await checkChatRateLimit(env.DB, request, "mine", 40);
   if (!limit.allowed) return json(request, { ok: false, error: "Mining too fast. Wait a moment." }, 429);
 
+  // Which cave (0 to 3). Without it, or from an older page, the first cave.
+  let caveId = 0;
+  const text = await request.text();
+  if (text.length > 256) return json(request, { ok: false, error: "Request too large." }, 413);
+  if (text) { try { const b = JSON.parse(text); if (b && b.cave !== undefined) caveId = b.cave; } catch { return json(request, { ok: false, error: "Invalid JSON body." }, 400); } }
+  if (!Number.isInteger(caveId) || caveId < 0 || caveId >= MINE_CAVES.length) return json(request, { ok: false, error: "Unknown cave." }, 400);
+  const cave = MINE_CAVES[caveId];
+
   for (let attempt = 0; attempt < 3; attempt++) {
     const row = await env.DB.prepare(
       "SELECT progress_json, version FROM player_progress WHERE wallet_address = ?"
@@ -964,6 +991,7 @@ async function handlePlayerMine(request, env) {
     let progress = null;
     try { progress = row ? sanitizeProgress(JSON.parse(row.progress_json)) : null; } catch {}
     if (!progress) return json(request, { ok: false, error: "Sync your progress first." }, 409);
+    if (!caveOpenFor(cave, progress)) return json(request, { ok: false, error: cave.name + " is still locked." }, 403);
 
     // Stage 2: daily active-mining counter, optional daily limit, and mining XP.
     const s2 = stage2Config(env);
@@ -984,7 +1012,7 @@ async function handlePlayerMine(request, env) {
       progress.xp += 1;
       while (progress.xp >= 100) { progress.xp -= 100; progress.level += 1; }
     }
-    const base = rollMiningDrops(progress.miners.pickaxe);
+    const base = caveDrops(cave, rollMiningDrops(progress.miners.pickaxe));
     const bonus = applyMiningBonus(progress, base, miningBonusConfig(env), Date.now());
     const drops = {
       stone: base.stone + bonus.extra.stone,
