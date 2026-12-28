@@ -114,11 +114,28 @@ canvas{display:block;width:100%;image-rendering:pixelated}
 @keyframes up{0%{transform:translate(-50%,10px) scale(.5)}18%{transform:translate(-50%,-12px) scale(1.2)}70%{opacity:1}100%{transform:translate(-50%,-46px);opacity:0}}
 #end{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;background:#150c26cc;text-align:center;padding:16px}
 #end[hidden]{display:none}#end h2{margin:0;font-size:46px;line-height:1.05;color:var(--gold)}#end p{margin:0;max-width:30ch}
+/* Victory: full screen, the hero in full light, nothing on top of it */
+#end:not(.w) :is(#endC,#endL,#endS,#endN,#winC,#winH){display:none}
+#end.w{position:fixed;z-index:30;display:flex;flex-direction:column;align-items:center;gap:4px;background:#170c2b;padding:max(10px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom));overflow:hidden}
+#end.w[hidden]{display:none}#end.w>*{position:relative}
+#end.w #winC{display:block;position:absolute;inset:0;width:100%;height:100%}
+#end.w #endL{display:block;font:700 17px/1 var(--ser);color:#ffdf94;letter-spacing:.06em}
+#end.w h2{font-size:clamp(50px,16vw,68px);line-height:.95;color:#ffe08a;text-shadow:0 3px #8a4a16,0 6px #2a1206}
+#end.w #endS{display:block;white-space:pre-line;text-wrap:balance;margin:4px 0 0;font-weight:700;font-size:18px;line-height:1.15;color:#fff;text-shadow:0 2px #170c2b}
+#end.w #winH{flex:1;min-height:120px;width:100%}
+#end.w #endN{display:block;font:700 22px/1.1 var(--ser);color:#fff;text-shadow:0 2px #170c2b}#endN small{font:700 16px/1 "Alegreya Sans",sans-serif;color:var(--gold)}
+#end.w #endC{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;width:100%;margin:4px 0 2px}#end.w #endC[hidden]{display:none}
+#endC span{flex:1 1 72px;max-width:120px;display:grid;align-content:start;justify-items:center;gap:1px;padding:7px 4px 8px;background:#2a1445e6;box-shadow:inset 0 0 0 2px #a274e0,inset 0 -5px #6a4a9c;font-size:15px;line-height:1.05;color:#e4d8f5}
+#endC b{font:700 25px/1 var(--ser);color:#fff}#endC svg{width:24px;height:24px}
+#end.w #endR{color:#fff;font-size:16px;text-shadow:0 2px #170c2b}#end.w.c #endR{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#end.w #endP{font-size:16px;line-height:1.2;color:#e4d8f5;text-shadow:0 2px #170c2b;max-width:36ch}
+#end.w .go{width:100%;max-width:440px;flex-wrap:nowrap;margin-top:6px}#end.w .go button{flex:1;min-height:56px}#end.w .go #again{flex:1.5;font-size:22px}
+@media(max-height:600px){#end.w h2{font-size:42px}#endC svg{display:none}#end.w #endL{display:none}}
 #again{min-height:52px;padding:0 24px;background:var(--gold);color:#2a1604;font-weight:700;font-size:20px;box-shadow:inset 0 -5px #b87a22}
 #msg{margin:0;min-height:50px;display:grid;place-content:center;text-align:center;font-size:18px}
 </style>
 <div id="arena"><canvas id="c" width="300" height="264" role="img" aria-label="Your hero and the rival face to face in the arena"></canvas>
-<div id="end" hidden><h2 id="endT"></h2><p id="endP"></p><p id="endR"></p><div><button id="again">Fight again</button><button id="other">Change hero</button></div></div></div>
+<div id="end" hidden><canvas id="winC" aria-hidden="true"></canvas><span id="endL">SAVO LEGENDS</span><h2 id="endT"></h2><p id="endS"></p><i id="winH"></i><span id="endN"></span><div id="endC" aria-hidden="true"></div><p id="endR"></p><p id="endP"></p><div class="go"><button id="again">Fight again</button><button id="other">Change hero</button></div></div></div>
 <p id="msg" aria-live="polite"></p>
 <style>
 .fuel{display:flex;align-items:center;gap:8px;font-size:16px;color:var(--soft)}
@@ -777,7 +794,7 @@ async function advFight(){const me=S,n=adv.level;ticket=null;moves="";let seed=c
 const advTitle=n=>(arenaStage(n).boss?'Boss in ':'')+WORLD[worldOf(n)][0];
 async function advClaim(){const mine=moves,n=adv.level;if(!ticket){advDone=Math.max(advDone,n);advKeep();return""}
  for(let i=0;i<3;i++){const r=await api("/api/player/arena/adventure-finish",{moves:mine});
-  if(r.status===200&&r.data.ok){advDone=r.data.result.cleared;return r.data.result.prize?"You won "+prizeText(r.data.result.prize)+"!"+(r.data.result.points?` +${r.data.result.points} ranking points.`:""):""}
+  if(r.status===200&&r.data.ok){won=r.data.result;advDone=won.cleared;return r.data.result.prize?"You won "+prizeText(r.data.result.prize)+"!"+(r.data.result.points?` +${r.data.result.points} ranking points.`:""):""}
   if(r.status&&r.status!==429&&r.status<500){const q=await api("/api/arena/status");if(q.data.adventure)advDone=q.data.adventure.cleared;return advDone>=n?"Level saved.":"The server could not confirm this level."}await wait(1500*(i+1))}
  return"The level could not be saved. Check your connection."}
 const ADVT=window.SAVO_ADVENTURE_TEST===true;let advTrain=1,advW=0,advSel=1,advHero='zarion';try{const h=localStorage.getItem('savoAdvHero');if(HERO[h])advHero=h}catch{}
@@ -800,9 +817,10 @@ async function openFight(){if(adv)return advFight();if(cup)return cupFight();tic
  Eng=arenaFight(H.n,rd,seed,lvl);$('prize').textContent=note;
  if(S.turn===0&&!S.over){MAX.p=S.p=Eng.max;MAX.e=S.e=Eng.e;labels(Eng.power);
   $('lv').textContent=`Rival ${rd+1} of ${rivals}`+(lvl>1?`. Trained Lv. ${lvl}: +${Math.round((lvl-1)*ARENA_TRAINING.hero*100)}% ATK and HP`:'');hud()}}
-async function claim(){if(adv)return advClaim();if(cup)return`+${cup.v.gained} points. This run: ${cup.v.runPoints.toLocaleString('en-US')} points.`;if(!ticket)return"";const mine=moves;
+let won=null; // the server's answer: prize and ranking points of this victory
+async function claim(){won=null;if(adv)return advClaim();if(cup)return`+${cup.v.gained} points. This run: ${cup.v.runPoints.toLocaleString('en-US')} points.`;if(!ticket)return"";const mine=moves;
  for(let i=0;i<3;i++){const r=await api("/api/player/arena/finish",{moves:mine});
-  if(r.status===200&&r.data.ok)return r.data.result.prize?"You won "+prizeText(r.data.result.prize)+"!"+(r.data.result.points?` +${r.data.result.points} ranking points.`:""):"Prize already won today.";
+  if(r.status===200&&r.data.ok)won=r.data.result;if(won)return won.prize?"You won "+prizeText(r.data.result.prize)+"!"+(r.data.result.points?` +${r.data.result.points} ranking points.`:""):"Prize already won today.";
   if(r.status&&r.status!==429&&r.status<500)return i?"Check your prize in SAVO LEGENDS.":"The server could not confirm this prize.";await wait(1500*(i+1))}
  return"The prize could not be confirmed. Check your connection."}
 
@@ -818,9 +836,39 @@ function hurt(f,n,big,guard){const k=f.k==='z'?'p':'e';S[k]=Math.max(0,S[k]-n);i
 async function finishFight(win){S.over=win?'win':'lose';darkTo=0;
  if(win){play(F.k,'lose');for(let i=0;i<3;i++)spark(F.k.bx+rnd(-14,14),GY-rnd(6,40),22,E().fx,1.5,.12,5);shake=8;snd(120,30,.7,'sawtooth',.16);say(`${E().n} is defeated!`);await wait(900);play(F.z,'win');[523,659,784].forEach((f,i)=>setTimeout(()=>snd(f,f,.18),i*130));await wait(500)}
  else{play(F.z,'lose');say(H.n+' falls.');snd(300,60,.8)}
- const won=win?claim():"";await wait(1300);$('endR').textContent='';let late=win&&setTimeout(()=>say('Saving your victory...'),1500);const prize=await Promise.resolve(won).catch(()=>'Your victory could not be checked. Reload the page.');clearTimeout(late);$('endR').textContent=prize;$('endT').textContent=win?(rd===rivals-1?'Champion!':'Victory!'):'Defeat';
+ const asked=win?claim():"";await wait(1300);$('endR').textContent='';let late=win&&setTimeout(()=>say('Saving your victory...'),1500);const prize=await Promise.resolve(asked).catch(()=>'Your victory could not be checked. Reload the page.');clearTimeout(late);$('endR').textContent=prize;$('endT').textContent=win?(rd===rivals-1?'Champion!':'Victory!'):'Defeat';
  $('endP').textContent=win?rd===rivals-1?`${H.n} beat all ${rivals} rivals and is now an Arena legend.`:`${H.n} grows stronger: more HP and more damage. Next up: ${(FOE[rd+1]||FOE[0]).n}.`:`You dealt ${S.dealt} damage to ${E().n}. Defend when it charges: the next hit is the heavy one.`;
- $('again').textContent=win?(rd===rivals-1?'Start over':'Next rival'):'Fight again';if(cup){$('endP').textContent=win?rd===rivals-1?`${H.n} beat all ${rivals} rivals. What a run!`:`Next up: ${(FOE[rd+1]||FOE[0]).n}.`:`Your run ends here with ${cup.v.runPoints.toLocaleString('en-US')} points. Your next run opens tomorrow (UTC).`;if(!win||rd===rivals-1)$('again').textContent='See the table'}$('other').hidden=!!cup;if(adv){const n=adv.level,last=n===ARENA_LEVELS;$('endT').textContent=win?last?'Champion!':'Victory!':'Defeat';if(win){$('endP').textContent=last?`${H.n} cleared all ${ARENA_LEVELS} levels!`:`Level ${n} cleared. ${n%ARENA_WORLD===0?'New world: '+WORLD[worldOf(n+1)][0]:'Next up: '+advFoe(n+1).n}.`}$('again').textContent=win&&!last&&advDone>=n?'Next level':'Fight again';$('other').textContent='All levels'}$('end').hidden=false;$('again').focus({preventScroll:true});S.busy=false;hud()}
+ $('again').textContent=win?(rd===rivals-1?'Start over':'Next rival'):'Fight again';if(cup){$('endP').textContent=win?rd===rivals-1?`${H.n} beat all ${rivals} rivals. What a run!`:`Next up: ${(FOE[rd+1]||FOE[0]).n}.`:`Your run ends here with ${cup.v.runPoints.toLocaleString('en-US')} points. Your next run opens tomorrow (UTC).`;if(!win||rd===rivals-1)$('again').textContent='See the table'}$('other').hidden=!!cup;if(adv){const n=adv.level,last=n===ARENA_LEVELS;$('endT').textContent=win?last?'Champion!':'Victory!':'Defeat';if(win){$('endP').textContent=last?`${H.n} cleared all ${ARENA_LEVELS} levels!`:`Level ${n} cleared. ${n%ARENA_WORLD===0?'New world: '+WORLD[worldOf(n+1)][0]:'Next up: '+advFoe(n+1).n}.`}$('again').textContent=win&&!last&&advDone>=n?'Next level':'Fight again';$('other').textContent='All levels'}if(win)showWin();$('end').hidden=false;$('again').focus({preventScroll:true});S.busy=false;hud()}
+/* Victory screen. The hero's box inside its 192x160 frame in the victory animation: left, top, right (feet at 152). */
+const WINB={zarion:[25,44,128],aquaria:[28,31,131],terrak:[21,50,138],zephir:[13,18,134],solarius:[19,17,134],noctaris:[15,33,152]};
+function showWin(){const z=won&&won.prize,n=adv?adv.level:0,last=adv?n===ARENA_LEVELS:rd===rivals-1,world=n&&n%ARENA_WORLD===0,lv=ticket&&ticket.training>1?ticket.training:adv&&ADVT&&advTrain>1?advTrain:0,ic=(p,c)=>`<svg viewBox="0 0 24 24" fill="${c}"><path d="${p}"/></svg>`;
+ $('endS').textContent=(adv?`Level ${n}. ${WORLD[worldOf(n)][0]}\n`:cup?`KLV Cup, rival ${rd+1} of ${rivals}\n`:`Rival ${rd+1} of ${rivals}\n`)+(adv&&adv.stage.boss?'Boss ':'')+`${E().n} defeated!`;
+ if(world&&!last)$('endT').textContent='World clear!';
+ $('endN').innerHTML=`${H.n}${lv?` <small>Trained Lv. ${lv}</small>`:''}`;
+ if(adv&&!last)$('endP').textContent=world?`New world: ${WORLD[worldOf(n+1)][0]}`:`Next up: ${advFoe(n+1).n}`;else if(!last)$('endP').textContent=`Next up: ${(FOE[rd+1]||FOE[0]).n}`;
+ const c=z?[[z.xp,'XP','M12 1l3 8h8l-6.500 5 2.500 9-7-5.500L5 23l2.500-9L1 9h8z','#7dd3ff'],[z.crystals,z.crystals===1?'crystal':'crystals','M12 1l7 8-7 14L5 9z','#d08bff'],z.commonChests&&[z.commonChests,z.commonChests===1?'chest':'chests','M3 6h18v5h-7v3h-4v-3H3zM3 13h5v3h8v-3h5v7H3z','#e0a04a'],won.points&&[won.points,'ranking points','M6 2h12v2h4c0 5-2 8-6 8l-3 3v3h4v4H7v-4h4v-3l-3-3C4 12 2 9 2 4h4z','#f6c453']].filter(Boolean):[];
+ $('endC').innerHTML=c.map(([v,l,p,k])=>`<span>${ic(p,k)}<b>+${v}</b>${l}</span>`).join('');$('endC').hidden=!c.length;
+ if(!c.length&&!$('endR').textContent)$('endR').textContent=session()?'You already won this prize.':ADVT?'Test version. No prizes here.':'Not signed in: no prizes this time.';
+ $('end').className=c.length?'w c':'w';document.documentElement.style.overflow='hidden';winT=performance.now();requestAnimationFrame(winLoop)}
+let winT=0,winL=0;
+function winLoop(now){const el=$('end');if(el.hidden||!el.classList.contains('w'))return;requestAnimationFrame(winLoop);if(now-winL<32)return;winL=now;
+ const t=calm?2000:Math.max(0,now-winT),c=$('winC'),vw=el.clientWidth,vh=el.clientHeight,h=$('winH'),y0=h.offsetTop,y1=y0+h.offsetHeight,b=WINB[H.id];if(!vw||!vh)return;
+ const k=Math.max(1.2,Math.min(vw*.98/(b[2]-b[0]),(y1-y0-2)/(152-b[1]),4.2)),w=Math.ceil(vw/k),ht=Math.ceil(vh/k);if(c.width!==w||c.height!==ht){c.width=w;c.height=ht}
+ const g=c.getContext('2d'),fy=Math.round((y1-4)/k),cx0=w/2,mid=fy-45;g.imageSmoothingEnabled=false;
+ // scene, with the floor under the hero's feet
+ const wb=worldBg(),src=wb?WIM:BG[adv?0:rd],r=src===WIM?1:src.width/W,sx=Math.max(1,(fy+8)/GY,w/W),oy=fy-GY*sx+4;
+ g.fillStyle='#170c2b';g.fillRect(0,0,w,ht);g.drawImage(src,(src===WIM?(wb-1)*W:0),0,W*r,VH*r,Math.round((w-W*sx)/2),Math.round(oy),Math.round(W*sx),Math.round(VH*sx));
+ g.fillStyle='#170c2b8c';g.fillRect(0,0,w,ht);
+ // rays of light
+ const L=Math.hypot(w,ht),n=12,a0=t/9000;g.save();g.globalCompositeOperation='lighter';g.fillStyle=H.fx[2];g.globalAlpha=.26*Math.min(1,t/500);for(let i=0;i<n;i++){const a=a0+i*Math.PI*2/n;g.beginPath();g.moveTo(cx0,mid);g.lineTo(cx0+Math.cos(a)*L,mid+Math.sin(a)*L);g.lineTo(cx0+Math.cos(a+.24)*L,mid+Math.sin(a+.24)*L);g.fill()}
+ const R=62,q=g.createRadialGradient(cx0,mid,4,cx0,mid,R);q.addColorStop(0,H.fx[1]);q.addColorStop(1,'transparent');g.globalAlpha=.5;g.fillStyle=q;g.fillRect(cx0-R,mid-R,R*2,R*2);g.restore();
+ // darker behind the texts, so they read well over any world
+ for(const [a,z,f] of [[0,y0/k,1],[y1/k,ht,0]]){const q=g.createLinearGradient(0,a,0,z);q.addColorStop(f?.6:.0,f?'#170c2bb0':'#170c2b80');q.addColorStop(f?1:.3,f?'#170c2b00':'#170c2be0');g.fillStyle=q;g.fillRect(0,a,w,z-a)}
+ g.fillStyle='#120820b0';g.fillRect(Math.round(cx0-26),fy-1,52,3);g.fillRect(Math.round(cx0-20),fy-2,40,5);
+ // hero
+ const at0=atlas();if(loaded(at0)){const [row,col]=calm?[5,3]:SEQ.win(t),x=Math.round(cx0-(b[0]+b[2])/2),y=fy-150-(calm?0:Math.round(Math.max(0,1-t/260)*10));g.drawImage(at0,col*192,row*160,192,160,x,y,192,160)}
+ // confetti
+ if(!calm){const cs=[H.fx[0],H.fx[1],H.fx[2],'#f6c453','#a66bff'];for(let i=0;i<34;i++){const v=.016+(i*7%10)*.0016,top=y0/k,y=top+(t*v+i*53)%((y1-y0)/k-4),x=((i*37.700)%w+Math.sin(t/600+i)*4+w)%w;if(t<i*40)continue;g.fillStyle=cs[i%5];g.fillRect(x|0,y|0,Math.sin(t/160+i)>0?2:1,2)}}}
 async function act(kind){if(S.busy||S.over)return;const mv={atk:'a',def:'d',king:'k'}[kind],was=S;if(!Eng||(mv==='k'&&S.fire<3))return;S.busy=true;hud();const ev=await Eng.step(mv);if(S!==was)return;if(!ev){S.busy=false;hud();return}moves+=mv;S.turn++;S.turnBy='z';let guard=false;hud();
  const now=()=>performance.now(),X=F.k.bx,fx=o=>rings.push({t0:now(),...o});
  const heal=n=>{n=Math.min(n,MAX.p-S.p);if(n>0){S.p+=n;num(F.z,n,'heal','+');spark(F.z.bx,GY-20,12,['#7dff9a','#d6ffe0'],.7,-.04);hud()}};
@@ -861,7 +909,7 @@ function labels(k){$('atkT').textContent='Damage '+rg(H.d,k)+H.at;$('kingT').tex
 async function entrance(me){const G=['#fffbe0','#ffd460','#e6a02c','#b06a1a'],fx=o=>rings.push({t0:performance.now(),...o});say(`${H.n} has arrived!`);darkTo=.6;snd(220,880,.7,'triangle',.09);await wait(260);if(S!==me)return;
  fx({type:'column',x:F.z.bx,d:1100,cs:G});for(let i=0;i<4;i++){spark(F.z.bx,GY-8-i*12,9,G,.9,-.04,5);await wait(110);if(S!==me)return}
  F.z.show=true;fx({type:'ring',x:F.z.bx,y:GY,r:80,d:520,c1:G[1]});fx({type:'ring',x:F.z.bx,y:GY,r:50,d:380,c1:G[0]});shake=5;play(F.z,'win');[523,659,784,1047].forEach((f,i)=>setTimeout(()=>snd(f,f,.2),i*110));spark(F.z.bx,GY-24,34,G,1.4,.05,4);darkTo=0;await wait(1050);if(S===me){F.z.anim=null;intro()}}
-function round(d){cap();S={...fresh(),...d};F.z.anim=F.k.anim=null;F.k.show=true;parts.length=rings.length=0;dark=darkTo=aura=0;$('end').hidden=true;
+function round(d){cap();S={...fresh(),...d};F.z.anim=F.k.anim=null;F.k.show=true;parts.length=rings.length=0;dark=darkTo=aura=0;$('end').hidden=true;$('end').className='';document.documentElement.style.overflow='';
  preload(rd);if(adv){if(adv.level<ARENA_LEVELS)preload(arenaStage(adv.level+1).rival)}else if(rd+1<rivals)preload(rd+1);$('ttl').textContent=adv?`Level ${adv.level}`:H.n+' vs '+E().n;$('pName').textContent=H.n;$('eName').textContent=adv?FOE[rd].n:E().n;$('lv').textContent=adv?advTitle(adv.level):`Rival ${rd+1} of ${rivals}`;
  $('kingN').textContent=H.sp;labels(LV());
  intro();S.busy=true;$('prize').textContent='';const me=S;const now0=performance.now(),grand=!d&&!calm&&H.skin==='l'&&(adv?adv.stage.boss:rd===0);if(!calm){foeT=now0;walkT=grand?-1e9:now0}F.z.show=!grand;if(grand)entrance(me);Promise.all([openFight(),wait(calm?0:grand?2100:1100)]).then(()=>{if(S===me){S.busy=false;hud()}});hud()}
@@ -881,7 +929,7 @@ const SW=ico('M22 2l-1 6L10 18l3 3-2 2-3-3-4 4-3-3 4-4-3-3 2-2 3 3L17 3z','#f0d3
 $('pick').innerHTML=Object.entries(HERO).map(([k,h])=>`<button data-h="${k}" style="--rc:${RC[h.r]};${h.r==='L'?'--e1:#b5701e;--e2:#ffd36a':'--e1:#4a2b7c;--e2:#a274e0'}"><div><img alt="" src="${$('art-'+k).textContent.trim()}"><strong>${h.n}</strong><em>${R0[h.r]}</em><p>${ico(...EL[k])}${h.el}</p><p><span>${SW}ATK <b>${h.atk}</b></span><span>${HT}HP <b>${h.hp}</b></span></p><small>${h.note}</small></div></button>`).join('');
 const pickDraw=()=>{};
 function enter(k,d,n=0){H=dressed(k);F.z.show=true;rd=n;playing=true;$('pick').hidden=$('logo').hidden=$('menu').hidden=true;$('cupB').hidden=$('whoP').hidden=true;who();$('back').textContent=adv?'All levels':cup?'Leave (your run is saved)':'Change hero';$('fight').hidden=false;round(d);scrollTo(0,0)}
-function leave(){if(S.busy)return;const was=adv;playing=false;cup=adv=null;$('other').textContent='Change hero';if(was){rd=0;showAdv()}$('other').hidden=false;$('fight').hidden=true;$('pick').hidden=$('logo').hidden=$('menu').hidden=$('whoP').hidden=false;who();askCup();$('ttl').textContent='Hero roster';scrollTo(0,0)}
+function leave(){if(S.busy)return;$('end').hidden=true;$('end').className='';document.documentElement.style.overflow='';const was=adv;playing=false;cup=adv=null;$('other').textContent='Change hero';if(was){rd=0;showAdv()}$('other').hidden=false;$('fight').hidden=true;$('pick').hidden=$('logo').hidden=$('menu').hidden=$('whoP').hidden=false;who();askCup();$('ttl').textContent='Hero roster';scrollTo(0,0)}
 let dk=null,dm=null;
 function showDress(k){dk=k;dm=null;$('dress').hidden=false;$('dressH').textContent=HERO[k].n;dressDraw();$('dressG').focus({preventScroll:true});requestAnimationFrame(dressLoop)}
 function dressDraw(){const o=outfit(dk);$('dress').firstElementChild.style.setProperty('--k',OR[o][1]);$('dressT').innerHTML=`<b>${OR[o][0]}</b><br>${o?ON[dk]['crel'.indexOf(o)]+' outfit. ':''}${o==='l'?'Special entrance and golden hits.':o==='e'?'Hits with their own effects.':'Same strength with every outfit.'}`;
