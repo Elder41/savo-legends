@@ -17,7 +17,7 @@ BASE = [("crystals_5", "5 crystals", "game", 21.28, None), ("savo_10", "10 SAVO"
 def slices(extra=False):
     out = [{"key": k, "label": l, "kind": kind, "chance": c, "fallback": f} for k, l, kind, c, f in BASE]
     if extra:
-        out.insert(5, {"key": "klv", "label": "20 KLV", "kind": "klv", "chance": 4, "fallback": "10 crystals"})
+        out.insert(5, {"key": "klv", "label": "100 KLV", "kind": "klv", "chance": 4, "fallback": "10 crystals"})
         out.insert(8, {"key": "nft", "label": "NFT", "kind": "nft", "chance": 2, "fallback": "25 crystals"})
     return out
 now = lambda: int(time.time())
@@ -26,7 +26,7 @@ def status(auth):
     if not srv["open"]: return {"ok": True, "open": False}
     out = {"ok": True, "open": True, "testMode": False, "slices": slices(srv["extra"]),
            "pools": {"day": "2026-12-07", "savo": {"total": "1000", "used": "360", "left": "640"},
-                     "klv": {"total": "100", "used": "20", "left": "80"} if srv["extra"] else None,
+                     "klv": {"total": "2000", "used": "300", "left": "1700"} if srv["extra"] else None,
                      "nft": {"dailyLimit": 1, "wonToday": 0, "available": [{"name": "<img src=x onerror=window.__xss=1>", "category": "hero"}]} if srv["extra"] else None},
            "payouts": {"automatic": True, "paused": False}, "rules": {"cooldownHours": 24, "minMineActions": 50, "onePerDay": True}}
     if auth:
@@ -119,7 +119,7 @@ with sync_playwright() as p:
     srv["extra"] = True; srv["canSpin"] = True
     pg.evaluate("savoLuckyWheel.refresh()"); pg.wait_for_timeout(400)
     ok("10 slices with KLV and NFT", pg.evaluate("document.querySelectorAll('#lwRot path.lwSlice').length") == 10 and "KLV" in pg.evaluate("document.getElementById('lwRot').textContent"))
-    ok("KLV and NFT pools shown", "80" in T("lwPools") and "NFT prizes available" in T("lwPools"))
+    ok("KLV and NFT pools shown", "1700" in T("lwPools").replace(",", "") and "NFT prizes available" in T("lwPools"))
     ok("server text is never run as HTML", not pg.evaluate("window.__xss === 1") and pg.evaluate("document.querySelectorAll('#lwScreen img').length") == 0)
     shot("lucky_wheel_5_klv_nft.png")
     srv["spin"] = {"slice": "crystals_5", "kind": "game", "label": "5 crystals", "note": None}
