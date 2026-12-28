@@ -24,8 +24,13 @@ new_sqlite_classes = ["RewardSigner"]
 REWARD_WALLET_ADDRESS = "klv1zaqzl590ucyrjhv3k4vk3t890zd5ecc4084w7d022sne7fy775fqx92wst"
 KLEVER_CHAIN_ID = "108"
 # SAVO (3 decimals: 1 SAVO = 1000 units). Defaults in code: 100 SAVO per payout, 1,000 SAVO per day.
-# KLV and NFTs stay OFF until these are set (0 = off):
-# SIGNER_KLV_MAX_PER_PAYOUT_UNITS, SIGNER_KLV_DAILY_CAP_UNITS, SIGNER_KLV_PER_WALLET_DAY_UNITS
+# KLV (6 decimals), approved by the owner on 2026-12-28 for the Lucky Wheel: 100 KLV per payout, 2,200 KLV
+# a day in total, 200 KLV a day per wallet. The game never gives more than 2,000 KLV a day; the margin is for
+# prizes won just before midnight UTC and paid after it. To turn KLV payouts off: remove the game's prize first.
+SIGNER_KLV_MAX_PER_PAYOUT_UNITS = "100000000"
+SIGNER_KLV_DAILY_CAP_UNITS = "2200000000"
+SIGNER_KLV_PER_WALLET_DAY_UNITS = "200000000"
+# NFTs stay OFF until these are set (0 = off):
 # SIGNER_NFT_COLLECTIONS, SIGNER_NFT_DAILY_CAP, SIGNER_NFT_PER_WALLET_DAY
 # Emergency stop: set SIGNER_PAUSED = "true".
 
