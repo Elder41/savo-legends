@@ -732,7 +732,7 @@ body.kgOn .kgHome{display:none}
     <b class="kgPickT">Choose a battle</b>
     <button type="button" class="kgPickBtn" data-pick="hero"><span>Hero Battle</span><small>Fight with your hero</small></button>
     <button type="button" class="kgPickBtn fl" data-pick="fighting"><span>SAVO Fighting Legends</span><small>New · martial-arts team fights · free to play, no rewards</small></button>
-    <button type="button" class="kgPickBtn pa" data-pick="arena"><span>Pixel Arena</span><small>New · beat three rivals · daily prizes: XP, crystals and a chest</small></button>
+    <button type="button" class="kgPickBtn pa" data-pick="arena"><span>Pixel Arena</span><small>Weekly KLV Cup · 500 Adventure levels · daily prizes</small></button>
     <button type="button" class="kgPickBtn sd" data-pick="swamp"><span>Swamp Defense</span><small>New · defend the cabin from the crocodiles (practice prototype)</small></button>
     <button type="button" class="kgPickX" data-pick="close" aria-label="Close">Close</button>
   </div></div>
@@ -868,7 +868,7 @@ body.kgOn .kgHome{display:none}
     <div class="row" style="margin-top:12px"><button class="btn primary" data-move="attack">⚔️ Attack</button><button class="btn" data-move="defend">🛡️ Defend</button><button class="btn" data-move="skill">✨ Special Skill</button><button class="btn" data-move="reset">↻ Restart</button></div>
     <div class="log" id="battleLog">Choose a move to begin.</div>
     <p class="notice">Practice only. Battles do not transfer tokens or issue blockchain rewards.</p>
-    <a class="hbArena" href="assets/fighting/pixel-arena.html"><b>Play Pixel Arena</b><small>Three new rivals and daily prizes</small></a>
+    <a class="hbArena" href="assets/fighting/pixel-arena.html"><b>Play Pixel Arena</b><small>Weekly KLV Cup, Adventure and daily prizes</small></a>
   </section>
 
   <section id="chests" class="panel hidden">
@@ -958,7 +958,7 @@ body.kgOn .kgHome{display:none}
       <p class="muted" id="csText"></p>
       <p id="csMe" role="status"></p>
       <button class="btn primary" type="button" id="csTake" hidden></button>
-      <a class="btn" href="assets/fighting/pixel-arena.html" style="display:block;text-align:center;text-decoration:none;margin-top:8px">See the KLV Cup</a>
+      <a class="btn" href="assets/fighting/pixel-arena.html#cup" style="display:block;text-align:center;text-decoration:none;margin-top:8px">See the KLV Cup</a>
     </div>
     <div class="card" style="margin-top:12px">
       <h3 class="title">How the mining bonus works</h3>
@@ -4270,7 +4270,7 @@ restoreSession();
     [1, "ranking", "🏆", "Ranking", "Player rankings.", "Clasificación de jugadores."],
     [1, "shop", "🛒", "Shop", "Pickaxe packs paid in KLV. More pickaxes give a mining bonus, up to a limit. You can also earn pickaxes by playing.", "Paquetes de picos pagados con KLV. Más picos dan un bonus de minería, hasta un límite. También se ganan picos jugando."],
     [2, "chests", "🎁", "Chests", "Earn chests by playing. They give game items, not tokens.", "Gana cofres jugando. Dan objetos del juego, no tokens."],
-    [2, "tournaments", "🏅", "Tournaments", "Official tournaments and their prize information.", "Torneos oficiales e información de sus premios."],
+    [2, "tournaments", "🏅", "Tournaments", "The weekly KLV Cup and other official tournaments, with their prizes.", "La KLV Cup semanal y otros torneos oficiales, con sus premios."],
     [2, "wheel", "🎡", "Lucky Wheel", "One free spin every 24 hours. SAVO prizes after 50 mining actions on 3 days.", "Un giro gratis cada 24 horas. Premios en SAVO tras 50 acciones de minería en 3 días."],
     [3, "craft", "⚒️", "Crafting (Forge)", "Craft and upgrade pickaxes with your materials.", "Fabrica y mejora picos con tus materiales."],
     [3, "upgrades", "⭐", "Upgrades", "Train your hero.", "Entrena a tu héroe."],
@@ -4316,7 +4316,7 @@ restoreSession();
     ranking: () => { if (window.savoRankings) window.savoRankings.open(); else openTab("miners"); },
     shop: () => openTab("shop"),   // pickaxe packs (KLV)
     chests: () => openTab("chests"),
-    tournaments: () => openTab("rewards", "tournamentList"),
+    tournaments: () => { if (cupTotal) location.href = "assets/fighting/pixel-arena.html#cup"; else openTab("rewards", "tournamentList"); },
     wheel: () => {
       const entry = $("lwEntry"), btn = $("lwOpen");
       if (entry && !entry.classList.contains("hidden") && btn) btn.click();
@@ -4498,6 +4498,20 @@ restoreSession();
     if (wheelCard) wheelCard.dataset.badge = entry && !entry.classList.contains("hidden") ? "!" : "";
     genFit();
   }
+  // KLV Cup: while it is open, the Tournaments card shows this week's prize and opens the cup.
+  let cupTotal = 0;
+  async function refreshCup() {
+    try {
+      const r = await fetch(TOURNAMENT_API.replace("/api/tournaments", "/api/rankings/cup"), { cache: "no-store" }), d = await r.json();
+      cupTotal = r.ok && d && d.ok && d.open && d.pool && Number.isSafeInteger(d.pool.total) && d.pool.total > 0 ? d.pool.total : 0;
+    } catch (e) { return; }
+    if (!cupTotal) return;
+    const card = document.querySelector('#kg .kgCard[data-kg="tournaments"]'), t1 = card.querySelector(".t1"), short = compact(String(cupTotal));
+    t1.textContent = t1.dataset.short = "KLV Cup";
+    card.querySelector(".t2").textContent = short; card.querySelector(".t3").textContent = "Weekly KLV prize";
+    card.dataset.badge = short;
+    card.setAttribute("aria-label", "KLV Cup, this week's prize: " + cupTotal.toLocaleString("en-US") + " KLV");
+  }
   async function refreshMissions() {
     const srv = window.savoServer;
     let n = 0;
@@ -4523,6 +4537,7 @@ restoreSession();
   }
   // The kingdom is the first screen. A link ending in #game opens the classic screens directly.
   if (location.hash === "#game") hideHome(); else showHome();
+  refreshCup();
   // Pixel Arena links here to buy an outfit: ...index.html?outfit=<hero>#outfits
   if (location.hash === "#outfits") { history.replaceState(null, "", location.pathname); window.savoOutfitJump = Date.now(); openTab("shop", "ofCard"); }
   // Every bottom label must fit inside its tile, whatever font size the phone uses.
