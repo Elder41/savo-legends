@@ -284,14 +284,14 @@ test("outfits: the dressing room is offered only to test wallets", async () => {
   assert.equal((await ask(TEST)).data.outfits, true); assert.equal((await ask(MAIN)).data.outfits, undefined); assert.equal((await ask(null)).data.outfits, undefined);
 });
 test("Adventure: gated, in order, replayed by the server, each level pays once", async () => {
-  atNoonUtc(); const db = makeDb(); for (const w of [MAIN, TEST]) seed(db, w, {});
+  atNoonUtc(); const db = makeDb(); for (const w of [MAIN, TEST]) seed(db, w, {}); { const p = prog(db, TEST); p.heroLevels = { ...p.heroLevels, Zarion: 10 }; db.sqlite.prepare("UPDATE player_progress SET progress_json = ? WHERE wallet_address = ?").run(JSON.stringify(p), TEST); }
   const base = { ...OPEN, ARENA_TRAINING_ENABLED: "true", ARENA_TEST_WALLETS: TEST };
   const go = (a, b, w = TEST, e = base) => call(db, w, "POST", "/api/player/arena/adventure-" + a, b, e), st = w => call(db, w, "GET", "/api/arena/status", undefined, base);
   assert.equal((await go("start", { hero: "Terrak", level: 1 }, MAIN)).status, 403); assert.equal((await st(MAIN)).data.adventure, undefined);
   assert.equal((await go("start", { hero: "Terrak", level: 2 })).status, 409); for (const level of [0, 501, 1.5, "1"]) assert.equal((await go("start", { hero: "Terrak", level })).status, 400);
   assert.equal((await go("finish", { moves: "a" })).status, 409);
   const solve = r => { const g = arenaStage(r.level), f = arenaFight(r.hero, g.rival, r.seed, r.training, g); let m = ""; while (!f.over) { const x = f.charge || (f.venom >= 3 && f.fire < 3) ? "d" : f.fire === 3 ? "k" : "a"; f.step(x); m += x; } return [f.over, m]; };
-  const clear = async level => { for (;;) { const s = await go("start", { hero: "Terrak", level }); assert.equal(s.status, 200); const [o, m] = solve(s.data.result); if (o !== "win") continue; clock += 1000; assert.equal((await go("finish", { moves: m })).status, 409); clock += m.length * 2500; const r = await go("finish", { moves: m }); assert.equal(r.status, 200); return r.data.result; } };
+  const clear = async level => { for (;;) { const s = await go("start", { hero: "Zarion", level }); assert.equal(s.status, 200); const [o, m] = solve(s.data.result); if (o !== "win") continue; clock += 1000; assert.equal((await go("finish", { moves: m })).status, 409); clock += m.length * 2500; const r = await go("finish", { moves: m }); assert.equal(r.status, 200); return r.data.result; } };
   for (let n = 1; n <= 10; n++) assert.deepEqual((await clear(n)).prize, n === 10 ? { xp: 25, crystals: 5, commonChests: 0 } : { xp: 5, crystals: 1, commonChests: 0 });
   assert.equal(prog(db, TEST).miners.crystal, 14); assert.equal((await clear(3)).prize, null); assert.equal((await st(TEST)).data.adventure.cleared, 10);
   const up = prog(db, TEST); up.arena.adventure.cleared = 499; await call(db, TEST, "POST", "/api/player/progress", { baseVersion: ver(db, TEST), progress: up }, base); assert.equal(prog(db, TEST).arena.adventure.cleared, 10);
@@ -337,10 +337,10 @@ test("Adventure: five more rivals from world 2 on, each with its own rule", () =
 test("Adventure levels give ranking points once each: 20, boss 100, world boss 300", async () => {
   atNoonUtc(); { const d = new Date(Date.now()); clock += ((8 - d.getUTCDay()) % 7) * 86400000; }   // a Monday
   const db = makeDb(), env = { ...OPEN, ARENA_TRAINING_ENABLED: "true", ARENA_ADVENTURE_ENABLED: "true", ARENA_RANKING_ENABLED: "true" }; seed(db, MAIN, {});
-  const at = cleared => { const p = prog(db, MAIN); p.heroLevels = { ...p.heroLevels, Terrak: 10 }; p.arena = { ...(p.arena || {}), adventure: { cleared, fight: null } }; db.sqlite.prepare("UPDATE player_progress SET progress_json = ? WHERE wallet_address = ?").run(JSON.stringify(p), MAIN); };
+  const at = cleared => { const p = prog(db, MAIN); p.heroLevels = { ...p.heroLevels, Zarion: 10 }; p.arena = { ...(p.arena || {}), adventure: { cleared, fight: null } }; db.sqlite.prepare("UPDATE player_progress SET progress_json = ? WHERE wallet_address = ?").run(JSON.stringify(p), MAIN); };
   const clear = async level => { for (;;) {
-    const s = await call(db, MAIN, "POST", "/api/player/arena/adventure-start", { hero: "Terrak", level }, env); assert.equal(s.status, 200);
-    const r = s.data.result, g = arenaStage(level), f = arenaFight("Terrak", g.rival, r.seed, r.training, g); let m = ""; while (!f.over) { const x = f.charge ? "d" : f.fire === 3 ? "k" : "a"; f.step(x); m += x; }
+    const s = await call(db, MAIN, "POST", "/api/player/arena/adventure-start", { hero: "Zarion", level }, env); assert.equal(s.status, 200);
+    const r = s.data.result, g = arenaStage(level), f = arenaFight("Zarion", g.rival, r.seed, r.training, g); let m = ""; while (!f.over) { const x = f.charge ? "d" : f.fire === 3 ? "k" : "a"; f.step(x); m += x; }
     if (f.over !== "win") continue; clock += m.length * 2500; const e = await call(db, MAIN, "POST", "/api/player/arena/adventure-finish", { moves: m }, env); assert.equal(e.status, 200); return e.data.result;
   } };
   at(0); assert.equal((await clear(1)).points, 20); const again = await clear(1); assert.equal(again.points, undefined); assert.equal(prog(db, MAIN).arena.points, 20);
