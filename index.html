@@ -941,7 +941,7 @@ body.kgOn .kgHome{display:none}
     <div class="card">
       <div class="row"><h3 class="title">Pickaxe packs</h3><span class="tag" id="shopState">Closed</span></div>
       <div id="shopBoard" class="grid"><p class="muted">Loading the shop...</p></div>
-      <div class="log" id="shopStatus" role="status">The shop is not open yet.</div>
+      <div class="log" id="shopStatus" role="status">Checking the shop...</div>
     </div>
     <div class="card" style="margin-top:12px">
       <h3 class="title">How the mining bonus works</h3>
@@ -1963,6 +1963,7 @@ async function loadShop(){
     if(data.mining&&Number(data.mining.bonusMax)>=1&&Number.isSafeInteger(data.mining.dailyCap)){miningRules={bonusMax:Number(data.mining.bonusMax),dailyCap:data.mining.dailyCap};renderPickaxeBonus();
       $("shopBonusInfo").textContent="Bonus per mining action = 1 + log10(1 + pickaxes), up to ×"+miningRules.bonusMax+". Extra materials from the bonus are limited to "+miningRules.dailyCap+" per day; after that you keep mining at your normal rate. 10 pickaxes ≈ ×2.04 · 100 ≈ ×3.00 · 1,000 = ×4.00.";}
     $("shopState").textContent=shopEnabled?(data.testMode?"Test mode":"Open"):"Closed";
+    if(shopEnabled&&/^(Checking the shop|The shop is not open yet|Could not check)/.test($("shopStatus").textContent))$("shopStatus").textContent="The shop is open. Choose a pack and pay from your Klever Wallet.";
     if(shopEnabled&&data.testMode)$("shopStatus").textContent="Test mode: the shop is open only for this wallet. Payments are real KLV.";
     if(!shopEnabled)$("shopStatus").textContent="The shop is not open yet. Prices will be announced soon.";
     const vip=data.vip&&data.vip.active?data.vip:null;
@@ -1984,6 +1985,7 @@ async function loadShop(){
     });
   }catch(error){
     board.textContent="";const p=document.createElement("p");p.className="muted";p.textContent="Could not load the shop: "+(error.message||"connection error");board.appendChild(p);
+    if(/^Checking the shop/.test($("shopStatus").textContent))$("shopStatus").textContent="Could not check the shop. Check your connection and open it again.";
   }
   shopResumePending();
 }
