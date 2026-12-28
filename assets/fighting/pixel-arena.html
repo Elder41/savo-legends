@@ -31,6 +31,7 @@ main{max-width:560px;min-height:100%;margin:auto;padding:12px 16px 20px;display:
 #cupO{text-align:center;color:var(--ink)!important}#cup .note{color:#ffd9a0!important}#cupMe{font-weight:700;color:var(--ink)!important}
 #cupH1{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#cupH1 button{min-height:48px;background:var(--bg);box-shadow:inset 0 0 0 2px var(--line);font-size:17px}#cupH1 button.go{grid-column:1/-1;background:var(--gold);color:#2a1604;font-weight:700;font-size:19px;box-shadow:inset 0 -5px #b87a22}
 #cup ol{list-style:none;margin:0;padding:0}#cup li{display:grid;grid-template-columns:2.2em 1fr auto;gap:8px;align-items:center;min-height:40px;border-top:1px solid var(--line);font-size:17px;font-variant-numeric:tabular-nums}#cup li b:first-child{color:var(--gold)}#cup li.me{color:#7dff9a}#cup li small{color:var(--soft)}
+#cupD{margin-top:16px;border:1px solid var(--line);padding:0 12px}#cupD summary{min-height:48px;display:flex;align-items:center;font-size:18px;font-weight:700;color:var(--gold);cursor:pointer}#cupD summary::after{content:"+";margin-left:auto;font-size:24px}#cupD[open] summary::after{content:"\2212"}#cupD ul{margin:0 0 14px;padding-left:18px}#cupD li{display:list-item;border:0;min-height:0;margin:0 0 8px;font-size:16px;color:var(--soft)}
 #cupR li{grid-template-columns:2.2em 1fr;padding:8px 0;font-size:15px}#cupR li span{overflow-wrap:anywhere}
 #dress{position:fixed;inset:0;z-index:20;display:grid;align-items:end;justify-items:center;background:#0b0616cc}#dress[hidden]{display:none}
 #dress>div{--k:#cfc2e4;width:100%;max-width:520px;max-height:96dvh;overflow:auto;background:var(--panel);border-top:4px solid var(--k);padding:12px 16px 18px}
@@ -164,9 +165,20 @@ canvas{display:block;width:100%;image-rendering:pixelated}
 </main>
 <div id="cup" role="dialog" aria-modal="true" aria-labelledby="cupH" hidden><div><div class="hd"><h2 id="cupH">KLV Cup</h2><button id="cupX">Close</button></div>
 <div class="ad"><span class="l"></span><b></b><span class="t"><i></i></span><span class="l g"></span><span class="l f"></span></div><div id="cupZ"></div><p id="cupO" hidden></p><p id="cupN" class="note"></p>
-<p>One run a day with one hero. Everyone plays at level 1, so training and purchases do not help. The run ends with your first defeat.</p>
+<p>One run a day. Everyone plays the same hero of the day at level 1, so training and purchases do not help. The run ends with your first defeat.</p>
 <p>Each win gives 100 to 500 points, plus up to 100 for the health you have left. <b id="cupT"></b></p>
-<p id="cupMe"></p><div id="cupH1"></div><ol id="cupL"></ol><div id="cupR" hidden><h3>Last week, only you see this</h3><ol id="cupRL"></ol></div></div></div>
+<p id="cupMe"></p><div id="cupH1"></div><ol id="cupL"></ol><details id="cupD"><summary>Official rules</summary><ul>
+<li>Free to enter. No purchase is needed, and buying does not improve your chances.</li>
+<li>For players aged 18 or older. Not valid where the law does not allow it.</li>
+<li>One player, one wallet. Extra wallets and automatic play lose the prize.</li>
+<li>The cup runs from Monday 00:00 UTC to the next Monday 00:00 UTC.</li>
+<li>Your points are the sum of all your daily runs. In a tie, whoever got there first goes ahead.</li>
+<li>To win a prize you need <span id="cupQ"></span>.</li>
+<li id="cupS"></li>
+<li>The SAVO team can play, but does not take prizes.</li>
+<li>The team checks the winners and sends the KLV to the wallet they played with, within 7 days after the cup ends. SAVO LEGENDS never asks for your secret phrase or for a payment to give you a prize.</li>
+<li>Winners are responsible for any taxes on their prize.</li>
+<li>This event is organized by SAVO LEGENDS. Klever is not a sponsor and does not run it.</li></ul></details><div id="cupR" hidden><h3>Last week, only you see this</h3><ol id="cupRL"></ol></div></div></div>
 <div id="dress" role="dialog" aria-modal="true" aria-labelledby="dressH" hidden><div><div class="hd"><h2 id="dressH"></h2><button id="dressX">Close</button></div>
 <canvas id="dressC" width="384" height="320" role="img" aria-label="Your hero wearing the outfit"></canvas><p id="dressT"></p>
 <div id="dressB" role="group" aria-label="Outfits"></div><div id="dressM"><button data-m="attack">Attack</button><button data-m="special">Special</button><button data-m="win">Victory</button></div><a id="dressS" hidden></a><button id="dressG">Fight</button></div></div>
@@ -788,21 +800,22 @@ async function cupFight(){const me=S,r=await api("/api/player/arena/cup-start",{
 async function showCup(){$('cup').hidden=false;$('cupX').focus({preventScroll:true});const el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e},n=x=>x.toLocaleString('en-US');
  $('cupMe').textContent='Loading...';$('cupH1').textContent=$('cupL').textContent=$('cupZ').textContent=$('cupRL').textContent='';$('cupR').hidden=true;
  const r=(await api("/api/rankings/cup")).data;if(!r.ok||!r.open){$('cupMe').textContent='The KLV Cup could not be loaded. Try again.';return}
- drawAd(r);r.prizes.slice(0,3).forEach((z,i)=>{const d=el('div',['1st','2nd','3rd'][i]);d.append(el('b',n(z)+' KLV'));$('cupZ').append(d)});
+ drawAd(r);$('cupQ').textContent=`${r.minDays} days played this week and player level ${r.minLevel}`;$('cupS').textContent=`This week's prize was set before the cup started: ${n(r.pool.total)} KLV. It is ${n(r.pool.base)} KLV plus ${r.pool.percent}% of last week's SAVO shop sales, shared among the top 10.`;
+ r.prizes.slice(0,3).forEach((z,i)=>{const d=el('div',['1st','2nd','3rd'][i]);d.append(el('b',n(z)+' KLV'));$('cupZ').append(d)});
  const more=r.prizes.slice(3),same=more.reduce((g,z,i)=>{const l=g[g.length-1];if(l&&l.z===z)l.b=i+4;else g.push({z,a:i+4,b:i+4});return g},[]);$('cupO').textContent=same.map(g=>`${g.a===g.b?g.a+'th':g.a+'th to '+g.b+'th'}: ${n(g.z)} KLV${g.a===g.b?'':' each'}`).join('. ')+(more.length?'.':'');$('cupO').hidden=!more.length;
  $('cupN').textContent=(r.example?'Test version: these prizes are an example and nothing is paid. ':'')+`To win a prize, play ${r.minDays} days this week and reach player level ${r.minLevel}. The team checks the winners before paying.`;
  const h=Math.max(1,Math.ceil((r.endsAt-Date.now())/36e5));$('cupT').textContent=`New week in ${h>=24?Math.floor(h/24)+'d ':''}${h%24}h.`;
- const go=(k,t,c)=>{const e=el('button',t,c);e.onclick=()=>{$('cup').hidden=true;cup={};enter(k,null,c?r.me.today.rival:0)};$('cupH1').append(e)};
+ const go=(k,t,c)=>{const e=el('button',t,c);e.onclick=()=>{$('cup').hidden=true;cup={};enter(k,null,r.me.today?r.me.today.rival:0)};$('cupH1').append(e)};
  if(!r.me)$('cupMe').textContent='Sign in with Klever Wallet in SAVO LEGENDS to play.';
  else{const t=r.me.today,pos=r.me.rank?`You are #${r.me.rank} with ${n(r.me.points)} points. Days played: ${r.me.days}. `:'';
-  if(t&&t.done)$('cupMe').textContent=pos+`Today's run: ${n(t.points)} points. Your next run opens tomorrow (UTC).`;
+  if(t&&t.done)$('cupMe').textContent=pos+`Today's run: ${n(t.points)} points. Your next run opens tomorrow (UTC), with ${r.tomorrow}.`;
   else if(t){$('cupMe').textContent=pos+'You have a run in progress.';go(t.hero.toLowerCase(),`Continue with ${t.hero}, rival ${t.rival+1}`,'go')}
-  else{$('cupMe').textContent=pos+"Choose a hero for today's run:";for(const k in HERO)go(k,HERO[k].n)}}
- for(const x of r.top){const e=el('li','',x.mine?'me':''),m=el('span',x.tag+(x.mine?' (you)':'')+' ');if(x.prize)m.append(el('small',n(x.prize)+' KLV'));e.append(el('b','#'+x.rank),m,el('b',n(x.points)));$('cupL').append(e)}
- if(r.review){$('cupR').hidden=false;for(const x of r.review.rows){const e=el('li','');e.append(el('b','#'+x.rank),el('span',`${x.wallet} · ${n(x.points)} points · ${x.days} days · Lv ${x.level} · ${x.prize?n(x.prize)+' KLV':x.eligible?'no prize':'does not qualify'}${x.sameNetwork?` · CHECK: ${x.sameNetwork} more wallets on the same network`:''}`));$('cupRL').append(e)}
+  else{$('cupMe').textContent=pos+`Hero of the day: ${r.hero}. Tomorrow: ${r.tomorrow}.`;go(r.hero.toLowerCase(),`Play today's run with ${r.hero}`,'go')}}
+ for(const x of r.top){const e=el('li','',x.mine?'me':''),m=el('span',x.tag+(x.mine?' (you)':'')+' ');if(x.prize)m.append(el('small',n(x.prize)+' KLV'));else if(x.team)m.append(el('small','SAVO team, no prize'));e.append(el('b','#'+x.rank),m,el('b',n(x.points)));$('cupL').append(e)}
+ if(r.review){$('cupR').hidden=false;for(const x of r.review.rows){const e=el('li','');e.append(el('b','#'+x.rank),el('span',`${x.wallet} · ${n(x.points)} points · ${x.days} days · Lv ${x.level} · ${x.prize?n(x.prize)+' KLV':x.team?'SAVO team, no prize':x.eligible?'no prize':'does not qualify'}${x.sameNetwork?` · CHECK: ${x.sameNetwork} more wallets on the same network`:''}`));$('cupRL').append(e)}
   if(!r.review.rows.length)$('cupRL').append(el('p','Nobody played last week.'))}}
-function drawAd(r){const n=x=>x.toLocaleString('en-US'),q=r.pool;if(!q)return;let goal=25000;for(let i=0;goal<=q.total;i++)goal*=[2,2,2.5][i%3];for(const e of document.querySelectorAll('.ad')){const l=e.querySelectorAll('.l');l[0].textContent="This week's prize"+(r.example?' (example)':'');e.querySelector('b').textContent=n(q.total)+' KLV';e.querySelector('i').style.width=q.total/goal*100+'%';
- l[1].textContent=`Next goal: ${n(goal)} KLV`;l[2].textContent='No limit: it grows with every sale in the SAVO shop. Free to play: buying does not help you win.'}}
+function drawAd(r){const n=x=>x.toLocaleString('en-US'),q=r.pool;if(!q)return;const up=r.nextTotal||q.total;let goal=25000;for(let i=0;goal<=up;i++)goal*=[2,2,2.5][i%3];for(const e of document.querySelectorAll('.ad')){const l=e.querySelectorAll('.l');l[0].textContent="This week's prize"+(r.example?' (example)':'');e.querySelector('b').textContent=n(q.total)+' KLV';e.querySelector('i').style.width=up/goal*100+'%';
+ l[1].textContent=`Next week's prize so far: ${n(up)} KLV`;l[2].textContent='No limit: every sale in the SAVO shop this week raises next week\'s prize. Free to play: buying does not help you win.'}}
 async function askCup(){const r=(await api("/api/rankings/cup")).data;$('cupB').hidden=playing||!(r.ok&&r.open);if(r.ok&&r.open)drawAd(r)}
 const advKeep=()=>{if(!session())try{localStorage.setItem('savoAdventure',advDone)}catch{}};
 async function advFight(){const me=S,n=adv.level;ticket=null;moves="";let seed=crypto.getRandomValues(new Uint32Array(1))[0],lvl=ADVT?advTrain:1,note=ADVT?"Test version. No prizes here.":"No prizes until you sign in.";
