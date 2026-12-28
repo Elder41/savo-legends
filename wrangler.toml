@@ -39,6 +39,11 @@ WHEEL_TEST_WALLETS = "klv1egf0ls9utkgxxn2avnuvq5nzau5jzdd483340eaq3zkjgxvdjrvqxv
 WHEEL_REWARDS_WALLET = "klv1zaqzl590ucyrjhv3k4vk3t890zd5ecc4084w7d022sne7fy775fqx92wst"
 # Real SAVO payouts for every winner. Emergency stop: set it to "false".
 WHEEL_PAYOUTS_ENABLED = "true"
+# KLV prizes on the wheel: 100 KLV each, at most 2,000 KLV a day among all players (KLV has 6 decimals).
+# The signer must allow KLV BEFORE this is published: with its KLV limits at 0 it refuses the payout, which
+# goes to "review" and pauses every payout, SAVO too. To turn KLV off: remove both lines.
+WHEEL_KLV_PRIZE_UNITS = "100000000"
+WHEEL_KLV_DAILY_POOL_UNITS = "2000000000"
 # The test-only WHEEL_MIN_MINE_ACTIONS = "0" and WHEEL_MIN_MINE_DAYS = "0" are REMOVED: SAVO prizes now need
 # the defaults, 50 active mining actions on 3 different verified mining days (anti multi-wallet).
 # Anti-abuse (defaults in code, no variable needed): ACTIVE_MINING_DAILY_LIMIT = 500 mining actions per
@@ -95,7 +100,7 @@ SWAMP_WEAPON_PRICES = '{"smg":"25","flamer":"35","harpoon":"50"}'
 #     off, the cron does nothing; now it sends queued prizes.
 # (2) Wheel: OPEN TO EVERYONE (WHEEL_ENABLED = "true", proposal of 2026-12-16). It needs the tables of migration 0004 (applied by the owner in the
 #     D1 console on 2026-12-09; it only adds wheel_* tables). Game prizes are given; SAVO prizes are
-#     paid by the signer (KLV and NFT prizes are not configured).
+#     paid by the signer, KLV prizes too (NFT prizes are not configured).
 # (3) On-chain payouts: ON for every winner who meets the mining requirement. Payouts also need the
 #     REWARD_SIGNER binding, WHEEL_REWARDS_WALLET (above) and a
 #     SIGNER_SHARED_SECRET of at least 32 characters, stored as an encrypted Secret in BOTH Workers
@@ -113,7 +118,7 @@ SWAMP_WEAPON_PRICES = '{"smg":"25","flamer":"35","harpoon":"50"}'
 # actions AND WHEEL_MIN_MINE_DAYS (default 3) verified mining days: a UTC day counts once the server has
 # recorded MINING_DAY_MIN_ACTIONS (default 10) active mining actions on it.
 # WHEEL_SAVO_DAILY_POOL_UNITS defaults to 1,000 SAVO (1000000 units, SAVO has 3 decimals).
-# KLV prizes stay off until WHEEL_KLV_PRIZE_UNITS and WHEEL_KLV_DAILY_POOL_UNITS are set; NFT prizes
+# KLV prizes: see WHEEL_KLV_PRIZE_UNITS and WHEEL_KLV_DAILY_POOL_UNITS above; NFT prizes stay off
 # until WHEEL_NFT_COLLECTIONS and WHEEL_NFT_DAILY_LIMIT are set.
 [[services]]
 binding = "REWARD_SIGNER"

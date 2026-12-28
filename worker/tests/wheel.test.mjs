@@ -425,6 +425,46 @@ test("KLV prizes: shown only when configured, separate daily budget, paid automa
   } finally { t.restore(); }
 });
 
+// The values really published in wrangler.toml, with the signer limits proposed for them.
+const LIVE_KLV = Object.fromEntries([...readFileSync(new URL("../../wrangler.toml", import.meta.url), "utf8").matchAll(/^(WHEEL_KLV_\w+) = "(\d+)"/gm)].map(m => [m[1], m[2]]));
+const LIVE_SIGNER = { SIGNER_KLV_MAX_PER_PAYOUT_UNITS: "100000000", SIGNER_KLV_DAILY_CAP_UNITS: "2200000000", SIGNER_KLV_PER_WALLET_DAY_UNITS: "200000000" };
+test("published KLV prize: 100 KLV each, exactly 20 winners a day, all paid, then crystals until the next day", async () => {
+  const t = await setup(LIVE_KLV, LIVE_SIGNER);
+  try {
+    const ws = [];
+    for (let i = 0; i < 21; i++) { const w = t.player(); ws.push(w); const r = await t.spin(w, "klv"); assert.equal(r.data.result.kind, i < 20 ? "klv" : "game", "winner " + (i + 1)); }
+    for (let i = 0; i < 25; i++) await t.cron();
+    assert.deepEqual(ws.map(w => t.sim.received(w, "KLV") / 1e6), [...Array(20).fill(100), 0]);
+    const s = (await t.status(t.player())).data;
+    assert.deepEqual([s.pools.klv.total, s.pools.klv.used, s.pools.klv.left], ["2000", "2000", "0"]);
+    clock += 24 * 3600 * 1000;
+    assert.equal((await t.spin(t.player(), "klv")).data.result.kind, "klv");
+  } finally { t.restore(); }
+});
+test("published KLV prize with little KLV in the rewards wallet: it waits, nothing pauses, and it is paid after a refill", async () => {
+  const t = await setup(LIVE_KLV, LIVE_SIGNER);
+  try {
+    t.sim.accounts.get(t.kp.address).assets.KLV = 50 * 1000000;
+    const w = t.player(), v = t.player();
+    await t.spin(w, "klv"); await t.cron();
+    assert.equal(t.sim.received(w, "KLV"), 0);
+    await t.spin(v, "savo_10"); clock += 3600 * 1000; for (let i = 0; i < 3; i++) await t.cron();
+    t.sim.accounts.get(t.kp.address).assets.KLV = 500 * 1000000;
+    clock += 3600 * 1000; for (let i = 0; i < 4; i++) await t.cron();
+    assert.equal(t.sim.received(w, "KLV"), 100 * 1000000);
+    assert.equal(t.sim.received(v, SAVO), 10 * 1000);
+  } finally { t.restore(); }
+});
+test("KLV published before the signer allows it: the payout is refused and every payout stops (why the signer goes first)", async () => {
+  const t = await setup(LIVE_KLV, {});
+  try {
+    const w = t.player();
+    await t.spin(w, "klv"); await t.cron();
+    assert.equal(t.payouts()[0].status, "review");
+    assert.equal(t.sim.received(w, "KLV"), 0);
+  } finally { t.restore(); }
+});
+
 // ---------- NFTs ----------
 test("NFTs: an item appears only after the chain shows the rewards wallet holds it; won once; delivered", async () => {
   const t = await setup(
