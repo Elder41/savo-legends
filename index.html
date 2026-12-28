@@ -4487,8 +4487,6 @@ restoreSession();
     const lv = Math.max(1, Number(st.level) || 1), xp = Math.max(0, Math.min(99, Number(st.xp) || 0));
     $("kgLvl").textContent = "Lv. " + lv;
     $("kgXpBar").style.width = xp + "%";
-    // Hero Battle sign: wins left to reach level 3, the level a KLV Cup prize needs (30 XP a win, 100 XP a level)
-    $("hbLevel").textContent = lv >= 3 ? "You are level " + lv + ": high enough for KLV Cup prizes!" : "You are level " + lv + ". Reach level 3 to win KLV Cup prizes: " + Math.ceil(((3 - lv) * 100 - xp) / 30) + " more wins!";
     $("kgSavoVal").textContent = compact($("savoBalance") && $("savoBalance").textContent);
     $("kgKlvVal").textContent = compact($("klvBalance") && $("klvBalance").textContent);
     const c = st.chests || {};
@@ -4526,6 +4524,14 @@ restoreSession();
     misCount = n;
     for (const id of ["kgMisBadge", "kgMailBadge"]) { $(id).textContent = String(n); $(id).hidden = n === 0; }
   }
+  // Hero Battle sign: wins left to reach level 3, the level a KLV Cup prize needs (30 XP a win, 100 XP a level).
+  // It follows the level and XP on screen, so it counts down after every win.
+  function battleSign() {
+    const st = (typeof state !== "undefined" && state) || {}, lv = Math.max(1, Number(st.level) || 1), xp = Math.max(0, Math.min(99, Number(st.xp) || 0)), left = Math.ceil(((3 - lv) * 100 - xp) / 30);
+    $("hbLevel").textContent = lv >= 3 ? "You are level " + lv + ": high enough for KLV Cup prizes!" : "You are level " + lv + ". Reach level 3 to win KLV Cup prizes: " + left + " more win" + (left === 1 ? "" : "s") + "!";
+  }
+  battleSign();
+  for (const id of ["level", "xp"]) if ($(id) && window.MutationObserver) new MutationObserver(battleSign).observe($(id), { childList: true, characterData: true, subtree: true });
   for (const id of ["savoBalance", "klvBalance", "level", "xp", "lwEntry"]) {
     const t = $(id);
     if (t && window.MutationObserver) new MutationObserver(() => { if (!K.classList.contains("hidden")) refresh(); }).observe(t, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["class"] });
