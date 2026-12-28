@@ -780,7 +780,7 @@ body.kgOn .kgHome{display:none}
         <path d="M60 60 L8 60 A52 52 0 0 1 23.2 23.2Z" fill="#5b33a8"/><path d="M60 60 L23.2 23.2 A52 52 0 0 1 60 8Z" fill="#3a1d78"/>
         <circle cx="60" cy="60" r="13" fill="#f3c96b"/><text x="60" y="65.5" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="900" font-size="14" fill="#5b33a8">S</text>
       </svg>
-      <div style="flex:1;min-width:0"><b>SAVO Lucky Wheel</b><span>Crystals, SAVO, KLV and NFT prizes. 1 free spin every 24 hours.</span>
+      <div style="flex:1;min-width:0"><b>SAVO Lucky Wheel</b><span><em id="lwEntryText" style="font-style:normal">Crystals, SAVO, chests and more.</em> 1 free spin every 24 hours.</span>
         <button type="button" id="lwOpen">Spin now</button></div>
     </div>
     <div class="grid">
@@ -3900,7 +3900,7 @@ restoreSession();
         <circle cx="150" cy="-2" r="6" fill="#9167e8"/>
       </svg>
     </div>
-    <div class="lwLock hidden" id="lwLock"><b>🔒 Unlock SAVO, KLV and NFT prizes</b><span id="lwLockText"></span><div class="lwLockRow"><span id="lwLockMine"></span><div class="lwBar"><i id="lwLockMineBar"></i></div></div><div class="lwLockRow"><span id="lwLockDays"></span><div class="lwBar"><i id="lwLockDaysBar"></i></div></div><button type="button" id="lwLockGo">Go to the mine</button></div>
+    <div class="lwLock hidden" id="lwLock"><b id="lwLockTitle">🔒 Unlock SAVO prizes</b><span id="lwLockText"></span><div class="lwLockRow"><span id="lwLockMine"></span><div class="lwBar"><i id="lwLockMineBar"></i></div></div><div class="lwLockRow"><span id="lwLockDays"></span><div class="lwBar"><i id="lwLockDaysBar"></i></div></div><button type="button" id="lwLockGo">Go to the mine</button></div>
     <button type="button" class="lwSpin" id="lwSpinBtn" disabled>…</button>
     <div class="lwNote" id="lwNote" aria-live="polite"></div>
     <div class="lwHist"><h3>Reward history</h3><div id="lwHistory"></div></div>
@@ -3957,6 +3957,12 @@ restoreSession();
     const used = (s.kind === "savo" && low(p.savo)) || (s.kind === "klv" && low(p.klv)) || (s.kind === "nft" && !!p.nft && p.nft.wonToday >= p.nft.dailyLimit);
     return locked || used ? { key: s.key + (locked ? ":lock" : ":used"), kind: "game", label: s.fallback, lock: locked } : s;
   }
+  // "SAVO", "SAVO and KLV"... only the prizes that are on the wheel today, so no text promises one that is not there.
+  function prizeNames() {
+    const on = [["savo", "SAVO"], ["klv", "KLV"], ["nft", "NFT"]].filter(([k]) => st.slices.some(s => s.kind === k)).map(x => x[1]);
+    return on.length > 1 ? on.slice(0, -1).join(", ") + " and " + on[on.length - 1] : on[0] || "SAVO";
+  }
+  const noteText = n => String(n || "").replace("SAVO, KLV and NFT prizes", prizeNames() + " prizes");
   function drawWheel(list) {
     const slices = list.map(shown), keys = slices.map(s => s.key).join(",");
     if (keys === drawnKeys) return;
@@ -4013,6 +4019,9 @@ restoreSession();
     else if (st.payouts.paused) pools += '<div style="margin-top:4px">Payouts are paused for a safety check. Your prizes are saved.</div>';
     $("lwPools").innerHTML = pools;
     drawWheel(st.slices);
+    const names = prizeNames();
+    $("lwEntryText").textContent = "Crystals, " + names.replace(" and ", ", ") + ", chests and more.";
+    $("lwLockTitle").textContent = "🔒 Unlock " + names + " prizes";
 
     const btn = $("lwSpinBtn"), me = st.me;
     btn.classList.remove("go");
@@ -4035,7 +4044,7 @@ restoreSession();
 
     const hist = me ? me.history : [];
     $("lwHistory").innerHTML = hist.length ? hist.slice(0, 10).map(h =>
-      '<div class="lwRow"><span>' + esc(h.label) + "<small>" + esc(ago(h.at)) + (h.note ? " · " + esc(h.note) : "") + "</small></span>" + chip(h) + "</div>"
+      '<div class="lwRow"><span>' + esc(h.label) + "<small>" + esc(ago(h.at)) + (h.note ? " · " + esc(noteText(h.note)) : "") + "</small></span>" + chip(h) + "</div>"
     ).join("") : '<div class="lwRow"><span>' + (me ? "No spins yet." : "Sign in to see your rewards.") + "</span></div>";
 
     $("lwOddsList").innerHTML = st.slices.map(s => '<div class="lwOdds"><span>' + esc(s.label) +
@@ -4043,8 +4052,8 @@ restoreSession();
       "</span><b>" + esc(s.chance) + "%</b></div>").join("");
     $("lwOddsFine").textContent = "Free to play: one spin every day, no purchase needed. The game server decides every prize with the chances above. " +
       "Daily pools: " + p.savo.total + " SAVO" + (p.klv ? ", " + p.klv.total + " KLV" : "") + (p.nft ? ", up to " + p.nft.dailyLimit + " NFT" : "") + ". " +
-      "When a pool is used up, its slice gives the crystals shown. NFT prizes appear only while the rewards wallet holds them on the Klever blockchain. " +
-      "SAVO, KLV and NFT prizes are sent to the Klever Wallet you signed in with.";
+      "When a pool is used up, its slice gives the crystals shown. " + (p.nft ? "NFT prizes appear only while the rewards wallet holds them on the Klever blockchain. " : "") +
+      names + " prizes are sent to the Klever Wallet you signed in with.";
 
     const pending = hist.some(h => h.payout && h.payout.status === "pending");
     clearTimeout(pollTimer);
@@ -4081,9 +4090,9 @@ restoreSession();
   function showWin(res) {
     $("lwWinText").textContent = res.label;
     const spot = st && st.slices.find(s => s.key === res.slice), swapped = spot && spot.kind !== "game" && res.kind === "game";
-    $("lwWinNote").textContent = !swapped ? res.note || "" : st.me && !st.me.onchainPrizesUnlocked
+    $("lwWinNote").textContent = !swapped ? noteText(res.note) : st.me && !st.me.onchainPrizesUnlocked
       ? "This was a locked spot. It gives " + spot.label + " after you unlock it: " + st.rules.minMineActions + " mining taps" + (st.rules.minMineDays ? " on at least " + st.rules.minMineDays + " different days" : "") + " (you: " + st.me.mineActions + (st.rules.minMineDays ? " taps, " + (st.me.mineDays || 0) + " day" + (st.me.mineDays === 1 ? "" : "s") : " taps") + ")."
-      : (res.note || "") + " This spot gave crystals instead of " + spot.label + ".";
+      : noteText(res.note) + " This spot gave crystals instead of " + spot.label + ".";
     let pay = "Added to your inventory.";
     if (res.kind !== "game") pay = res.payout && res.payout.automatic
       ? "It is being sent automatically to your Klever Wallet. The transaction will appear in your reward history."

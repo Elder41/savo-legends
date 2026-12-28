@@ -49,6 +49,12 @@ with sync_playwright() as p:
     ok("win: says it was a locked spot and what is missing", T("#lwWinText") == "5 crystals" and "locked spot. It gives 10 SAVO after you unlock it: 50 mining taps on at least 3 different days (you: 12 taps, 1 day)" in T("#lwWinNote"), T("#lwWinNote"))
     if len(sys.argv) > 2: pg.screenshot(path=sys.argv[2] + "/wheel_win.png")
     pg.click("#lwWinOk")
+    texts = lambda: pg.evaluate("['lwEntryText', 'lwLockTitle', 'lwOddsFine', 'lwHistory'].map(i => document.getElementById(i).textContent).join(' | ')")
+    pg.evaluate("s => { s.me.history = [{ label: '5 crystals', at: 1, kind: 'game', note: 'SAVO, KLV and NFT prizes unlock after 50 mining actions', payout: null }]; window.__s = s; window.savoServer.wheelStatus = async () => window.__s; return window.savoLuckyWheel.refresh(); }", STATUS); pg.wait_for_timeout(200)
+    w = texts(); ok("no text promises KLV or NFT when the wheel has none", "KLV" not in w and "NFT" not in w and "Unlock SAVO prizes" in w and "Crystals, SAVO, chests and more" in w, w)
+    pg.evaluate("s => { window.__s = { ...s, slices: [...s.slices, { key: 'klv', label: '20 KLV', kind: 'klv', chance: 4, fallback: '10 crystals' }, { key: 'nft', label: 'NFT', kind: 'nft', chance: 2, fallback: '25 crystals' }] }; return window.savoLuckyWheel.refresh(); }", STATUS); pg.wait_for_timeout(200)
+    w = texts(); ok("KLV and NFT come back to the texts when they are on the wheel", "Unlock SAVO, KLV and NFT prizes" in w and "Crystals, SAVO, KLV, NFT, chests and more" in w, w)
+    pg.evaluate("delete window.__s")
     for name, change, savo, pads in (("unlocked", "s.me.onchainPrizesUnlocked = true", True, 0), ("pool used up", "s.pools.savo.left = '4'", False, 0), ("signed out", "s.pools.savo.left = '1,000'; delete s.me", True, 0)):
         pg.evaluate("s => { window.__s = window.__s || s; }", STATUS)
         pg.evaluate("c => { new Function('s', c)(window.__s); window.savoServer.wheelStatus = async () => window.__s; return window.savoLuckyWheel.refresh(); }", change); pg.wait_for_timeout(200)
