@@ -64,6 +64,11 @@ ARENA_NEW_RIVALS_ENABLED = "true"
 ARENA_RANKING_ENABLED = "true"
 # Adventure (500 levels) open to every signed-in player (approved by the owner, 2026-12-27). Remove to go back to test wallets only.
 ARENA_ADVENTURE_ENABLED = "true"
+# KLV Cup open to everyone with a real prize (owner's decision, 2026-12-27 21:30 Los Angeles): 10,000 KLV plus 20% of the
+# shop sales of the week before, no limit. The Worker never sends KLV: the owner checks the winners and pays by hand.
+# To close it: remove ARENA_CUP_ENABLED and ARENA_CUP_POOL.
+ARENA_CUP_ENABLED = "true"
+ARENA_CUP_POOL = "10000,20"
 ARENA_TEST_WALLETS = "klv1egf0ls9utkgxxn2avnuvq5nzau5jzdd483340eaq3zkjgxvdjrvqxvc4zg"
 
 # Pixel Arena outfits for sale (looks only, KLV, once per wallet). Prices approved by the owner on 2026-12-27: common 150,
