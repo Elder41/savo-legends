@@ -953,6 +953,13 @@ body.kgOn .kgHome{display:none}
       <div id="shopBoard" class="grid"><p class="muted">Loading the shop...</p></div>
       <div class="log" id="shopStatus" role="status">Checking the shop...</div>
     </div>
+    <div class="card" id="csCard" style="margin-top:12px" hidden>
+      <div class="row"><h3 class="title">🏆 Your purchase feeds the KLV Cup</h3><span class="tag" id="csPool"></span></div>
+      <p class="muted" id="csText"></p>
+      <p id="csMe" role="status"></p>
+      <button class="btn primary" type="button" id="csTake" hidden></button>
+      <a class="btn" href="assets/fighting/pixel-arena.html" style="display:block;text-align:center;text-decoration:none;margin-top:8px">See the KLV Cup</a>
+    </div>
     <div class="card" style="margin-top:12px">
       <h3 class="title">How the mining bonus works</h3>
       <p class="muted" id="shopBonusInfo">Bonus per mining action = 1 + log10(1 + pickaxes), up to ×4. Extra materials from the bonus are limited per day; after the limit you keep mining at your normal rate.</p>
@@ -1430,6 +1437,16 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
       if (!response.ok || !data.ok) return { error: (data && data.error) || "Action failed. Please try again.", pending: !!(data && data.pending), refundNeeded: !!(data && data.refundNeeded) };
       return { data };
     },
+    // KLV Cup prize and Prize Supporters (read only), and the chests a purchase gives (counted by the server).
+    async cup() {
+      const headers = { "Accept": "application/json" };
+      if (token) headers.Authorization = "Bearer " + token;
+      try {
+        const { response, data } = await fetchJsonWithTimeout(API + "/api/rankings/cup", { headers, cache: "no-store" });
+        return response.ok && data && data.ok && data.open && data.supporters && data.pool ? data : null;
+      } catch (e) { return null; }
+    },
+    async supporterChests() { return await serverAction("shop/supporter-chests", {}); },
     // Pixel Arena outfits: ownership only, like the weapon shop. No game progress changes.
     async outfits() {
       const headers = { "Accept": "application/json" };
@@ -2064,7 +2081,7 @@ async function shopConfirmLoop(orderId,txHash){
     if(!r.error){
       shopPendingSave(shopPendingList().filter(x=>x.txHash!==txHash));
       const got=((r.data.result||{}).received||{}).pickaxes;
-      status.textContent=r.data.result.alreadyDelivered?"This purchase was already delivered.":"Purchase complete! +"+got+" pickaxes.";
+      status.textContent=r.data.result.alreadyDelivered?"This purchase was already delivered.":"Purchase complete! +"+got+" pickaxes.";loadSupport();
       update();updateMiner();return true;
     }
     if(!r.pending){
@@ -2159,10 +2176,22 @@ async function loadOutfits(){
   ofBusy=true;try{for(const x of ofPendingList()){ofSay("Finishing an earlier purchase...");await ofConfirm(x.orderId,x.txHash);}}finally{ofBusy=false;ofDraw();}
 }
 window.savoLoadOutfits=loadOutfits;
+// Shop: how much purchases have added to next week's KLV Cup prize, and the chest each purchase gives.
+const csChests=c=>["common","rare","epic"].filter(k=>c[k]>0).map(k=>c[k]+" "+k+" chest"+(c[k]>1?"s":"")).join(", ");
+async function loadSupport(){
+  if(!window.savoServer||typeof window.savoServer.cup!=="function")return;
+  const d=await window.savoServer.cup(),n=x=>Number(x).toLocaleString("en-US");$("csCard").hidden=!d;if(!d)return;
+  const c=d.supporters.chests,me=d.me&&d.me.support;
+  $("csPool").textContent="Next prize: "+n(d.nextTotal)+" KLV";
+  $("csText").textContent=d.pool.percent+"% of every purchase goes to next week's prize. You also get the Supporter badge in the cup table and a chest: common from "+n(c.common)+" KLV, rare from "+n(c.rare)+", epic from "+n(c.epic)+". Buying never gives cup points: the KLV is won by fighting.";
+  $("csMe").textContent=me&&me.added?"You added "+n(me.added)+" KLV this week. Thank you!":"";
+  const t=me?csChests(me.chests):"",b=$("csTake");b.hidden=!t;b.disabled=false;b.textContent="Take my chest: "+t;
+}
+$("csTake").addEventListener("click",async()=>{$("csTake").disabled=true;const r=await window.savoServer.supporterChests();if(r.error){$("csTake").disabled=false;$("csMe").textContent=r.error;return;}$("csTake").hidden=true;$("csMe").textContent="You got "+csChests(r.data.result.chests)+". Open it in Chests.";});
 async function ofConfirm(orderId,txHash){
   for(let i=0;i<40;i++){
     const r=await window.savoServer.outfit("confirm",{orderId,txHash});
-    if(!r.error){ofPendingSave(ofPendingList().filter(x=>x.txHash!==txHash));if(ofData&&Array.isArray(r.data.owned))ofData.owned=r.data.owned;ofSay("The outfit is yours! Choose it in Pixel Arena.");ofDraw();return true;}
+    if(!r.error){ofPendingSave(ofPendingList().filter(x=>x.txHash!==txHash));if(ofData&&Array.isArray(r.data.owned))ofData.owned=r.data.owned;ofSay("The outfit is yours! Choose it in Pixel Arena.");ofDraw();loadSupport();return true;}
     ofSay(r.error);
     if(!r.pending){if(!/Connection problem|switched wallets|Too many actions|busy/i.test(r.error))ofPendingSave(ofPendingList().filter(x=>x.txHash!==txHash));return false;}
     await new Promise(ok=>setTimeout(ok,3000));
@@ -2196,7 +2225,7 @@ async function shopResumePending(){
   try{for(const p of list){$("shopStatus").textContent="Finishing an earlier purchase...";await shopConfirmLoop(p.orderId,p.txHash);}}
   finally{shopResuming=false;}
 }
-document.querySelectorAll('[data-tab="shop"]').forEach(b=>b.addEventListener("click",()=>{loadShop();loadOutfits();}));
+document.querySelectorAll('[data-tab="shop"]').forEach(b=>b.addEventListener("click",()=>{loadShop();loadOutfits();loadSupport();}));
 setTimeout(loadShop,0);
 document.querySelectorAll('[data-tab="market"],[data-go="market"]').forEach(b=>b.addEventListener("click",()=>loadKlvBoard()));
 document.querySelectorAll('[data-tab="market"],[data-go="market"]').forEach(b=>b.addEventListener("click",()=>loadMarketBoard()));

@@ -31,6 +31,7 @@ main{max-width:560px;min-height:100%;margin:auto;padding:12px 16px 20px;display:
 #cupO{text-align:center;color:var(--ink)!important}#cup .note{color:#ffd9a0!important}#cupMe{font-weight:700;color:var(--ink)!important}
 #cupH1{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#cupH1 button{min-height:48px;background:var(--bg);box-shadow:inset 0 0 0 2px var(--line);font-size:17px}#cupH1 button.go{grid-column:1/-1;background:var(--gold);color:#2a1604;font-weight:700;font-size:19px;box-shadow:inset 0 -5px #b87a22}
 #cup ol{list-style:none;margin:0;padding:0}#cup li{display:grid;grid-template-columns:2.2em 1fr auto;gap:8px;align-items:center;min-height:40px;border-top:1px solid var(--line);font-size:17px;font-variant-numeric:tabular-nums}#cup li b:first-child{color:var(--gold)}#cup li.me{color:#7dff9a}#cup li small{color:var(--soft)}
+#cup .sup{display:inline-block;padding:1px 7px;background:var(--gold);color:#2a1604;font-size:13px;font-weight:700;white-space:nowrap}#cup li.top{box-shadow:inset 0 0 0 2px var(--gold);padding:0 8px;background:#f6c4531f}#cup #cupL li,#cup #cupFl li{padding-top:5px;padding-bottom:5px}#cupFb{width:100%;min-height:52px;padding:8px 10px 13px;line-height:1.2;background:var(--gold);color:#2a1604;font-weight:700;font-size:18px;box-shadow:inset 0 -5px #b87a22}#cupFl li{grid-template-columns:2.2em 1fr auto}
 #cupD{margin-top:16px;border:1px solid var(--line);padding:0 12px}#cupD summary{min-height:48px;display:flex;align-items:center;font-size:18px;font-weight:700;color:var(--gold);cursor:pointer}#cupD summary::after{content:"+";margin-left:auto;font-size:24px}#cupD[open] summary::after{content:"\2212"}#cupD ul{margin:0 0 14px;padding-left:18px}#cupD li{display:list-item;border:0;min-height:0;margin:0 0 8px;font-size:16px;color:var(--soft)}
 #cupR li{grid-template-columns:2.2em 1fr;padding:8px 0;font-size:15px}#cupR li span{overflow-wrap:anywhere}
 #dress{position:fixed;inset:0;z-index:20;display:grid;align-items:end;justify-items:center;background:#0b0616cc}#dress[hidden]{display:none}
@@ -167,7 +168,7 @@ canvas{display:block;width:100%;image-rendering:pixelated}
 <div class="ad"><span class="l"></span><b></b><span class="t"><i></i></span><span class="l g"></span><span class="l f"></span></div><div id="cupZ"></div><p id="cupO" hidden></p><p id="cupN" class="note"></p>
 <p>One run a day. Everyone plays the same hero of the day at level 1, so training and purchases do not help. The run ends with your first defeat.</p>
 <p>Each win gives 100 to 500 points, plus up to 100 for the health you have left. <b id="cupT"></b></p>
-<p id="cupMe"></p><div id="cupH1"></div><ol id="cupL"></ol><details id="cupD"><summary>Official rules</summary><ul>
+<p id="cupMe"></p><div id="cupH1"></div><ol id="cupL"></ol><section id="cupF" hidden><h3>Prize Supporters</h3><p id="cupFt"></p><ol id="cupFl"></ol><p id="cupFm"></p><button id="cupFb" hidden></button></section><details id="cupD"><summary>Official rules</summary><ul>
 <li>Free to enter. No purchase is needed, and buying does not improve your chances.</li>
 <li>For players aged 18 or older. Not valid where the law does not allow it.</li>
 <li>One player, one wallet. Extra wallets and automatic play lose the prize.</li>
@@ -811,11 +812,20 @@ async function showCup(){$('cup').hidden=false;$('cupX').focus({preventScroll:tr
   if(t&&t.done)$('cupMe').textContent=pos+`Today's run: ${n(t.points)} points. Your next run opens tomorrow (UTC), with ${r.tomorrow}.`;
   else if(t){$('cupMe').textContent=pos+'You have a run in progress.';go(t.hero.toLowerCase(),`Continue with ${t.hero}, rival ${t.rival+1}`,'go')}
   else{$('cupMe').textContent=pos+`Hero of the day: ${r.hero}. Tomorrow: ${r.tomorrow}.`;go(r.hero.toLowerCase(),`Play today's run with ${r.hero}`,'go')}}
- for(const x of r.top){const e=el('li','',x.mine?'me':''),m=el('span',x.tag+(x.mine?' (you)':'')+' ');if(x.prize)m.append(el('small',n(x.prize)+' KLV'));else if(x.team)m.append(el('small','SAVO team, no prize'));e.append(el('b','#'+x.rank),m,el('b',n(x.points)));$('cupL').append(e)}
+ for(const x of r.top){const e=el('li','',x.mine?'me':''),m=el('span',x.tag+(x.mine?' (you)':'')+' ');if(x.prize)m.append(el('small',n(x.prize)+' KLV'));else if(x.team)m.append(el('small','SAVO team, no prize'));if(x.supporter){m.append(' ',el('span','★ Supporter','sup'));if(x.supporter==='top')e.classList.add('top')}e.append(el('b','#'+x.rank),m,el('b',n(x.points)));$('cupL').append(e)}
+ cupSup(r);
  if(r.review){$('cupR').hidden=false;for(const x of r.review.rows){const e=el('li','');e.append(el('b','#'+x.rank),el('span',`${x.wallet} · ${n(x.points)} points · ${x.days} days · Lv ${x.level} · ${x.prize?n(x.prize)+' KLV':x.team?'SAVO team, no prize':x.eligible?'no prize':'does not qualify'}${x.sameNetwork?` · CHECK: ${x.sameNetwork} more wallets on the same network`:''}`));$('cupRL').append(e)}
   if(!r.review.rows.length)$('cupRL').append(el('p','Nobody played last week.'))}}
 function drawAd(r){const n=x=>x.toLocaleString('en-US'),q=r.pool;if(!q)return;const up=r.nextTotal||q.total;let goal=25000;for(let i=0;goal<=up;i++)goal*=[2,2,2.5][i%3];for(const e of document.querySelectorAll('.ad')){const l=e.querySelectorAll('.l');l[0].textContent="This week's prize"+(r.example?' (example)':'');e.querySelector('b').textContent=n(q.total)+' KLV';e.querySelector('i').style.width=up/goal*100+'%';
  l[1].textContent=`Next week's prize so far: ${n(up)} KLV`;l[2].textContent='No limit: every sale in the SAVO shop this week raises next week\'s prize. Free to play: buying does not help you win.'}}
+// Prize Supporters: thanks for shop purchases. The server reads them from the shop orders; nothing here gives cup points or KLV.
+const chestText=c=>['common','rare','epic'].filter(k=>c[k]).map(k=>`${c[k]} ${k} chest${c[k]>1?'s':''}`).join(', ');
+function cupSup(r){const s=r.supporters,me=r.me&&r.me.support,n=x=>x.toLocaleString('en-US'),el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e};$('cupF').hidden=!s;if(!s)return;
+ $('cupFt').textContent=`Buy in the SAVO shop and ${r.pool.percent}% goes to next week's prize. You also get the Supporter badge and a chest: common from ${n(s.chests.common)} KLV, rare from ${n(s.chests.rare)}, epic from ${n(s.chests.epic)}. It never gives cup points.`;
+ $('cupFl').textContent='';s.top.forEach((x,i)=>{const e=el('li','',(x.mine?'me ':'')+(x.top?'top':'')),m=el('span',x.tag+(x.mine?' (you)':'')+' ');if(x.team)m.append(el('small','SAVO team'));else if(x.top)m.append(el('span','Top supporter','sup'));e.append(el('b','#'+(i+1)),m,el('b',`+${n(x.added)} KLV`));$('cupFl').append(e)});
+ if(!s.top.length)$('cupFl').append(el('p','Nobody yet this week. Be the first!'));
+ const c=me&&chestText(me.chests),b=$('cupFb');$('cupFm').textContent=me&&me.added?`You added ${n(me.added)} KLV to next week's prize. Thank you!`:'';b.hidden=!c;if(!c)return;b.disabled=false;b.textContent=`Take my chest: ${c}`;
+ b.onclick=async()=>{b.disabled=true;const a=await api('/api/player/shop/supporter-chests',{});if(a.status===200&&a.data.ok){b.hidden=true;$('cupFm').textContent=`You got ${chestText(a.data.result.chests)}. Open it in Chests.`}else{b.disabled=false;$('cupFm').textContent=a.data.error||'Connection problem. Try again.'}}}
 async function askCup(){const r=(await api("/api/rankings/cup")).data;$('cupB').hidden=playing||!(r.ok&&r.open);if(r.ok&&r.open)drawAd(r)}
 const advKeep=()=>{if(!session())try{localStorage.setItem('savoAdventure',advDone)}catch{}};
 async function advFight(){const me=S,n=adv.level;ticket=null;moves="";let seed=crypto.getRandomValues(new Uint32Array(1))[0],lvl=ADVT?advTrain:1,note=ADVT?"Test version. No prizes here.":"No prizes until you sign in.";
