@@ -6,6 +6,7 @@
 <style>
 /* fast taps never zoom the phone screen; scrolling and two-finger zoom still work */
 *{touch-action:manipulation}
+button:disabled{pointer-events:none}
 :root{color-scheme:dark;--bg:#170c2b;--panel:#2a1a48;--line:#6a4a9c;--ser:Vollkorn,Georgia,serif;--ink:#f7efff;--soft:#c9bbdf;--gold:#f6c453;--fire:#ff6a2b}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -920,6 +921,9 @@ async function act(kind){if(S.busy||S.over)return;const mv={atk:'a',def:'d',king
  if(ev.frozen){S.fire=Eng.fire;spark(F.z.bx,GY-22,20,['#e6faff','#6cccff'],.9,.03);say(`The cold takes ${ev.frozen} energy.`);hud();await wait(700)}
  if(guard)F.z.anim=null;S.busy=false;
  say(S.charge?'Watch out! Defend now.':Eng.venom?`Venom x${Eng.venom}: Defend cleans it.`:S.fire===3?H.sp+' is ready.':'Your turn.');hud()}
+// iPhone: a button that is off for a moment (while a hit plays) does not stop the double-tap zoom, so a fast second
+// tap that is not on a working button or link is ignored here. Working buttons keep their normal tap.
+let tapAt=0;document.addEventListener('touchend',e=>{const n=Date.now(),fast=n-tapAt<500;tapAt=n;if(fast&&e.cancelable&&!e.touches.length&&!e.target.closest?.('button:enabled,a,input,select,summary,label'))e.preventDefault()},{passive:false});
 $('atk').onclick=()=>act('atk');$('def').onclick=()=>act('def');$('king').onclick=()=>act('king');
 const intro=()=>say(adv?`${E().boss?'Boss: ':''}${E().n}. What will ${H.n} do?`:`${E().n}, ${E().t.toLowerCase()}. What will ${H.n} do?`);
 const rg=(a,k)=>a.map(v=>Math.round(v*k)).join('–');
