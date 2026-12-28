@@ -2136,7 +2136,7 @@ function ofDraw(){
     const pic=document.createElement("div");pic.className="ofPic";pic.setAttribute("role","img");pic.setAttribute("aria-label",OF_HEROES[ofHero][0]+" wearing "+name);pic.style.backgroundImage="url(assets/fighting/skin_"+id+".png)";
     const b=document.createElement("b");b.textContent=name;const s=document.createElement("span");s.textContent=OF_TIERS[q][0];card.append(pic,b,s);
     if(ofData.owned.includes(id)){const m=document.createElement("div");m.className="ofMine";m.textContent="✓ Yours";card.append(m);}
-    else{const price=ofData.prices[q],buy=document.createElement("button");buy.type="button";buy.className="btn";buy.disabled=!price||ofBusy;buy.textContent=price?"Buy for "+Number(price).toLocaleString("en-US")+" KLV":"Not for sale";buy.onclick=()=>ofBuy(id,name,q);card.append(buy);}
+    else{const price=ofData.prices[q],buy=document.createElement("button");buy.type="button";buy.className="btn";buy.disabled=!price||ofBusy;buy.textContent=price?"Buy "+Number(price).toLocaleString("en-US")+" KLV":"Not for sale";buy.onclick=()=>ofBuy(id,name,q);card.append(buy);}
     $("ofGrid").append(card);
   });
 }
