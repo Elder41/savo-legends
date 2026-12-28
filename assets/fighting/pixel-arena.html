@@ -36,6 +36,7 @@ main{max-width:560px;min-height:100%;margin:auto;padding:12px 16px 20px;display:
 #dressT{text-align:center;margin:0 0 10px;font-size:17px;color:var(--soft)}#dressT b{color:var(--k);font-size:20px}
 #dressB{display:grid;grid-template-columns:1.08fr 1.16fr .8fr .8fr 1fr;gap:5px}#dressB button{--q:#cfc2e4;min-height:48px;padding:0 2px;font-size:clamp(13px,3.4vw,16px);letter-spacing:-.02em;font-weight:700;background:var(--bg);color:var(--q);box-shadow:inset 0 0 0 2px var(--q)}#dressB [aria-pressed=true]{background:var(--q);color:#1c1030}
 #dressM{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}#dressM button{min-height:44px;background:none;box-shadow:inset 0 0 0 1px var(--line);font-size:16px;padding:0 4px}
+#dressS{display:grid;place-content:center;min-height:52px;margin:0 0 8px;background:#3f63b8;color:#fff;font-weight:700;font-size:19px;text-decoration:none;box-shadow:inset 0 -5px #25397a}#dressS[hidden]{display:none}#dressT .own{color:#7dff9a;font-size:17px}
 #dressG{width:100%;min-height:56px;background:var(--gold);color:#2a1604;font-weight:700;font-size:21px;box-shadow:inset 0 -5px #b87a22}#dressG:disabled{opacity:.5}
 #advB{min-height:48px;padding:0 18px;background:var(--gold);color:#2a1604;font-weight:700;font-size:18px;box-shadow:inset 0 -4px #b87a22}#advB[hidden]{display:none}#menu{flex-wrap:wrap}
 #adv{position:fixed;inset:0;z-index:20;display:grid;justify-items:center;background:var(--bg);overflow:auto}#adv[hidden]{display:none}
@@ -165,7 +166,7 @@ canvas{display:block;width:100%;image-rendering:pixelated}
 <p id="cupMe"></p><div id="cupH1"></div><ol id="cupL"></ol><div id="cupR" hidden><h3>Last week, only you see this</h3><ol id="cupRL"></ol></div></div></div>
 <div id="dress" role="dialog" aria-modal="true" aria-labelledby="dressH" hidden><div><div class="hd"><h2 id="dressH"></h2><button id="dressX">Close</button></div>
 <canvas id="dressC" width="384" height="320" role="img" aria-label="Your hero wearing the outfit"></canvas><p id="dressT"></p>
-<div id="dressB" role="group" aria-label="Outfits"></div><div id="dressM"><button data-m="attack">Attack</button><button data-m="special">Special</button><button data-m="win">Victory</button></div><button id="dressG">Fight</button></div></div>
+<div id="dressB" role="group" aria-label="Outfits"></div><div id="dressM"><button data-m="attack">Attack</button><button data-m="special">Special</button><button data-m="win">Victory</button></div><a id="dressS" hidden></a><button id="dressG">Fight</button></div></div>
 <div id="adv" role="dialog" aria-modal="true" aria-labelledby="advTi" hidden><div><div class="hd"><h2 id="advTi">Adventure</h2><a class="who short" href="../../index.html"></a><button id="advX">Close</button></div>
 <div id="advW"><canvas id="advC" width="300" height="124" aria-hidden="true"></canvas><div><h3 id="advWn"></h3><p id="advWp"></p></div><button id="advP" aria-label="Previous world">‹</button><button id="advN" aria-label="Next world">›</button></div>
 <div id="advG"></div><div id="advF"><p id="advT" aria-live="polite"></p><div id="advTest" hidden><button data-x="open">Open all levels</button><button data-x="up"></button><button data-x="zero">Start at 1</button></div><div id="advH" role="group" aria-label="Your hero"></div><button id="advGo"></button></div></div></div>
@@ -434,12 +435,13 @@ noctaris:{n:'Noctaris',el:'Darkness',r:'R',atk:30,hp:145,d:[26,34],sd:[92,108],s
  anim:'attack',hits:[[405,1]],spa:'shadow',fx:['#f4eaff','#c58bff','#8b4dff','#4a22a8'],bg:['#241a48','#473688']}};
 for(const k in HERO)HERO[k].id=k;
 // Outfits: only the look and the colours of the effects change; strength and health never do.
-let OUTFITS=window.SAVO_OUTFITS_TEST===true;  // the server turns it on (test wallets only for now)
+let OUTFITS=window.SAVO_OUTFITS_TEST===true;  // true: every outfit can be worn (test wallets)
+let SHOP={enabled:false,owned:[],prices:{}};  // outfits for sale and the ones this wallet owns, from the server
 const OFX={"zarion":{"c":["#ffc93f","#ff8c20","#ee4e1c","#b8241a"],"r":["#f549d2","#f629cd","#f812ca","#c80aa2"],"e":["#c0f2ff","#7ad6ff","#3a9cec","#1f5fc4"],"l":["#ffc93f","#ff8c20","#ee4e1c","#b8241a"]},"aquaria":{"c":["#9aecff","#46c4f2","#2c86e2","#1b4bab"],"r":["#d3a8f1","#a94deb","#9822ec","#7014b2"],"e":["#ffc4a8","#ff8a7a","#f0506e","#b02a5a"],"l":["#9aecff","#46c4f2","#2c86e2","#1b4bab"]},"terrak":{"c":["#e8cf69","#e6c02a","#b29318","#675613"],"r":["#82f1ed","#3bf0ea","#0ed0c9","#0e7875"],"e":["#ffd24a","#ff9a2a","#f0561a","#a02408"],"l":["#b9f182","#96f03b","#6fd00e","#43780e"]},"zephir":{"c":["#e7ecee","#c8d3d8","#95abb6","#55707e"],"r":["#f7dee4","#f0b0c0","#e86384","#ba1941"],"e":["#fff08a","#ffd83a","#f0a810","#a86a00"],"l":["#e7f8f8","#bbeded","#71e0e0","#23b4b4"]},"solarius":{"c":["#ffe27a","#ffc845","#f0a42a","#c97a18"],"r":["#80e6b3","#52e29a","#2ce086","#1eb86b"],"e":["#d2e6ff","#a4c8ff","#6a92f0","#3a5ac8"],"l":["#ffe27a","#ffc845","#f0a42a","#c97a18"]},"noctaris":{"c":["#c1d2da","#90b0c0","#6c98ae","#45687a"],"r":["#b3f1aa","#76ec64","#48eb2f","#28ac13"],"e":["#ff9a6a","#ff4a3c","#e01c2c","#8a0a1c"],"l":["#edccf8","#d67ef4","#c841f5","#990ac8"]}},ON={
  zarion:['Forest','Violet flame','Ice','Royal fire'],aquaria:['River','Amethyst','Coral','Royal ocean'],terrak:['Autumn','Turquoise','Lava','Royal emerald'],zephir:['Scout','Crimson','Storm','Royal wind'],solarius:['Desert','Jade','Moon','Royal sun'],noctaris:['Mist','Toxic','Blood moon','Royal shadow']},
  OR={'':['Original','#cfc2e4'],c:['Common','#e4dcf0'],r:['Rare','#5bb8ff'],e:['Epic','#c58bff'],l:['Legendary','#f6c453']};
 let worn={};try{worn=JSON.parse(localStorage.getItem('savoOutfits'))||{}}catch{}
-const outfit=k=>OUTFITS&&OFX[k][worn[k]]?worn[k]:'',dressed=k=>{const o=outfit(k);return o?Object.assign(Object.create(HERO[k]),{fx:OFX[k][o],skin:o}):HERO[k]};
+const mine=(k,o)=>!o||OUTFITS||SHOP.owned.includes(k+'_'+o),look=k=>OFX[k][worn[k]]?worn[k]:'',outfit=k=>mine(k,look(k))?look(k):'',dressed=k=>{const o=outfit(k);return o?Object.assign(Object.create(HERO[k]),{fx:OFX[k][o],skin:o}):HERO[k]};
 /* Rivales, en orden */
 const FOE=[{id:'gorrak',n:'Gorrak',t:'Crystal golem',hp:320,d:[21,29],h:[52,62],fx:['#d3a8ff','#a866ff','#766c8e','#4d4562'],hue:''},
 {id:'mordak',n:'Mordak',t:'Lord of the swamp',hp:370,d:[28,37],h:[64,78],fx:['#ffc95a','#ee9230','#8fb84e','#58893a'],hue:'#1f8f5c'},
@@ -929,7 +931,7 @@ function round(d){cap();S={...fresh(),...d};F.z.anim=F.k.anim=null;F.k.show=true
  $('kingN').textContent=H.sp;labels(LV());
  intro();S.busy=true;$('prize').textContent='';const me=S;const now0=performance.now(),grand=!d&&!calm&&H.skin==='l'&&(adv?adv.stage.boss:rd===0);if(!calm){foeT=now0;walkT=grand?-1e9:now0}F.z.show=!grand;if(grand)entrance(me);Promise.all([openFight(),wait(calm?0:grand?2100:1100)]).then(()=>{if(S===me){S.busy=false;hud()}});hud()}
 who();setInterval(who,20000);document.addEventListener('visibilitychange',who);
-$('cupB').onclick=showCup;$('cupX').onclick=()=>{$('cup').hidden=true};$('cup').onclick=e=>{if(e.target===$('cup'))$('cup').hidden=true};addEventListener('keydown',e=>{if(e.key==='Escape')$('cup').hidden=true});askCup();(statusAsked??=api("/api/arena/status")).then(r=>{if(r.data.outfits===true)OUTFITS=true;if(r.data.adventure||ADVT)$('advB').hidden=false});
+$('cupB').onclick=showCup;$('cupX').onclick=()=>{$('cup').hidden=true};$('cup').onclick=e=>{if(e.target===$('cup'))$('cup').hidden=true};addEventListener('keydown',e=>{if(e.key==='Escape')$('cup').hidden=true});askCup();(statusAsked??=api("/api/arena/status")).then(r=>{if(r.data.outfits===true)OUTFITS=true;if(r.data.outfitShop)SHOP=r.data.outfitShop;if(r.data.adventure||ADVT)$('advB').hidden=false});
 $('advB').onclick=showAdv;$('advX').onclick=()=>{$('adv').hidden=true};addEventListener('keydown',e=>{if(e.key==='Escape')$('adv').hidden=true});
 $('advP').onclick=()=>{advW--;advDraw()};$('advN').onclick=()=>{advW++;advDraw()};$('advG').onclick=e=>{const b=e.target.closest('button');if(b){advSel=+b.dataset.n;advDraw()}};
 $('advH').onclick=e=>{const b=e.target.closest('button');if(b){advHero=b.dataset.h;try{localStorage.setItem('savoAdvHero',advHero)}catch{}advDraw()}};
@@ -947,16 +949,16 @@ function enter(k,d,n=0){H=dressed(k);F.z.show=true;rd=n;playing=true;$('pick').h
 function leave(){if(S.busy)return;$('end').hidden=true;$('end').className='';document.documentElement.style.overflow='';const was=adv;playing=false;cup=adv=null;$('other').textContent='Change hero';if(was){rd=0;showAdv()}$('other').hidden=false;$('fight').hidden=true;$('pick').hidden=$('logo').hidden=$('menu').hidden=$('whoP').hidden=false;who();askCup();$('ttl').textContent='Hero roster';scrollTo(0,0)}
 let dk=null,dm=null;
 function showDress(k){dk=k;dm=null;$('dress').hidden=false;$('dressH').textContent=HERO[k].n;dressDraw();$('dressG').focus({preventScroll:true});requestAnimationFrame(dressLoop)}
-function dressDraw(){const o=outfit(dk);$('dress').firstElementChild.style.setProperty('--k',OR[o][1]);$('dressT').innerHTML=`<b>${OR[o][0]}</b><br>${o?ON[dk]['crel'.indexOf(o)]+' outfit. ':''}${o==='l'?'Special entrance and golden hits.':o==='e'?'Hits with their own effects.':'Same strength with every outfit.'}`;
+function dressDraw(){const o=look(dk),has=SHOP.owned.includes(dk+'_'+o),p=SHOP.enabled&&o&&!has?SHOP.prices[o]:'';$('dress').firstElementChild.style.setProperty('--k',OR[o][1]);$('dressT').innerHTML=`<b>${OR[o][0]}</b><br>${o?ON[dk]['crel'.indexOf(o)]+' outfit. ':''}${o==='l'?'Special entrance and golden hits.':o==='e'?'Hits with their own effects.':'Same strength with every outfit.'}${o&&has?' <b class="own">Yours</b>':''}`;$('dressS').hidden=!p;$('dressS').textContent=p?`Get it for ${(+p).toLocaleString('en-US')} KLV`:'';$('dressS').href='../../index.html?outfit='+dk+'#outfits';
  $('dressB').innerHTML=Object.keys(OR).map(x=>`<button data-o="${x}" aria-pressed="${x===o}" style="--q:${OR[x][1]}">${x==='l'?'Legend':OR[x][0]}</button>`).join('')}
-function dressLoop(now){if($('dress').hidden)return;requestAnimationFrame(dressLoop);const a=skinOf(dk,outfit(dk)),g=$('dressC').getContext('2d');$('dressG').disabled=!loaded(a);$('dressG').textContent=loaded(a)?'Fight':'Loading outfit...';g.clearRect(0,0,384,320);if(!loaded(a))return;
+function dressLoop(now){if($('dress').hidden)return;requestAnimationFrame(dressLoop);const a=skinOf(dk,look(dk)),g=$('dressC').getContext('2d');$('dressG').disabled=!loaded(a);$('dressG').textContent=!loaded(a)?'Loading outfit...':mine(dk,look(dk))?'Fight':'Fight in the Original';g.clearRect(0,0,384,320);if(!loaded(a))return;
  let q=[0,calm?0:loopF(now,125,0,8)];if(dm){const h=HERO[dk],n=dm.m==='attack'?h.anim:dm.m==='special'?h.spa:'win',t=now-dm.t0,end=n==='win'?1400:dm.m==='special'?2300:1000;if(t>end)dm=null;else q=SEQ[n](Math.max(0,t))}
  g.imageSmoothingEnabled=false;g.drawImage(a,q[1]*192,q[0]*160,192,160,0,0,384,320)}
 $('dressB').onclick=e=>{const b=e.target.closest('button');if(!b)return;worn[dk]=b.dataset.o;try{localStorage.setItem('savoOutfits',JSON.stringify(worn))}catch{}dressDraw()};
 $('dressM').onclick=e=>{const b=e.target.closest('button');if(b)dm={m:b.dataset.m,t0:performance.now()}};
 $('dressX').onclick=()=>{$('dress').hidden=true};$('dress').onclick=e=>{if(e.target===$('dress'))$('dress').hidden=true};addEventListener('keydown',e=>{if(e.key==='Escape')$('dress').hidden=true});
 $('dressG').onclick=()=>{$('dress').hidden=true;enter(dk)};
-$('pick').onclick=e=>{const b=e.target.closest('button');if(b)OUTFITS?showDress(b.dataset.h):enter(b.dataset.h)};$('back').onclick=$('other').onclick=leave;
+$('pick').onclick=e=>{const b=e.target.closest('button');if(b)OUTFITS||SHOP.enabled||SHOP.owned.length?showDress(b.dataset.h):enter(b.dataset.h)};$('back').onclick=$('other').onclick=leave;
 {const q=(new URLSearchParams(location.search).get('hero')||'').toLowerCase();if(Object.hasOwn(HERO,q))enter(q);requestAnimationFrame(frame)}
 }
 </script></body></html>

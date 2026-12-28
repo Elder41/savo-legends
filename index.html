@@ -20,6 +20,10 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
 .vipWas{opacity:.6;margin-right:2px}.vipTag,#shopBoard .tag{white-space:nowrap}.vipTag{border-color:#f3c96b;color:#ffe08a;background:rgba(243,201,107,.12)}
 .gaGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}@media(min-width:650px){.gaGrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .gaTable{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}.gaTable th,.gaTable td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:top}.gaTable th{color:var(--gold);font-weight:800}.gaWrap{overflow-x:auto}
+.ofTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}.ofTabs button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:#171329;color:var(--text);font:inherit;font-weight:800;font-size:14px;padding:0 4px}.ofTabs button[aria-pressed=true]{background:#f3c96b;color:#2a1604;border-color:#f3c96b}
+.ofGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}@media(min-width:760px){.ofGrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.ofCard{--q:#cfc2e4;display:flex;flex-direction:column;gap:3px;text-align:center;background:#2b2246;border:2px solid var(--q);border-radius:13px;padding:8px}.ofCard b{color:var(--q);font-size:15px}.ofCard span{font-size:13px;color:var(--muted,#c9bbdf)}.ofCard .btn{margin-top:auto;width:100%;min-height:44px;padding-inline:4px;font-size:14px}.ofCard .ofMine{margin-top:auto;min-height:44px;display:grid;place-content:center;font-weight:900;color:#7dff9a}
+.ofPic{width:100%;aspect-ratio:135/113;border-radius:9px;image-rendering:pixelated;background-color:#1a1030;background-repeat:no-repeat;background-size:1706.67% 1132.74%;background-position:.922% 3.43%;animation:ofIdle 1s steps(8) infinite}@keyframes ofIdle{to{background-position:71.738% 3.43%}}@media(prefers-reduced-motion:reduce){.ofPic{animation:none}}
 .genCard.mine{border-color:#f3c96b;box-shadow:0 0 0 1px #f3c96b,0 0 14px rgba(243,201,107,.35)}.genGrid.known .genCard:not(.mine){opacity:.45}.genGrid.onlyMine .genCard:not(.mine){display:none}
 </style>
 <style id="savo-miners-world-css">
@@ -881,11 +885,11 @@ body.kgOn .kgHome{display:none}
       <div class="log" id="dmStatus" role="status"></div>
     </div>
     <div class="grid">
-      <div class="item"><div class="emoji">💜</div><b>SAVO</b><span class="muted">Daily rewards: Lucky Wheel prizes, paid automatically</span></div>
-      <div class="item"><div class="emoji">🟢</div><b>KLV</b><span class="muted">Sell materials in the Marketplace: KLV goes straight to your wallet. Tournament prizes coming soon</span></div>
+      <div class="item"><div class="emoji">💜</div><b>SAVO</b><span class="muted">Lucky Wheel prizes, paid automatically to your wallet</span></div>
+      <div class="item"><div class="emoji">🟢</div><b>KLV</b><span class="muted">Sell materials in the Marketplace: KLV goes straight to your wallet</span></div>
     </div>
-    <p class="muted">Reward rules: SAVO is intended for daily missions, battles, chests, achievements and regular gameplay. KLV is reserved for tournaments, competitions, special events and rankings.</p>
-    <p class="notice">Daily missions, mining cycles and chests give game items. Token prizes (SAVO, KLV) are decided by the game server and paid only through verified blockchain transactions. Lucky Wheel SAVO prizes are paid automatically to the winner's Klever Wallet. To win SAVO, a wallet needs 50 active mining actions on 3 different days (this protects the prizes from fake wallets); before that, the wheel gives game prizes.</p>
+    <p class="muted">SAVO prizes come only from the Lucky Wheel. Daily missions, mining cycles, chests, Pixel Arena and Adventure give game items: XP, crystals, chests and materials. There are no KLV prizes right now.</p>
+    <p class="notice">Lucky Wheel SAVO prizes are paid automatically to the winner's Klever Wallet. To win SAVO, a wallet needs 50 active mining actions on 3 different days (this protects the prizes from fake wallets); before that, the wheel gives game prizes.</p>
     <div class="log" id="rewardLog">Lucky Wheel: one free spin every 24 hours. KLV you earn by selling materials in the Marketplace goes straight to your Klever Wallet.</div>
     <h3 class="title" style="margin-top:18px">🏆 Tournaments</h3>
     <p class="muted">Official tournaments and KLV prize information from the SAVO LEGENDS server.</p>
@@ -947,7 +951,15 @@ body.kgOn .kgHome{display:none}
       <h3 class="title">How the mining bonus works</h3>
       <p class="muted" id="shopBonusInfo">Bonus per mining action = 1 + log10(1 + pickaxes), up to ×4. Extra materials from the bonus are limited per day; after the limit you keep mining at your normal rate.</p>
     </div>
-    <p class="notice">Pickaxes are game items. They cannot be exchanged for money. KLV payments are real blockchain transfers and cannot be undone; Klever also charges its own network fee. Always check the amount Klever Wallet shows before you approve.</p>
+    <div class="card" id="ofCard" style="margin-top:12px" hidden>
+      <div class="row"><h3 class="title">Hero outfits</h3><span class="tag" id="ofState"></span></div>
+      <p class="muted"><b>Looks only. No extra power.</b> New looks for your heroes in Pixel Arena. You pay once and the outfit stays in your game account. Outfits are not NFTs and cannot be resold.</p>
+      <div class="ofTabs" id="ofTabs" role="group" aria-label="Hero"></div>
+      <div class="ofGrid" id="ofGrid"></div>
+      <div class="log" id="ofStatus" role="status" style="margin-top:10px">Choose a hero. You can try every outfit for free in Pixel Arena.</div>
+      <a class="btn" href="assets/fighting/pixel-arena.html" style="display:block;text-align:center;text-decoration:none;margin-top:8px">Try them in Pixel Arena</a>
+    </div>
+    <p class="notice">Pickaxes and outfits are game items. They cannot be exchanged for money. KLV payments are real blockchain transfers and cannot be undone; Klever also charges its own network fee. Always check the amount Klever Wallet shows before you approve.</p>
   </section>
   <section id="market" class="panel hidden">
     <h2 class="title">🏪 Trade Hall — Materials Market</h2>
@@ -996,7 +1008,7 @@ body.kgOn .kgHome{display:none}
     </div>
     <p class="notice">Materials and crystals are game items saved on the game server, not blockchain assets. Item-for-item trades never move SAVO or KLV; only "Sell materials for KLV" uses real KLV payments.</p>
   </section>
-  <div class="footer">SAVO LEGENDS V2 · Progress saved per wallet · Real KLV payments only in the Shop and Marketplace · NFT Genesis collection SAVOFL-2RGS (cosmetic)</div>
+  <div class="footer">SAVO LEGENDS V2 · Progress saved per wallet · Real KLV payments only in the Shop, the Marketplace and the Swamp Defense weapon shop · NFT Genesis collection SAVOFL-2RGS (cosmetic)</div>
 </div>
 <script>
 const heroes=[
@@ -1402,6 +1414,31 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
       let response, data = {};
       try {
         ({ response, data } = await fetchJsonWithTimeout(API + "/api/player/swamp-weapons/" + action, {
+          method: "POST",
+          headers: { "Accept": "application/json", "Content-Type": "application/json", "Authorization": "Bearer " + token },
+          body: JSON.stringify(body || {}), cache: "no-store"
+        }));
+      } catch (e) { return { error: "Connection problem. Please try again." }; }
+      if (mySession !== sessionId) return { error: "You switched wallets. Please try again." };
+      if (response.status === 429) return { error: "Too many actions. Wait a moment." };
+      if (!response.ok || !data.ok) return { error: (data && data.error) || "Action failed. Please try again.", pending: !!(data && data.pending), refundNeeded: !!(data && data.refundNeeded) };
+      return { data };
+    },
+    // Pixel Arena outfits: ownership only, like the weapon shop. No game progress changes.
+    async outfits() {
+      const headers = { "Accept": "application/json" };
+      if (token) headers.Authorization = "Bearer " + token;
+      try {
+        const { response, data } = await fetchJsonWithTimeout(API + "/api/shop/outfits", { headers, cache: "no-store" });
+        return response.ok && data && data.ok ? data : null;
+      } catch (e) { return null; }
+    },
+    async outfit(action, body) {
+      if (!token) return { error: "Sign in with Klever Wallet to buy." };
+      const mySession = sessionId;
+      let response, data = {};
+      try {
+        ({ response, data } = await fetchJsonWithTimeout(API + "/api/player/outfits/" + action, {
           method: "POST",
           headers: { "Accept": "application/json", "Content-Type": "application/json", "Authorization": "Bearer " + token },
           body: JSON.stringify(body || {}), cache: "no-store"
@@ -2079,6 +2116,66 @@ window.savoSwampWeapons={
     return owned?{owned}:null;
   }
 };
+// ---- Hero outfits for Pixel Arena (looks only): same flow as the weapons: order -> pay with the order reference ->
+// the server checks the payment on the blockchain and records the outfit. Unconfirmed payments are kept per wallet.
+const OF_HEROES={zarion:["Zarion","Forest","Violet flame","Ice","Royal fire"],aquaria:["Aquaria","River","Amethyst","Coral","Royal ocean"],terrak:["Terrak","Autumn","Turquoise","Lava","Royal emerald"],zephir:["Zephir","Scout","Crimson","Storm","Royal wind"],solarius:["Solarius","Desert","Jade","Moon","Royal sun"],noctaris:["Noctaris","Mist","Toxic","Blood moon","Royal shadow"]};
+const OF_TIERS={c:["Common","#e4dcf0"],r:["Rare","#5bb8ff"],e:["Epic","#c58bff"],l:["Legendary","#f6c453"]};
+let ofData=null,ofHero="zarion",ofBusy=false;
+try{const q=new URLSearchParams(location.search).get("outfit");if(q&&Object.hasOwn(OF_HEROES,q))ofHero=q;}catch(e){}
+const ofPendingKey=()=>{const w=typeof window.savoActiveWallet==="function"?window.savoActiveWallet():null;return w?"savoOutfitPending:"+w:null;};
+function ofPendingList(){const k=ofPendingKey();if(!k)return[];try{const v=JSON.parse(localStorage.getItem(k)||"[]");return Array.isArray(v)?v.filter(x=>x&&typeof x.orderId==="string"&&typeof x.txHash==="string"):[];}catch(e){return[];}}
+function ofPendingSave(list){const k=ofPendingKey();if(!k)return;try{list.length?localStorage.setItem(k,JSON.stringify(list.slice(-10))):localStorage.removeItem(k);}catch(e){}}
+const ofSay=t=>{$("ofStatus").textContent=t;};
+function ofDraw(){
+  const show=!!ofData&&(ofData.enabled||ofData.owned.length>0);$("ofCard").hidden=!show;if(!show)return;
+  $("ofState").textContent=!ofData.enabled?"Closed":ofData.testMode?"Test mode":"Open";
+  $("ofTabs").textContent="";$("ofGrid").textContent="";
+  for(const h in OF_HEROES){const b=document.createElement("button");b.type="button";b.textContent=OF_HEROES[h][0];b.setAttribute("aria-pressed",String(h===ofHero));b.onclick=()=>{ofHero=h;ofDraw();};$("ofTabs").append(b);}
+  Object.keys(OF_TIERS).forEach((q,i)=>{
+    const id=ofHero+"_"+q,name=OF_HEROES[ofHero][i+1],card=document.createElement("div");card.className="ofCard";card.style.setProperty("--q",OF_TIERS[q][1]);
+    const pic=document.createElement("div");pic.className="ofPic";pic.setAttribute("role","img");pic.setAttribute("aria-label",OF_HEROES[ofHero][0]+" wearing "+name);pic.style.backgroundImage="url(assets/fighting/skin_"+id+".png)";
+    const b=document.createElement("b");b.textContent=name;const s=document.createElement("span");s.textContent=OF_TIERS[q][0];card.append(pic,b,s);
+    if(ofData.owned.includes(id)){const m=document.createElement("div");m.className="ofMine";m.textContent="✓ Yours";card.append(m);}
+    else{const price=ofData.prices[q],buy=document.createElement("button");buy.type="button";buy.className="btn";buy.disabled=!price||ofBusy;buy.textContent=price?"Buy for "+Number(price).toLocaleString("en-US")+" KLV":"Not for sale";buy.onclick=()=>ofBuy(id,name,q);card.append(buy);}
+    $("ofGrid").append(card);
+  });
+}
+async function loadOutfits(){
+  if(!window.savoServer||typeof window.savoServer.outfits!=="function")return;
+  const d=await window.savoServer.outfits();if(d){ofData=d;ofDraw();}
+  if(ofBusy||!marketToken()||!ofPendingList().length)return;
+  ofBusy=true;try{for(const x of ofPendingList()){ofSay("Finishing an earlier purchase...");await ofConfirm(x.orderId,x.txHash);}}finally{ofBusy=false;ofDraw();}
+}
+window.savoLoadOutfits=loadOutfits;
+async function ofConfirm(orderId,txHash){
+  for(let i=0;i<40;i++){
+    const r=await window.savoServer.outfit("confirm",{orderId,txHash});
+    if(!r.error){ofPendingSave(ofPendingList().filter(x=>x.txHash!==txHash));if(ofData&&Array.isArray(r.data.owned))ofData.owned=r.data.owned;ofSay("The outfit is yours! Choose it in Pixel Arena.");ofDraw();return true;}
+    ofSay(r.error);
+    if(!r.pending){if(!/Connection problem|switched wallets|Too many actions|busy/i.test(r.error))ofPendingSave(ofPendingList().filter(x=>x.txHash!==txHash));return false;}
+    await new Promise(ok=>setTimeout(ok,3000));
+  }
+  ofSay("The payment is still being confirmed. It is saved in this browser; open the Shop again later to finish. Transaction: "+txHash);return false;
+}
+async function ofBuy(id,name,q){
+  if(!marketToken()||!window.savoServer){ofSay("Sign in with Klever Wallet to buy.");return;}
+  if(ofBusy)return;ofBusy=true;ofDraw();
+  try{
+    ofSay("Creating your order...");
+    const r=await window.savoServer.outfit("order",{outfit:id});if(r.error){ofSay(r.error);return;}
+    const order=r.data.result.order,hero=OF_HEROES[id.slice(0,-2)][0];
+    if(!window.confirm("Buy the "+OF_TIERS[q][0]+" outfit \""+name+"\" for "+hero+" for "+order.klv+" KLV?\n\nLooks only: it gives no extra power.\n\nPayment to the SAVO shop wallet "+order.receiver.slice(0,6)+"…"+order.receiver.slice(-4)+"\nOrder reference: "+order.memo+"\n\nKlever also charges a network fee. Blockchain payments cannot be undone.")){ofSay("Purchase not started. No KLV was moved.");return;}
+    if(typeof window.savoKleverPay!=="function"){ofSay("Klever Wallet payments are not available on this page. Open SAVO LEGENDS in the Klever Wallet app.");return;}
+    ofSay("Approve the payment in Klever Wallet...");
+    let txHash;
+    // The order reference (memo) is required: never send this payment without it.
+    try{txHash=await window.savoKleverPay([{receiver:order.receiver,units:order.units}],order.memo,window.savoActiveWallet(),true);}
+    catch(e){ofSay("Payment not sent: "+(e&&e.message?e.message:"cancelled")+". No KLV was moved.");return;}
+    const list=ofPendingList();list.push({orderId:order.id,txHash});ofPendingSave(list);
+    ofSay("Payment sent ("+txHash.slice(0,10)+"…). Waiting for the blockchain to confirm...");
+    await ofConfirm(order.id,txHash);
+  }finally{ofBusy=false;ofDraw();}
+}
 let shopResuming=false;
 async function shopResumePending(){
   if(shopResuming||shopPaying||!marketToken())return;
@@ -2087,7 +2184,7 @@ async function shopResumePending(){
   try{for(const p of list){$("shopStatus").textContent="Finishing an earlier purchase...";await shopConfirmLoop(p.orderId,p.txHash);}}
   finally{shopResuming=false;}
 }
-document.querySelectorAll('[data-tab="shop"]').forEach(b=>b.addEventListener("click",()=>loadShop()));
+document.querySelectorAll('[data-tab="shop"]').forEach(b=>b.addEventListener("click",()=>{loadShop();loadOutfits();}));
 setTimeout(loadShop,0);
 document.querySelectorAll('[data-tab="market"],[data-go="market"]').forEach(b=>b.addEventListener("click",()=>loadKlvBoard()));
 document.querySelectorAll('[data-tab="market"],[data-go="market"]').forEach(b=>b.addEventListener("click",()=>loadMarketBoard()));
@@ -4371,12 +4468,14 @@ restoreSession();
     window.savoSyncProgress = async function (token, address) {
       if (typeof address === "string" && /^klv1[0-9a-z]{20,}$/.test(address)) { wallet = address; genLoad(address); }
       const out = await sync.apply(this, arguments);
-      refresh(); refreshMissions();
+      refresh(); refreshMissions(); if (window.savoLoadOutfits) window.savoLoadOutfits();
       return out;
     };
   }
   // The kingdom is the first screen. A link ending in #game opens the classic screens directly.
   if (location.hash === "#game") hideHome(); else showHome();
+  // Pixel Arena links here to buy an outfit: ...index.html?outfit=<hero>#outfits
+  if (location.hash === "#outfits") { history.replaceState(null, "", location.pathname); openTab("shop", "ofCard"); }
   // Every bottom label must fit inside its tile, whatever font size the phone uses.
   function fitLabels() {
     if (K.classList.contains("hidden")) return;
