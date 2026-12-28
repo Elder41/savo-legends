@@ -100,19 +100,19 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
 .smw .sm-res.sm-res7>div{flex-direction:column;gap:3px;height:46px;font-size:13px;line-height:1;min-width:0;padding:0 1px;justify-content:center;overflow:hidden;letter-spacing:-.03em;background:none;border:0;border-radius:0;box-shadow:none}
 .smw .sm-res.sm-res7>div svg{width:24px;height:24px;flex:none}
 .smw .sm-res.sm-res7>div span{line-height:1.05;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:clip}
-.smw .sm-find .bn{top:-56px;white-space:nowrap;font-size:16px;font-weight:900;color:#7ff0b4;-webkit-text-stroke:1.5px #0e2a1e;paint-order:stroke fill;text-shadow:0 2px 0 #0e2a1e;animation:sm-findtxt var(--dur) ease-out forwards}
+.smw .sm-find .bn{top:30px;white-space:nowrap;font-size:16px;font-weight:900;color:#7ff0b4;-webkit-text-stroke:1.5px #0e2a1e;paint-order:stroke fill;text-shadow:0 2px 0 #0e2a1e;animation:sm-findtxt var(--dur) ease-out forwards}
 /* finds showcase (server-confirmed materials, one after another, beside the miner) */
 .smw .sm-find{position:absolute;left:50%;top:30%;z-index:6;width:0;height:0;pointer-events:none}
 .smw .sm-find>*{position:absolute;left:0;top:0;transform:translate(-50%,-50%)}
 .smw .sm-find .halo{width:190px;height:190px;border-radius:50%;background:radial-gradient(circle,var(--c) 0%,rgba(0,0,0,0) 65%);opacity:.55;animation:sm-findhalo var(--dur) ease-out forwards}
 .smw .sm-find .rays{width:300px;height:300px;border-radius:50%;background:repeating-conic-gradient(from 0deg,rgba(255,255,255,0) 0deg 9deg,var(--c) 10deg 14deg,rgba(255,255,255,0) 15deg 24deg);-webkit-mask:radial-gradient(circle,#000 18%,transparent 68%);mask:radial-gradient(circle,#000 18%,transparent 68%);opacity:.5;animation:sm-findrays var(--dur) linear forwards}
-.smw .sm-find .art{top:8px;width:96px;height:96px;filter:drop-shadow(0 6px 0 rgba(42,14,51,.55)) drop-shadow(0 0 18px var(--c));animation:sm-findpop var(--dur) cubic-bezier(.2,1.4,.4,1) forwards}
+.smw .sm-find .art{top:-66px;width:88px;height:88px;filter:drop-shadow(0 6px 0 rgba(42,14,51,.55)) drop-shadow(0 0 18px var(--c));animation:sm-findpop var(--dur) cubic-bezier(.2,1.4,.4,1) forwards}
 .smw .sm-find .art svg{width:100%;height:100%;display:block}
 .smw .sm-find .parts i{position:absolute;left:0;top:0;width:9px;height:9px;margin:-4.5px;background:#fff;border-radius:2px;transform:rotate(45deg) scale(var(--s));box-shadow:0 0 10px var(--c),0 0 3px #fff;animation:sm-findpart var(--dur) ease-out forwards}
-.smw .sm-find .lbl{top:-84px;font-size:26px!important;white-space:nowrap;font-size:30px;font-weight:900;color:#fff8ef;-webkit-text-stroke:2px #2a0e33;paint-order:stroke fill;text-shadow:0 4px 0 #2a0e33,0 0 16px var(--c);animation:sm-findtxt var(--dur) ease-out forwards}
+.smw .sm-find .lbl{top:0;font-size:26px!important;white-space:nowrap;font-size:30px;font-weight:900;color:#fff8ef;-webkit-text-stroke:2px #2a0e33;paint-order:stroke fill;text-shadow:0 4px 0 #2a0e33,0 0 16px var(--c);animation:sm-findtxt var(--dur) ease-out forwards}
 .smw .sm-find .lbl .qt{color:#7ff0b4}
-.smw .sm-find .tier{top:-118px;white-space:nowrap;font-size:17px;font-weight:900;letter-spacing:.06em;color:#fff;padding:3px 12px;border-radius:12px;background:linear-gradient(var(--c),#2a0e33);border:2px solid #2a0e33;box-shadow:0 0 14px var(--c);animation:sm-findtxt var(--dur) ease-out forwards}
-.smw .sm-find.t-epic .art{width:108px;height:108px}
+.smw .sm-find .tier{top:31px;white-space:nowrap;font-size:15px;font-weight:900;letter-spacing:.06em;color:#fff;padding:3px 12px;border-radius:12px;background:linear-gradient(var(--c),#2a0e33);border:2px solid #2a0e33;box-shadow:0 0 14px var(--c);animation:sm-findtxt var(--dur) ease-out forwards}
+.smw .sm-find.t-epic .art{width:98px;height:98px}.smw .sm-find .halo,.smw .sm-find .rays,.smw .sm-find .parts{top:-66px}.smw .sm-find .tier~.bn{top:58px}
 .smw .sm-find.t-common .rays{opacity:.28}
 @keyframes sm-findpop{0%{opacity:0;transform:translate(-50%,-30%) scale(.2) rotate(-12deg)}22%{opacity:1;transform:translate(-50%,-50%) scale(1.15) rotate(4deg)}34%{transform:translate(-50%,-50%) scale(1) rotate(0)}80%{opacity:1;transform:translate(-50%,-52%) scale(1)}100%{opacity:0;transform:translate(-50%,-70%) scale(.85)}}
 @keyframes sm-findhalo{0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}25%{opacity:.6;transform:translate(-50%,-50%) scale(1.1)}80%{opacity:.45}100%{opacity:0;transform:translate(-50%,-50%) scale(1.3)}}
@@ -127,6 +127,10 @@ header{text-align:center;padding:22px 12px 8px}h1{margin:0;color:var(--gold);fon
 .smw .sm-top .sm-plaque b{text-shadow:0 2px 0 #2a0e33}
 .smw .sm-hud{background:linear-gradient(180deg,rgba(58,32,108,.96),rgba(16,9,34,.96)) padding-box,linear-gradient(160deg,#fff1c2,#f3c96b 30%,#b8801c 55%,#f3c96b 80%,#8a5a1a) border-box;border:2px solid transparent}
 .smw .sm-hud.rw{background:linear-gradient(180deg,rgba(58,32,108,.96),rgba(16,9,34,.96)) padding-box,linear-gradient(160deg,#fff1c2,#f3c96b 30%,#b8801c 55%,#f3c96b 80%,#8a5a1a) border-box}
+/* phones: the numbers keep their size, the small pictures give way to the cave name */
+.smw .sm-hud{flex:0 0 auto}
+@media(max-width:420px){.smw .sm-top{gap:6px}.smw .sm-hud{padding:0 6px 0 5px}.smw .sm-hud b{font-size:18px}.smw .sm-hud.rw{padding:0 8px}.smw .sm-hud.rw svg{display:none}.smw .sm-top .sm-plaque{padding:5px 4px}.smw .sm-top .sm-plaque b{font-size:13px}.smw .sm-top .sm-plaque span:not(.sm-xp){font-size:9.5px}}
+@media(max-width:374px){.smw #smHudPicks svg{display:none}.smw #smHudPicks{padding:0 8px}}
 .smw .sm-res>div{background:linear-gradient(180deg,rgba(46,26,88,.94),rgba(12,7,28,.94)) padding-box,linear-gradient(180deg,#f3c96b,#5b33a8) border-box;border:1.5px solid transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
 .smw .sm-bar{border:2px solid #b8801c;box-shadow:0 0 10px rgba(145,103,232,.45)}
 .smw .sm-round,.smw .sm-bonus{background:radial-gradient(circle at 50% 30%,#3a2070,#0f0822 75%) padding-box,linear-gradient(160deg,#fff1c2,#f3c96b 30%,#b8801c 55%,#f3c96b 80%,#8a5a1a) border-box;border:3px solid transparent;box-shadow:0 4px 12px rgba(0,0,0,.5),0 0 0 2px rgba(91,51,168,.8)}
@@ -2986,9 +2990,9 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
       d.querySelector(".nm").textContent = f.name;
       d.querySelector(".qt").textContent = "+" + n;
       const tier = d.querySelector(".tier"); if (tier) tier.textContent = TIER_LABEL[f.tier];
-      // just above the miner's head, following him as he walks
-      const x = Math.max(120, Math.min(270, 190 + walk.x));
-      d.style.left = x + "px"; d.style.top = "236px";
+      // the picture goes between the side buttons and the words under them, across the whole width, so nothing covers them
+      const side = el("smBtnMap").getBoundingClientRect(), lay = el("smMineLayer").getBoundingClientRect();
+      d.style.left = "195px"; d.style.top = Math.round((side.bottom + 18 - lay.top) / (lay.height / 844 || 1)) + "px";
       fx.appendChild(d);
       setTimeout(() => d.remove(), each + 60);
       finds.t = setTimeout(next, each);
@@ -3033,7 +3037,7 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
       const parts = [["stone", m[1]], ["copper", m[2]], ["iron", m[3]], ["crystal", m[4]]].filter(([, v]) => v !== "0").map(([k, v]) => "+" + v + " " + k);
       const b = text.match(/Pickaxe bonus ×([\d.]+): \+(\d+) extra/);
       const capped = /Daily pickaxe bonus limit reached/.test(text);
-      effects(parts.join("  ") || "+0", b ? "+" + b[2] + " bonus ×" + b[1] : (capped ? "Daily bonus limit reached" : ""));
+      effects(parts.join("  ") || "+0", b ? "+" + b[2] + " bonus ×" + b[1] : (capped && !ui.capTold ? (ui.capTold = true, "Daily bonus limit reached") : ""));
       const found = text.match(/Found: ([^.]+)/);
       let got = { stone: +m[1], copper: +m[2], iron: +m[3], crystal: +m[4] };
       if (found) for (const [k, re] of [["gem", /(\d+) (?:rare )?gems?/i], ["gold", /(\d+) gold/i], ["purple", /(\d+) purple/i]]) { const x = found[1].match(re); if (x) got[k] = +x[1]; }
