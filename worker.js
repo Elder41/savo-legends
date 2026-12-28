@@ -1283,10 +1283,13 @@ function sanitizeArena(raw) {
   };
 }
 // ---- KLV Cup (weekly tournament) ----
-// Everyone plays the same hero of the day at level 1, so nothing bought, trained or picked helps. One run a day: against every rival in order,
+// Everyone plays the same hero of the day at level 1, so nothing bought, trained or picked helps. As many runs as they want, and only the best run of each day counts: against every rival in order,
 // and the run ends with the first defeat. The server plays every turn: the page never learns the seed, so reloading
 // cannot undo a lost fight. This code never moves KLV: the owner reviews the winners and pays by hand.
 const CUP_WEEK_MAX = ARENA_DAILY_WEEK_MAX, CUP_MIN_DAYS = 5, CUP_MIN_LEVEL = 3;
+// Signs of a robot, only for the owner's review (they never block or punish by themselves): runs in one day, different hours
+// played in one day, and the share of turns answered almost as fast as the screen allows (the page needs about 1.8 s per turn).
+const CUP_SIGNS = { runs: 150, hours: 16, quickMs: 2000, quickShare: 0.9, quickTurns: 200 };
 const CUP_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const cupHero = day => { const all = Object.keys(ARENA_HEROES); return all[Math.floor(Date.parse(day + "T00:00:00Z") / 86400000) % all.length]; };
 // How tough each rival (rows) is against each hero (Zarion, Aquaria, Terrak, Zephir, Solarius, Noctaris): an easy start and a hard
@@ -1360,7 +1363,8 @@ async function supporterChests(env, wallet, got) {
 function sanitizeCupWeek(raw) {
   const r = raw && typeof raw === "object" ? raw : {};
   return { week: typeof r.week === "string" && CUP_DAY.test(r.week) ? r.week : "", points: progressInt(r.points, CUP_WEEK_MAX),
-    days: progressInt(r.days, 7), at: progressInt(r.at, Number.MAX_SAFE_INTEGER) };
+    days: progressInt(r.days, 7), at: progressInt(r.at, Number.MAX_SAFE_INTEGER),
+    runs: progressInt(r.runs, 1000000), dayRuns: progressInt(r.dayRuns, 100000), dayHours: progressInt(r.dayHours, 24), turns: progressInt(r.turns, 10000000), quick: progressInt(r.quick, 10000000) };
 }
 function sanitizeCup(raw) {
   const r = raw && typeof raw === "object" ? raw : {}, run = r.run;
@@ -1368,11 +1372,13 @@ function sanitizeCup(raw) {
     Number.isInteger(run.rival) && run.rival >= 0 && run.rival < ARENA_RIVALS.length && typeof run.moves === "string" && /^[adk]{0,200}$/.test(run.moves);
   return { ...sanitizeCupWeek(r), prev: r.prev ? sanitizeCupWeek(r.prev) : null,
     run: ok ? { day: run.day, hero: run.hero, rival: run.rival, moves: run.moves, startedAt: progressInt(run.startedAt, Number.MAX_SAFE_INTEGER),
-      points: progressInt(run.points, CUP_WEEK_MAX), gained: progressInt(run.gained, 1000), over: ["win", "lose"].includes(run.over) ? run.over : "" } : null };
+      points: progressInt(run.points, CUP_WEEK_MAX), gained: progressInt(run.gained, 1000),
+      // n: which run of the day; best: the best run of the day so far, already inside the week points (older saves had one run)
+      n: Math.max(1, progressInt(run.n, 100000)), hours: progressInt(run.hours, 0xffffff), last: progressInt(run.last, Number.MAX_SAFE_INTEGER), best: run.best === undefined ? progressInt(run.points, CUP_WEEK_MAX) : progressInt(run.best, CUP_WEEK_MAX), over: ["win", "lose"].includes(run.over) ? run.over : "" } : null };
 }
 async function cupSeed(env, wallet, run) {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.PLAYER_SESSION_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(["arena-cup", wallet, run.day, run.hero, run.rival].join("|")));
+  const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(["arena-cup", wallet, run.day, run.hero, run.rival, ...(run.n > 1 ? [run.n] : [])].join("|")));
   return new DataView(mac).getUint32(0);
 }
 async function cupReplay(env, wallet, run) {
@@ -1381,16 +1387,18 @@ async function cupReplay(env, wallet, run) {
   for (const move of run.moves) ev = fight.step(move);
   return { fight, foeMax, ev };
 }
+const cupRunOver = run => run.over === "lose" || (run.over === "win" && run.rival === ARENA_RIVALS.length - 1);
 function cupView(cup, { fight, foeMax, ev }) {
   const run = cup.run, { p, e, max, power, fire, turn, venom, charge, over } = fight;
   return { hero: run.hero, rival: run.rival, rivals: ARENA_RIVALS.length, turn: run.moves.length, ev, fight: { p, e, max, foeMax, power, fire, turn, venom, charge, over },
-    over: run.over, runOver: run.over === "lose" || (run.over === "win" && run.rival === ARENA_RIVALS.length - 1), gained: run.gained, runPoints: run.points, weekPoints: cup.points };
+    over: run.over, runOver: cupRunOver(run), gained: run.gained, runPoints: run.points, weekPoints: cup.points,
+    run: run.n, dayBest: run.best };
 }
 function cupWeek(cup, now) {
   const week = arenaWeek(now);
   if (cup.week === week) return;
-  if (cup.week) cup.prev = { week: cup.week, points: cup.points, days: cup.days, at: cup.at };
-  Object.assign(cup, { week, points: 0, days: 0, at: 0 });
+  if (cup.week) cup.prev = sanitizeCupWeek(cup);
+  Object.assign(cup, sanitizeCupWeek({ week }));
 }
 // Hero Training Grounds levels count in the arena when ARENA_TRAINING_ENABLED is "true"; until then only for
 // ARENA_TEST_WALLETS. The level always comes from the saved progress, never from the page.
@@ -1460,11 +1468,13 @@ const ACTIONS = {
     cupWeek(cup, now);
     if (cup.run && cup.run.day === today) {
       const run = cup.run;
-      if (run.over === "lose" || (run.over === "win" && run.rival === ARENA_RIVALS.length - 1)) return { error: "You already played today. Your next run opens tomorrow (UTC).", status: 409 };
-      if (run.over === "win") Object.assign(run, { rival: run.rival + 1, moves: "", startedAt: now, gained: 0, over: "" });
+      if (cupRunOver(run)) {
+        cup.runs += 1;
+        Object.assign(run, { n: run.n + 1, rival: 0, moves: "", startedAt: now, points: 0, gained: 0, over: "" });
+      } else if (run.over === "win") Object.assign(run, { rival: run.rival + 1, moves: "", startedAt: now, gained: 0, over: "" });
     } else {
-      cup.run = { day: today, hero: cupHero(today), rival: 0, moves: "", startedAt: now, points: 0, gained: 0, over: "" };
-      cup.days = Math.min(7, cup.days + 1);
+      cup.run = { day: today, hero: cupHero(today), rival: 0, moves: "", startedAt: now, points: 0, gained: 0, n: 1, best: 0, hours: 0, last: 0, over: "" };
+      cup.runs += 1; cup.days = Math.min(7, cup.days + 1);
     }
     return { result: cupView(cup, await cupReplay(env, wallet, cup.run)) };
   },
@@ -1480,13 +1490,17 @@ const ACTIONS = {
     const before = (await cupReplay(env, wallet, run)).fight;
     if (!before.step(move)) return { error: "That move is not possible.", status: 409 };
     run.moves += move;
+    // counted for the review: pace, hours of the day and runs
+    cup.turns += 1; if (turn && now - run.last < CUP_SIGNS.quickMs) cup.quick += 1;
+    run.last = now; run.hours |= 1 << new Date(now).getUTCHours();
+    cup.dayRuns = Math.max(cup.dayRuns, run.n); cup.dayHours = Math.max(cup.dayHours, run.hours.toString(2).replace(/0/g, "").length);
     if (before.over) {
       run.over = before.over;
       if (before.over === "win") {
         run.gained = (run.rival + 1) * 100 + Math.max(1, Math.round(100 * before.p / before.max));
         run.points += run.gained;
         cupWeek(cup, now);
-        cup.points = Math.min(CUP_WEEK_MAX, cup.points + run.gained); cup.at = now;
+        if (run.points > run.best) { cup.points = Math.min(CUP_WEEK_MAX, cup.points + run.points - run.best); run.best = run.points; cup.at = now; }   // only what beats today's best run
       }
     }
     return { result: cupView(cup, await cupReplay(env, wallet, run)) };
@@ -2961,9 +2975,9 @@ async function handleCupRanking(request, env) {
   if (viewer) {
     const row = await readProgressRow(env.DB, viewer), at = rows.find(mine);
     const cup = row ? sanitizeArena(row.progress && row.progress.arena).cup : sanitizeCup(null), run = cup.run && cup.run.day === utcDay(now) ? cup.run : null;
-    const done = !!run && (run.over === "lose" || (run.over === "win" && run.rival === ARENA_RIVALS.length - 1));
+    const over = !!run && cupRunOver(run);
     out.me = { rank: at ? at.rank : null, points: cup.week === week ? cup.points : 0, days: cup.week === week ? cup.days : 0, level: row ? Math.max(1, Number(row.progress.level) || 1) : 1,
-      today: run ? { hero: run.hero, rival: run.over === "win" && !done ? run.rival + 1 : run.rival, points: run.points, done } : null };
+      today: run ? { hero: run.hero, rival: over ? 0 : run.over === "win" ? run.rival + 1 : run.rival, points: run.points, best: run.best, run: over ? run.n + 1 : run.n, over } : null };
     if (support) { const s = support.find(mine); out.me.support = { added: s ? s.added : 0, chests: await supporterChests(env, viewer, (row ? sanitizeArena(row.progress && row.progress.arena) : sanitizeArena(null)).supporter) }; }
     if (cupAdmins(env).includes(viewer)) {
       const last = arenaWeek(now - 7 * 86400000), lastPrize = await cupPool(env, last), review = [];
@@ -2972,7 +2986,13 @@ async function handleCupRanking(request, env) {
         try {
           sameNetwork = Number((await env.DB.prepare("SELECT COUNT(DISTINCT b.wallet) AS n FROM risk_events a JOIN risk_events b ON a.ip_hash = b.ip_hash AND b.wallet <> a.wallet WHERE a.wallet = ?").bind(r.wallet).first()).n) || 0;
         } catch {}
-        review.push({ ...r, sameNetwork });
+        const p = await readProgressRow(env.DB, r.wallet), c = p ? sanitizeArena(p.progress && p.progress.arena).cup : sanitizeCup(null), k = c.week === last ? c : c.prev && c.prev.week === last ? c.prev : sanitizeCupWeek(null);
+        const signs = [];
+        if (k.dayRuns >= CUP_SIGNS.runs) signs.push(k.dayRuns + " runs in one day");
+        if (k.dayHours >= CUP_SIGNS.hours) signs.push("played in " + k.dayHours + " different hours of one day");
+        if (k.turns >= CUP_SIGNS.quickTurns && k.quick / k.turns >= CUP_SIGNS.quickShare) signs.push(Math.round(100 * k.quick / k.turns) + "% of turns at robot speed");
+        if (sameNetwork) signs.push(sameNetwork + " more wallets on the same network");
+        review.push({ ...r, sameNetwork, runs: k.runs, signs });
       }
       out.review = { week: last, total: lastPrize.pool.total, rows: review };
     }
