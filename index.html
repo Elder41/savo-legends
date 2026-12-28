@@ -388,6 +388,7 @@ body.kgOn{overflow:hidden}
 .kgPickBtn.fl{background:linear-gradient(#a8323e,#4a1240);border-color:#f3c96b}
 .hArt{display:block;width:100%;height:auto;border-radius:10px;margin-bottom:8px}
 #hbStage{display:block;width:100%;height:auto;image-rendering:pixelated;border-radius:14px;border:1px solid var(--line);margin-bottom:10px;background:#2a1a4c}
+.hbSign{display:grid;gap:5px;margin-top:12px;padding:12px 14px;border:2px solid #7ff0b4;border-radius:14px;background:#12352b;text-align:center;color:#eafff3}.hbSign b{font-size:18px;color:#ffd36a}.hbSign i{font-style:normal;font-weight:800;color:#7ff0b4}#hbLevel{font-weight:800}
 .hbArena{display:block;margin-top:12px;padding:12px 14px;border:2px solid #ffd36a;border-radius:14px;background:linear-gradient(#b5701e,#5a2a5e);color:#fff;text-decoration:none;text-align:center}
 .hbArena b{display:block;font-size:18px}.hbArena small{font-size:13px;color:#ffeccb}
 .kgPickBtn.pa{background:linear-gradient(#b5701e,#5a2a5e);border-color:#ffd36a}
@@ -867,7 +868,8 @@ body.kgOn .kgHome{display:none}
     </div>
     <div class="row" style="margin-top:12px"><button class="btn primary" data-move="attack">⚔️ Attack</button><button class="btn" data-move="defend">🛡️ Defend</button><button class="btn" data-move="skill">✨ Special Skill</button><button class="btn" data-move="reset">↻ Restart</button></div>
     <div class="log" id="battleLog">Choose a move to begin.</div>
-    <p class="notice">Practice only. Battles do not transfer tokens or issue blockchain rewards.</p>
+    <div class="hbSign"><b>🏆 Level up for the KLV Cup!</b><span>Each win gives <i>+30 XP</i>, <i>5 crystals</i> and <i>1 chest</i> (first 50 wins a day).</span><span id="hbLevel"></span></div>
+    <p class="muted" style="font-size:13px">Sign in with Klever Wallet so your wins are saved. This battle gives game items, not KLV.</p>
     <a class="hbArena" href="assets/fighting/pixel-arena.html"><b>Play Pixel Arena</b><small>Weekly KLV Cup, Adventure and daily prizes</small></a>
   </section>
 
@@ -4485,6 +4487,8 @@ restoreSession();
     const lv = Math.max(1, Number(st.level) || 1), xp = Math.max(0, Math.min(99, Number(st.xp) || 0));
     $("kgLvl").textContent = "Lv. " + lv;
     $("kgXpBar").style.width = xp + "%";
+    // Hero Battle sign: wins left to reach level 3, the level a KLV Cup prize needs (30 XP a win, 100 XP a level)
+    $("hbLevel").textContent = lv >= 3 ? "You are level " + lv + ": high enough for KLV Cup prizes!" : "You are level " + lv + ". Reach level 3 to win KLV Cup prizes: " + Math.ceil(((3 - lv) * 100 - xp) / 30) + " more wins!";
     $("kgSavoVal").textContent = compact($("savoBalance") && $("savoBalance").textContent);
     $("kgKlvVal").textContent = compact($("klvBalance") && $("klvBalance").textContent);
     const c = st.chests || {};
