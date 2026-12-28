@@ -1430,7 +1430,7 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
       if (token) headers.Authorization = "Bearer " + token;
       try {
         const { response, data } = await fetchJsonWithTimeout(API + "/api/shop/outfits", { headers, cache: "no-store" });
-        return response.ok && data && data.ok ? data : null;
+        return response.ok && data && data.ok && Array.isArray(data.owned) && data.prices ? data : null;
       } catch (e) { return null; }
     },
     async outfit(action, body) {
