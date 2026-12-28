@@ -67,8 +67,9 @@ ARENA_ADVENTURE_ENABLED = "true"
 ARENA_TEST_WALLETS = "klv1egf0ls9utkgxxn2avnuvq5nzau5jzdd483340eaq3zkjgxvdjrvqxvc4zg"
 
 # Pixel Arena outfits for sale (looks only, KLV, once per wallet). Prices approved by the owner on 2026-12-27: common 150,
-# rare 400, epic 1000, legendary 2500. TEST MODE: only ARENA_TEST_WALLETS see it. To open it to everyone, with the owner's
-# approval, add: ARENA_OUTFITS_ENABLED = "true". Payments go to SHOP_RECEIVER_WALLET.
+# rare 400, epic 1000, legendary 2500. OPEN to every signed-in player, after a real test purchase by the owner (Zarion Royal
+# fire, 2026-12-27). To close it: remove ARENA_OUTFITS_ENABLED (bought outfits stay owned). Payments go to SHOP_RECEIVER_WALLET.
+ARENA_OUTFITS_ENABLED = "true"
 ARENA_OUTFIT_PRICES = '{"c":"150","r":"400","e":"1000","l":"2500"}'
 
 # Swamp Defense weapon shop (KLV only, one of each weapon per wallet): OPEN to every signed-in player

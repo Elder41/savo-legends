@@ -190,10 +190,10 @@ test("paying twice keeps the extra payment for a refund; many confirms at once d
   assert.deepEqual((await call(db, B, "GET", "/api/arena/status", undefined, ENV)).data.outfitShop, { enabled: false, testMode: false, signedIn: true, owned: ["zephir_r"], prices: {} });
 });
 
-test("wrangler.toml: approved prices, paid to the shop wallet, seen only by the owner's test wallet for now", async () => {
+test("wrangler.toml: open to everyone at the approved prices, paid to the shop wallet", async () => {
   const { readFileSync } = await import("node:fs"), toml = readFileSync(path.join(here, "..", "..", "wrangler.toml"), "utf8");
   const v = name => { const m = toml.match(new RegExp("^" + name + "\\s*=\\s*(\"([^\"]*)\"|'([^']*)')", "m")); return m ? (m[2] ?? m[3]) : undefined; };
   const env = { PLAYER_SESSION_SECRET: SECRET, KLEVER_API, SHOP_RECEIVER_WALLET: v("SHOP_RECEIVER_WALLET"), ARENA_TEST_WALLETS: v("ARENA_TEST_WALLETS"), ARENA_OUTFIT_PRICES: v("ARENA_OUTFIT_PRICES"), ARENA_OUTFITS_ENABLED: v("ARENA_OUTFITS_ENABLED") };
-  const db = fresh(); assert.equal(env.ARENA_OUTFITS_ENABLED, undefined); assert.equal((await olist(db, B, env)).data.enabled, false);
-  const o = (await olist(db, env.ARENA_TEST_WALLETS, env)).data; assert.equal(o.testMode, true); assert.deepEqual(o.prices, { c: "150", r: "400", e: "1000", l: "2500" }); assert.equal(env.SHOP_RECEIVER_WALLET, SHOP);
+  const db = fresh(); assert.equal(env.ARENA_OUTFITS_ENABLED, "true");
+  const o = (await olist(db, B, env)).data; assert.equal(o.enabled, true); assert.equal(o.testMode, false); assert.deepEqual(o.prices, { c: "150", r: "400", e: "1000", l: "2500" }); assert.equal(env.SHOP_RECEIVER_WALLET, SHOP);
 });
