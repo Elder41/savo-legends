@@ -80,13 +80,13 @@ with sync_playwright() as p:
     pg.click("#smBtnMap"); pg.wait_for_timeout(300)
     ok("map shows 4 caves and hides the mine controls", vis("smMapLayer") and pg.evaluate("document.querySelectorAll('.sm-node').length") == 4 and not vis("smControls"))
     ok("current cave selected and lit", pg.get_attribute("#smCave0", "aria-pressed") == "true" and "You are here" in T("smCardTag") and "Enter Blue Stone Mine" in T("smEnter"))
-    for i, name, req in [(1, "Ruby Depths", "Mining Lv 5"), (2, "Amethyst Cavern", "Mining Lv 10"), (3, "Gold Temple", "Mining Lv 20")]:
+    for i, name, req in [(1, "Ruby Depths", "level 5"), (2, "Amethyst Cavern", "level 10 and the Gold"), (3, "Gold Temple", "level 20 and the Diamond")]:
         pg.click(f"#smCave{i}"); pg.wait_for_timeout(150)
-        ok(f"{name}: requirement, Coming soon, preview button", T("smCardName") == name and req in T("smCardReq") and T("smCardTag") == "Coming soon" and T("smEnter") == "Preview " + name and pg.get_attribute(f"#smCave{i}", "aria-pressed") == "true")
+        ok(f"{name}: requirement, Locked, preview button", T("smCardName") == name and req in T("smCardReq") and T("smCardTag") == "Locked" and T("smEnter") == "Preview " + name and pg.get_attribute(f"#smCave{i}", "aria-pressed") == "true")
     before = srv["mines"]
     pg.click("#smCave1"); pg.click("#smEnter"); pg.wait_for_timeout(300)
     sky = pg.evaluate("document.querySelector('#smSky stop').getAttribute('stop-color')")
-    ok("Ruby Depths preview: red ambience, MINE disabled, no server call", sky == "#140820" and pg.is_disabled("#smMine") and pg.is_disabled("#smAuto") and srv["mines"] == before and "coming update" in T("smToast"))
+    ok("Ruby Depths preview: red ambience, MINE disabled, no server call", sky == "#140820" and pg.is_disabled("#smMine") and pg.is_disabled("#smAuto") and srv["mines"] == before and "is locked" in T("smToast"))
     skies = []
     for i in range(4):
         pg.evaluate(f"savoMinersWorld.enterCave({i})"); skies.append(pg.evaluate("document.querySelector('#smSky stop').getAttribute('stop-color')"))

@@ -918,14 +918,14 @@ body.kgOn .kgHome{display:none}
     </div>
     <div class="log" id="inventorySummary">Open chests to collect items. Your latest drops will appear here.</div>
     <p class="notice">When you sign in with Klever Wallet, your inventory is saved to your wallet account on the game server. Items can be traded with other players in the Trade Hall. They are game items, not blockchain assets.</p>
-    <div class="log" style="margin-top:12px">
-      <b>Local backups</b>
+    <details class="log" style="margin-top:12px">
+      <summary style="cursor:pointer;min-height:32px;display:flex;align-items:center;font-weight:800">Local backups (advanced) ▾</summary>
       <p class="muted">Copies of your progress saved in this browser. You can download them as files. They are never sent to the server.</p>
       <div id="localBackups"></div>
       <p class="muted" style="margin-top:12px">Progress from before wallet sign-in stays as guest progress. You can link it once to a signed-in wallet that has no saved progress yet. It is never written over existing server progress.</p>
       <button class="btn" type="button" id="claimGuestBtn">Link guest progress to signed-in wallet</button>
       <p class="muted" id="claimGuestStatus"></p>
-    </div>
+    </details>
   </section>
 
   <section id="nfts" class="panel hidden">
@@ -1549,7 +1549,8 @@ window.savoApplyPlayerProfile = function(profile, inventory) {
       try {
         ({ response, data } = await fetchJsonWithTimeout(API + "/api/player/mine", {
           method: "POST",
-          headers: { "Accept": "application/json", "Authorization": "Bearer " + token },
+          headers: { "Accept": "application/json", "Content-Type": "application/json", "Authorization": "Bearer " + token },
+          body: JSON.stringify({ cave: window.savoMinersWorld ? window.savoMinersWorld.cave : 0 }),
           cache: "no-store"
         }));
       } finally {
@@ -2555,27 +2556,29 @@ updateMiner();
   if (!root) return;
 
   const CAVES = [
-    { name: "Blue Stone Mine", short: "1 · Blue Stone", ores: "Stone, copper", playable: true, req: "Open from the start",
+    { name: "Blue Stone Mine", short: "1 · Blue Stone", ores: "The most stone", lv: 1, pk: 1, req: "Open from the start",
       ring: "#3fd6e8", gem: "#3fd6e8", disc: "#16384f", x: 214, y: 496,
       sky: ["#120a2a", "#14305a", "#0f2443", "#07101f"], heart: ["#9ff3ff", "#2fa9c9", "#14305a"], wall: "#102a4a",
       ledge: ["#2c3f78", "#111d3c"], ground: ["#0f2240", "#1b3a63", "#24497a"], rock: ["#40608a", "#1c3150"], rockHi: "#7fa3c8",
       left: "aqua", right: "amethyst", vein: "aqua", stream: "#3fd6e8", bar: "#3fd6e8", rays: true },
-    { name: "Ruby Depths", short: "2 · Ruby Depths", ores: "Copper, iron, ruby", playable: false, req: "Opens in the next update · Mining Lv 5",
+    { name: "Ruby Depths", short: "2 · Ruby Depths", ores: "More copper, less stone", lv: 5, pk: 1, req: "Needs level 5",
       ring: "#ff4f8b", gem: "#ff4f8b", disc: "#4a1235", x: 64, y: 404,
       sky: ["#140820", "#3a1342", "#2a0e33", "#12061d"], heart: ["#ffb3d1", "#c03a8a", "#3a1342"], wall: "#2c0f33",
       ledge: ["#5a2550", "#2a0e2c"], ground: ["#2a0e2c", "#4a1b45", "#5e2554"], rock: ["#6a3a63", "#3a1b3c"], rockHi: "#8a5384",
       left: "ruby", right: "amethyst", vein: "ruby", stream: "#ff4f8b", bar: "#ff4f8b", rays: false },
-    { name: "Amethyst Cavern", short: "3 · Amethyst", ores: "Iron, crystal", playable: false, req: "Needs Mining Lv 10 · Gold pickaxe",
+    { name: "Amethyst Cavern", short: "3 · Amethyst", ores: "More copper and iron, less stone", lv: 10, pk: 3, req: "Needs level 10 and the Gold pickaxe",
       ring: "#c46cf0", gem: "#c46cf0", disc: "#2a1747", x: 234, y: 246,
       sky: ["#120a2e", "#2e1a5e", "#22134a", "#0c0820"], heart: ["#e9d2ff", "#9167e8", "#2e1a5e"], wall: "#1f1448",
       ledge: ["#3a2a7a", "#170f3a"], ground: ["#1c1240", "#2e1f63", "#3a2878"], rock: ["#5a4a8a", "#2a1f50"], rockHi: "#9a8ad0",
       left: "amethyst", right: "aqua", vein: "amethyst", stream: "#c46cf0", bar: "#c46cf0", rays: true },
-    { name: "Gold Temple", short: "4 · Gold Temple", ores: "Rare crystal, hero shards", playable: false, req: "Needs Mining Lv 20 · Diamond pickaxe",
+    { name: "Gold Temple", short: "4 · Gold Temple", ores: "The most iron, less stone", lv: 20, pk: 4, req: "Needs level 20 and the Diamond pickaxe",
       ring: "#f3c96b", gem: "#f3c96b", disc: "#2a1747", x: 94, y: 104,
       sky: ["#1a1206", "#4a3410", "#2e2008", "#120c04"], heart: ["#fff1c2", "#f3c96b", "#4a3410"], wall: "#33240c",
       ledge: ["#5e4620", "#2a1e0c"], ground: ["#2a1e0c", "#4a3616", "#5e4620"], rock: ["#7a6236", "#3a2c14"], rockHi: "#c8a868",
       left: "gold", right: "aqua", vein: "gold", stream: "#f3c96b", bar: "#f3c96b", rays: true }
   ];
+  // A cave opens by itself with the player's level and pickaxe. The server checks it again on every dig.
+  for (const c of CAVES) Object.defineProperty(c, "playable", { get() { return (Number(state.level) || 1) >= c.lv && (Number(state.miners && state.miners.pickaxe) || 1) >= c.pk; } });
   const GRAD = {
     aqua: ["#d6fdff", "#3fd6e8", "#16708f"], amethyst: ["#efd9ff", "#9167e8", "#3d1f7a"],
     ruby: ["#ffd6e6", "#ff4f8b", "#8a1046"], gold: ["#fff1c2", "#f3c96b", "#b8801c"]
@@ -2705,6 +2708,9 @@ ${ore(28, 246, 5, "#a99bb8")}${ore(40, 243, 6, "#e8873a")}${ore(52, 246, 5, MCOL
 </svg><div id="smFx"></div>`;
   }
 
+  const discIcon = (c) => c.playable
+      ? `<svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,2 20,8 17,21 7,21 4,8" fill="${c.gem}"/><polygon points="12,2 20,8 12,10 4,8" fill="#fff" opacity=".45"/></svg>`
+      : `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#e6d8ff" stroke-width="2.2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
   function mapScene() {
     const g = (id, k) => grad(id, GRAD[k]);
     return `<svg width="390" height="844" viewBox="0 0 390 844" aria-hidden="true"><defs>
@@ -2725,10 +2731,8 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
 <g class="sm-glow2"><polygon points="50,724 58,684 68,676 72,690 66,724" fill="url(#smMaq)"/><polygon points="72,724 78,700 86,696 88,706 84,724" fill="url(#smMaq)" opacity=".85"/></g>
 <rect x="168" y="500" width="4" height="26" fill="#5b3a22"/><circle cx="170" cy="496" r="18" fill="url(#smFire)" class="sm-flick"/><circle cx="170" cy="498" r="4" fill="#fff1c2"/>
 <rect x="210" y="330" width="4" height="26" fill="#5b3a22"/><circle cx="212" cy="326" r="18" fill="url(#smFire)" class="sm-flick"/><circle cx="212" cy="328" r="4" fill="#fff1c2"/>
-</svg>` + CAVES.map((c, i) => `<button type="button" class="sm-node" id="smCave${i}" data-cave="${i}" style="left:${c.x}px;top:${c.y}px;--c:${c.ring}" aria-label="${esc(c.name)}${c.playable ? ", open" : ", coming soon"}" aria-pressed="false">
-<span class="disc" style="background:${c.disc};border-color:${c.ring};box-shadow:0 0 18px ${c.ring}">${c.playable
-      ? `<svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,2 20,8 17,21 7,21 4,8" fill="${c.gem}"/><polygon points="12,2 20,8 12,10 4,8" fill="#fff" opacity=".45"/></svg>`
-      : `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#e6d8ff" stroke-width="2.2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`}</span>
+</svg>` + CAVES.map((c, i) => `<button type="button" class="sm-node" id="smCave${i}" data-cave="${i}" style="left:${c.x}px;top:${c.y}px;--c:${c.ring}" aria-label="${esc(c.name)}" aria-pressed="false">
+<span class="disc" style="background:${c.disc};border-color:${c.ring};box-shadow:0 0 18px ${c.ring}">${discIcon(c)}</span>
 <span class="lbl" style="background:${c.ring}">${esc(c.short)}</span></button>`).join("");
   }
 
@@ -2831,6 +2835,9 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
     el("smXpBar").style.width = pxp + "%";
     if (CAVES[ui.cave].playable) el("smCaveSub").textContent = "Cave " + (ui.cave + 1) + " · Lv " + plv + " · " + pxp + "/100 XP";
     const c = CAVES[ui.cave];
+    // progress loaded, a level gained or another wallet: open or close the caves on screen
+    const now = CAVES.map((x) => x.playable ? 1 : 0).join("");
+    if (ui.open !== now) { const was = ui.open; ui.open = now; if (was) { if (ui.view === "map") selectCave(ui.sel); else if (was[ui.cave] !== now[ui.cave]) { if (!c.playable) stopAuto(); enterCave(c.playable ? ui.cave : 0); return; } } }
     el("smVein").style.background = `linear-gradient(90deg, ${c.bar}, #f3c96b)`;
   }
 
@@ -2842,6 +2849,7 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
     for (const id of ["smTopMine", "smWallet", "smSideL", "smSideR", "smPanel", "smControls"]) el(id).classList.toggle("sm-hide", map);
     el("smTopMap").classList.toggle("sm-hide", !map);
     el("smCard").classList.toggle("sm-hide", !map);
+    el("smAutoMine").classList.toggle("sm-hide", map);
     if (map) { stopAuto(); selectCave(ui.sel); }
     root.dataset.view = view;
     layout(); render();
@@ -2852,26 +2860,27 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
     const c = CAVES[i];
     el("smMineLayer").innerHTML = mineScene(c);
     el("smCaveName").textContent = c.name;
-    el("smCaveSub").textContent = c.playable ? "Cave " + (i + 1) : "Preview · coming soon";
+    el("smCaveSub").textContent = c.playable ? "Cave " + (i + 1) : "Preview · locked";
     el("smMine").disabled = !c.playable;
     el("smAuto").disabled = !c.playable; el("smAutoMine").disabled = !c.playable;
-    el("smMineLabel").textContent = c.playable ? "MINE" : "SOON";
+    el("smMineLabel").textContent = c.playable ? "MINE" : "LOCKED";
     root.dataset.cave = String(i);
     setView("mine");
-    if (!c.playable) toast(c.name + " opens in a coming update. " + c.req.replace("Opens in the next update · ", "Needs ") + ".", 4000);
+    if (!c.playable) toast(c.name + " is locked. " + c.req + ".", 4000);
   }
 
   function selectCave(i) {
     ui.sel = i;
     const c = CAVES[i];
-    CAVES.forEach((_, j) => el("smCave" + j).setAttribute("aria-pressed", String(j === i)));
+    CAVES.forEach((x, j) => { const n = el("smCave" + j), now = x.playable ? "open" : "locked"; n.setAttribute("aria-pressed", String(j === i));
+      if (n.dataset.now !== now) { n.dataset.now = now; n.querySelector(".disc").innerHTML = discIcon(x); n.setAttribute("aria-label", x.name + ", " + now); } });
     const card = el("smCard");
     card.style.borderColor = c.ring;
     el("smCardName").textContent = c.name; el("smCardName").style.color = c.ring;
     el("smCardOres").textContent = c.ores;
     el("smCardReq").textContent = c.req;
     const tag = el("smCardTag");
-    tag.textContent = c.playable ? (ui.cave === i ? "You are here" : "Open") : "Coming soon";
+    tag.textContent = c.playable ? (ui.cave === i ? "You are here" : "Open") : "Locked";
     tag.style.background = c.playable ? c.ring : "#2a1747"; tag.style.color = c.playable ? "#12061d" : "#e6d8ff";
     const enter = el("smEnter");
     enter.textContent = c.playable ? "Enter " + c.name : "Preview " + c.name;
@@ -3241,7 +3250,7 @@ ${g("smMam", "amethyst")}${g("smMaq", "aqua")}${g("smMgo", "gold")}${g("smMru", 
 
   enterCave(0);
   setInterval(() => { if (minesVisible()) { render(); renderCycle(); } }, 1000);
-  window.savoMinersWorld = { render, layout, enterCave, setView, selectCave, stopAuto, cycleRefresh, get cycle() { return { ...cyc }; }, caves: CAVES.map((c) => c.name) };
+  window.savoMinersWorld = { get cave() { return ui.cave; }, render, layout, enterCave, setView, selectCave, stopAuto, cycleRefresh, get cycle() { return { ...cyc }; }, caves: CAVES.map((c) => c.name) };
 })();
 </script><script type="module">
 import { web } from "https://sdk.kleverscan.org/kleverchain-sdk-web-esm-1-0-x.js";
